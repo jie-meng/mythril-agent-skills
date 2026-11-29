@@ -1,13 +1,15 @@
 ---
 name: fullstack-archive
 description: >
-  Archives a finished work item by moving its directory from changes/TYPE/ to
-  changes/archive/YYYY-MM-DD-TYPE-NAME/ — the directory location is its
-  lifecycle state. Refuses unfinished work (failing Success Criteria or a
-  NEEDS_FIXES verdict) unless an override is recorded in progress.md.
-  Triggers: "fullstack archive", "archive it", "归档", "做完了", "ship it",
-  "merged", "收尾". NOT for workspace issues: issues/ belongs to
-  fullstack-issue-archive; on a bare "archive it", list both and ask.
+  Archives a finished work item — planned (four documents) or express (one
+  record.md from fullstack-express) — by moving its directory from
+  changes/TYPE/ to changes/archive/YYYY-MM-DD-TYPE-NAME/; the directory
+  location is its lifecycle state. Refuses unfinished work (failing Success
+  Criteria, a NEEDS_FIXES verdict, an express item the user has not
+  accepted) unless an override is recorded. Triggers: "fullstack archive",
+  "archive it", "归档", "验收通过，归档", "做完了", "ship it", "merged", "收尾".
+  NOT for workspace issues: issues/ belongs to fullstack-issue-archive; on a
+  bare "archive it", list both and ask.
 license: Apache-2.0
 ---
 
@@ -28,6 +30,27 @@ A work item's lifecycle state is its directory location:
 
 There is no `Status` field to update. Archiving IS the status change.
 After archiving, the work item is closed for good — no further edits.
+
+## Two Kinds of Work Item
+
+Both kinds live under `changes/<type>/<name>/` and archive the same way;
+the files in the directory tell them apart, and only the done gate
+differs:
+
+| Kind | Directory holds | Created by | Done gate |
+|------|-----------------|------------|-----------|
+| **full** | `analysis.md`, `plan.md`, `progress.md`, `review.md` | `fullstack-propose` → `fullstack-apply` | 2a-full |
+| **express** | `record.md` only | `fullstack-express` | 2a-express — includes the user's acceptance |
+
+Never guess the kind from the name or the conversation — ask the script:
+
+```bash
+python3 SKILL_PATH/scripts/record_lint.py --kind <work-dir>
+```
+
+`KIND=full` or `KIND=express` → that gate. `KIND=conflict` (both
+`record.md` and `plan.md`: an escalation to a planned item that did not
+finish) or `KIND=unknown` → STOP, show the directory listing, and ask.
 
 ## Prerequisites — Workspace Validation Gate
 
@@ -97,16 +120,23 @@ Then identify the work item:
 1. **If the user named a work item** (e.g. "archive add-dark-mode"),
    locate it under `<docs-dir>/changes/<type>/<work-name>/`.
 2. **If the user said "archive it" without naming it**, list the active
-   work items under `changes/{feat,refactor,fix}/` and ask which one.
+   work items under `changes/{feat,refactor,fix}/` and ask which one. Show
+   each item's kind, and for express items its acceptance
+   (`ACCEPTANCE=` from `record_lint.py <work-dir>`):
+
+   ```
+   fix/voice-empty-playback   (express · pending acceptance)
+   feat/dark-mode             (full)
+   ```
 3. **If the named item is already archived**, report that it's already
    in the archive and stop.
 
 Confirm the type (feat / refactor / fix) — it comes from the parent
-directory name.
+directory name — and determine the kind (see "Two Kinds of Work Item").
 
 ## Step 2 — Verify Done State and Check Integrity
 
-### 2a — Done gate (BLOCKING)
+### 2a-full — Done gate (BLOCKING): planned item
 
 **"Archive it" is not proof that the work is finished.** Read `plan.md`,
 `review.md`, and `progress.md` and verify all of the following:
@@ -128,9 +158,48 @@ the move, recording the unmet checks and the user's decision (e.g.
 archived item must read as unfinished when it is unfinished — the move
 must never imply completion.
 
+### 2a-express — Done gate (BLOCKING): express item
+
+Run the record's own gate — it checks what the full gate checks across
+four documents, in one file:
+
+```bash
+python3 SKILL_PATH/scripts/record_lint.py <work-dir>
+```
+
+| Check | Done when | Not done when |
+|-------|-----------|---------------|
+| Record | `STATUS=PASS` — every criterion has a `✅` Verification row (a `⚠️` row needs a reason the user accepted), the newest review verdict (`VERDICT=`) is `PASS` / `PASS_WITH_RISKS`, the Change Log has an entry | `STATUS=FAIL` — report its `ERROR:` lines |
+| **User acceptance** | `ACCEPTANCE=accepted` — `## 用户验收` / `## User Acceptance` reads `已通过` / `Accepted` with a date and the user's words | `ACCEPTANCE=pending` or `missing` |
+| Open work | the newest Change Log entry is not an open fix round or an unresolved decision | an in-progress tail |
+
+A failing Record or Open-work row → **STOP**, report `NOT DONE` with the
+failing checks, and do not archive. Acceptance is handled as follows.
+
+**Acceptance is the user's statement, never your inference** — and "archive
+it" alone is not one. With `ACCEPTANCE=pending`:
+
+- The user's message says it passed ("验收通过，归档", "tested, all good —
+  archive it") → set the status line to `**状态**：已通过（<date>）——「<their
+  words, short>」` / `**Status**: Accepted (<date>) — "<their words>"`, add
+  a dated Change Log entry, re-run `record_lint.py`, then continue.
+- Otherwise ask once: "`record.md` shows pending acceptance — has the
+  change passed your testing?" Yes → as above. No → stop; feedback goes to
+  `fullstack-express`.
+
+**Informed override** (archive without acceptance, or with a failing
+check, because the user explicitly says so): append a dated Change Log
+entry BEFORE the move, recording what is unmet and the user's decision;
+leave the acceptance status as it is. The record must read as unaccepted
+when it is.
+
 ### 2b — Document integrity (advisory, non-blocking)
 
-Check the four work-tracking documents exist:
+**Express item**: `record_lint.py` already checked the record's sections
+and Code Map; only the issue back-reference below remains (its
+**来源** / **Source** header line).
+
+**Planned item** — check the four work-tracking documents exist:
 
 - `analysis.md`, `plan.md`, `progress.md`, `review.md`
 - `plan.md` carries a `## 代码地图` / `## Code Map` table listing the files
@@ -207,7 +276,8 @@ fi
 
 Then stage everything this archive touched — the moved directory (with
 any uncommitted edits inside it, such as an override entry in
-`progress.md`) and the changelog entry from Step 3 — and commit:
+`progress.md` or an acceptance written into `record.md`) and the changelog
+entry from Step 3 — and commit:
 
 ```bash
 git add -A -- "$DST" <changelog-file-if-written>
@@ -217,7 +287,7 @@ git commit -m "docs: archive <work-name>"
 
 ## Step 6 — Report
 
-Output a summary:
+Output a summary. A planned item:
 
 ```
 Archived: <work-name> (<type>)
@@ -237,6 +307,22 @@ Notes:
 - <changelog entry written: yes/no>
 ```
 
+An express item:
+
+```
+Archived: <work-name> (<type>, express)
+From: <docs-dir>/changes/<type>/<work-name>/
+To:   <docs-dir>/changes/archive/YYYY-MM-DD-<type>-<work-name>/
+Date: <YYYY-MM-DD>
+
+record.md: lint PASS | verdict <PASS | PASS_WITH_RISKS>
+Accepted: <YYYY-MM-DD — "<the user's words>" | NO — archived by override>
+
+Notes:
+- <override recorded in the Change Log: yes/no>
+- <changelog entry written: yes/no>
+```
+
 ## After Archiving
 
 - **No further edits** to the archived directory. Future work on the
@@ -251,7 +337,7 @@ Notes:
 - Workspace initialized by `fullstack-init` (must pass workspace
   validation gate)
 - A work item under `changes/{feat,refactor,fix}/` that the user
-  confirms is done
+  confirms is done — for an express item, that the user has accepted
 
 ## Guardrails
 
@@ -260,8 +346,11 @@ Notes:
 - Never overwrite an existing archive directory — fail hard on collision.
 - Never reopen an archived directory. Successors are new work items.
 - The 2a done gate is blocking: never archive an item with failing
-  Success Criteria or a `NEEDS_FIXES` / `NEEDS_USER_DECISION` review verdict. An
-  informed override must be recorded in `progress.md` before the move.
+  Success Criteria or a `NEEDS_FIXES` / `NEEDS_USER_DECISION` review verdict,
+  or an express item the user has not accepted. An informed override must be
+  recorded before the move — in `progress.md`, or in an express item's
+  `record.md` Change Log.
+- Never write an express item's acceptance without the user's own words.
 - Document integrity checks are advisory — report deficiencies, don't
   block.
 - The docs repo is the only repo touched. No code repos are modified.
