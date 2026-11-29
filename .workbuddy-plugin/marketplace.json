@@ -684,9 +684,28 @@
       "strict": false
     },
     {
+      "name": "fullstack-express",
+      "source": "./plugins/fullstack-express",
+      "description": "Run a small one-repo fix, feature, or refactor end to end in a fullstack workspace with one record — requirements, approach with a diagram, criteria, code map, verification — then wait for the user's acceptance",
+      "version": "0.3.3",
+      "author": {
+        "name": "Jie Meng"
+      },
+      "license": "Apache-2.0",
+      "category": "development",
+      "tags": [
+        "workspace",
+        "fullstack",
+        "multi-repo",
+        "express",
+        "quick-fix"
+      ],
+      "strict": false
+    },
+    {
       "name": "fullstack-archive",
       "source": "./plugins/fullstack-archive",
-      "description": "Archive a completed work item by moving its directory into the archive with a date and type prefix — the archive is the work item's done state",
+      "description": "Archive a completed work item — planned or express (after the user's acceptance) — by moving its directory into the archive with a date and type prefix; the archive is the work item's done state",
       "version": "0.3.3",
       "author": {
         "name": "Jie Meng"

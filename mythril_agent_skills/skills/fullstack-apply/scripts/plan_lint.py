@@ -155,7 +155,9 @@ so it never re-scans archived items.
 question: given a file or function someone just reported a problem with,
 which work item owns it. It scans every work directory under the docs
 dir — active and archived — and reports Code Map hits first, then prose
-mentions as candidates. This is what makes "update the docs" executable
+mentions as candidates. A planned item's Code Map lives in `plan.md`; an
+express item (fullstack-express) keeps the same table in its single
+`record.md`, and both are read. This is what makes "update the docs" executable
 rather than something the user has to say twice.
 
 Usage:
@@ -203,6 +205,10 @@ ANALYSIS_FILE = "analysis.md"
 PROGRESS_FILE = "progress.md"
 REVIEW_FILE = "review.md"
 DOC_FILES = (ANALYSIS_FILE, PLAN_FILE, PROGRESS_FILE, REVIEW_FILE)
+# The express work item's one document; it carries a Code Map in the same
+# table shape as `plan.md`.
+RECORD_FILE = "record.md"
+CODE_MAP_FILES = (PLAN_FILE, RECORD_FILE)
 
 SC_ID_RE = re.compile(r"\bSC\d+[a-z]?\b")
 TASK_ID_RE = re.compile(r"\bT\d+[a-z]?\b")
@@ -1621,14 +1627,18 @@ def find_in_docs_dir(
     mentions) — only the first bucket is ownership. Archived items are
     scanned too: a bug reported against shipped code is often owned by
     work that has already been archived, and that is exactly the case
-    where the reader needs to be told not to reopen it.
+    where the reader needs to be told not to reopen it. Both a planned
+    item's `plan.md` and an express item's `record.md` carry a Code Map.
     """
     changes_dir = docs_dir / "changes"
     codemap_hits: list[tuple[int, str]] = []
     weak_hits: list[str] = []
     mentions: list[str] = []
 
-    for plan_path in sorted(changes_dir.rglob(PLAN_FILE)):
+    map_files = sorted(
+        path for name in CODE_MAP_FILES for path in changes_dir.rglob(name)
+    )
+    for plan_path in map_files:
         work_dir = plan_path.parent
         if any(part.startswith(".") for part in plan_path.relative_to(changes_dir).parts):
             continue

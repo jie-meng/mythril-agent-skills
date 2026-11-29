@@ -136,6 +136,7 @@ def specs() -> list[SyncSpec]:
     # --- shared/mermaid/mermaid_lint.py → <skill>/scripts/mermaid_lint.py
     mermaid_consumers = (
         "fullstack-apply",
+        "fullstack-express",
         "fullstack-propose",
         "fullstack-brief",
         "user-journey",
@@ -169,6 +170,7 @@ def specs() -> list[SyncSpec]:
     graphify_consumers = (
         "fullstack-init",
         "fullstack-apply",
+        "fullstack-express",
         "fullstack-explore",
         "fullstack-propose",
         "fullstack-brief",
@@ -259,9 +261,11 @@ def specs() -> list[SyncSpec]:
 
     # --- shared/plan/plan_lint.py → <skill>/scripts/plan_lint.py
     # Cross-document consistency gate: propose runs it before handing a
-    # plan to apply; apply runs it before finalizing the work item.
+    # plan to apply; apply runs it before finalizing the work item. Express
+    # uses only its `--find` owner lookup.
     plan_consumers = (
         "fullstack-apply",
+        "fullstack-express",
         "fullstack-propose",
     )
     plan_source = SHARED_ROOT / "plan" / "plan_lint.py"
@@ -283,6 +287,7 @@ def specs() -> list[SyncSpec]:
     workspace_consumers = (
         "fullstack-apply",
         "fullstack-archive",
+        "fullstack-express",
         "fullstack-explore",
         "fullstack-issue-archive",
         "fullstack-issue-create",
@@ -308,6 +313,7 @@ def specs() -> list[SyncSpec]:
     repo_skills_consumers = (
         "fullstack-init",
         "fullstack-apply",
+        "fullstack-express",
         "fullstack-explore",
     )
     repo_skills_source = SHARED_ROOT / "workspace" / "repo_skills.py"
@@ -319,6 +325,25 @@ def specs() -> list[SyncSpec]:
                 for skill in repo_skills_consumers
             ),
             description="repo-private skill index script",
+        )
+    )
+
+    # --- shared/express/record_lint.py → <skill>/scripts/record_lint.py
+    # The express work item's one-document gate and the kind detector
+    # (express vs planned): express gates its record with it; archive
+    # routes by kind and runs the express done gate.
+    record_consumers = (
+        "fullstack-archive",
+        "fullstack-express",
+    )
+    out.append(
+        SyncSpec(
+            source=SHARED_ROOT / "express" / "record_lint.py",
+            targets=tuple(
+                SKILLS_ROOT / skill / "scripts" / "record_lint.py"
+                for skill in record_consumers
+            ),
+            description="express record linter and work-kind detector",
         )
     )
 

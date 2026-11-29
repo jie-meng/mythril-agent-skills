@@ -942,6 +942,43 @@ class TestFindInDocsDir:
         assert len(hits) == 1
         assert "precise" in hits[0]
 
+    def test_express_record_code_map_is_ownership(self, tmp_path: Path):
+        docs = tmp_path / "central-docs"
+        work = docs / "changes" / "fix" / "voice-empty"
+        work.mkdir(parents=True)
+        (work / "record.md").write_text(
+            "# 空语音崩溃\n\n" + CODE_MAP_STATE_ACTION, encoding="utf-8"
+        )
+        hits, _, _ = find_in_docs_dir(docs, "robo/src/BleClientIntent.kt")
+        assert len(hits) == 1
+        assert hits[0].startswith("CODEMAP: changes/fix/voice-empty | robo |")
+
+    def test_archived_express_record_is_scanned(self, tmp_path: Path):
+        docs = tmp_path / "central-docs"
+        work = docs / "changes" / "archive" / "2026-11-29-fix-voice-empty"
+        work.mkdir(parents=True)
+        (work / "record.md").write_text(CODE_MAP_STATE_ACTION, encoding="utf-8")
+        hits, _, _ = find_in_docs_dir(docs, "src/BleClientIntent.kt")
+        assert len(hits) == 1
+        assert "changes/archive/2026-11-29-fix-voice-empty" in hits[0]
+
+    def test_express_and_planned_owners_both_reported(self, tmp_path: Path):
+        docs = _docs_dir_with(tmp_path, {"feat/dark-mode": PLAN_OK})
+        work = docs / "changes" / "fix" / "dark-mode-crash"
+        work.mkdir(parents=True)
+        (work / "record.md").write_text(
+            "## Code Map\n\n| Repository | Path | Symbols | Change |\n"
+            "|---|---|---|---|\n"
+            "| api | `src/preferences/dark_mode.py` | — | null guard |\n",
+            encoding="utf-8",
+        )
+        hits, _, _ = find_in_docs_dir(docs, "api/src/preferences/dark_mode.py")
+        labels = sorted(hit.split(" | ")[0] for hit in hits)
+        assert labels == [
+            "CODEMAP: changes/feat/dark-mode",
+            "CODEMAP: changes/fix/dark-mode-crash",
+        ]
+
     def test_git_directories_are_skipped(self, tmp_path: Path):
         docs = _docs_dir_with(tmp_path, {"feat/dark-mode": PLAN_OK})
         junk = docs / "changes/feat/dark-mode/.git/plan.md"
