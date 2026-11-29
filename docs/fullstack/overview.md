@@ -68,12 +68,16 @@ field** — no text field to keep in sync, one `mv` to archive.
 - **Six months later, the archive tells you why the system works the way
   it does** — and the next AI session can read it.
 
-The honest tradeoff: for a small bug fix the four documents are ceremony,
-so a bug whose root cause is already known — one repo, small, no contract
-change — skips them: `fullstack-apply` fixes it directly as a **quick fix**
-(regression test, one independent code review, commit; the commit message
-is the record). Work items are for changes where a plan can still be
-wrong.
+The honest tradeoff: for a small change the four documents are ceremony,
+so a bug whose root cause is already known, or a small feature or
+refactor — one repo, small, no contract or schema change — runs as an
+**express** item instead: `fullstack-express` writes one `record.md`
+(requirements, approach with a diagram, criteria, Code Map, verification),
+implements it with one independent code review, and waits for the user's
+acceptance before `fullstack-archive` closes it. When even that record is
+not worth keeping, the user can choose a traceless fix at the confirmation
+— only the commit message remains. Planned work items are for
+changes where a plan can still be wrong.
 
 ---
 

@@ -112,11 +112,26 @@ feature, fix, or refactor.
   no separate "mode". A follow-up never re-runs the plan review; a
   requirement added mid-implementation is appended as the next `REQ` and
   covered by the code review.
-- **Quick fix**: a bug whose root cause is already established, or a
-  fully specified small tweak — one repo, small, no contract / schema
-  change, no active owner — is made directly: branch, regression test, one
-  independent code review, commit. No work directory; the commit message
-  is the record.
+- Small one-repo changes do not come here — see Express below.
+
+## Express — a small change with one record
+
+**Use when** a bug's root cause is established, or a small feature or
+refactor is specified — one repo, small, no contract / schema change, no
+active owner.
+
+- One confirmation, then: `record.md` (requirements, root cause or current
+  state, approach with a mermaid diagram, Success Criteria, Code Map) →
+  branch and implement → one independent code review → commit / PR →
+  Verification and Change Log finished in the record.
+- The item stays active as **pending acceptance**. Feedback during the
+  user's testing runs the same loop on the same record.
+- Never archives itself: the user accepts, then Archive moves it.
+- The confirmation also asks: keep a record (recommended) or fix without
+  one. A traceless fix creates no work item — the commit message is the
+  record, and it is done once committed.
+- Escalates to Propose when a condition breaks; propose folds `record.md`
+  into the four documents in the same directory.
 
 ## Archive — close a completed work item
 
@@ -125,6 +140,9 @@ merged, or finished.
 
 - Moves `changes/<type>/<work-name>/` to
   `changes/archive/YYYY-MM-DD-<type>-<work-name>/`.
+- Recognizes the kind by its files (`record_lint.py --kind`): a planned
+  item is gated on its four documents, an express item on its
+  `record.md` **and the user's acceptance**.
 - Does not reopen archived items. Further work on the same scope is a new
   `-vN` directory via propose.
 
@@ -147,8 +165,9 @@ path.
 | "Review this plan" / "re-review the plan" / "审一下方案" | Propose (review-only re-entry) |
 | "This needs validation first" / "I'm not sure X is feasible" | Propose (deep mode) |
 | "Implement it" / "Continue the work" | Apply |
-| A root-caused bug or a fully specified small tweak, one repo — "直接修" / "直接改" / "just fix it" | Apply (quick fix — no work item) |
-| "It's done" / "Ship it" / "Merged" | Archive |
+| A root-caused bug, a small feature or refactor, one repo — "直接修" / "走快速流程" / "just fix it" | Express |
+| Feedback on an express item under acceptance / "验收通过" | Express |
+| "It's done" / "Ship it" / "Merged" / "验收通过，归档" | Archive |
 | "Reorganize this old docs repo" | Docs migration |
 | "Set up a new workspace" | Init (see repo README) |
 
