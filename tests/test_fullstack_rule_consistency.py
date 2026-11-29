@@ -1,8 +1,9 @@
 """Cross-file consistency of the fullstack family's routing rules.
 
-The quick-fix conditions and the lean-tier conditions are stated in several
-places — the canonical reference plus short summaries in other skills and in
-the generated workspace AGENTS.md. Prose duplication drifts silently; these
+The express conditions (a small one-repo change with one record.md) and the
+lean-tier conditions are stated in several places — the canonical source
+plus short summaries in other skills and in the generated workspace
+AGENTS.md. Prose duplication drifts silently; these
 tests pin the load-bearing terms so a change made in one place and forgotten
 in another fails CI instead of reaching a workspace.
 """
@@ -15,7 +16,8 @@ import pytest
 
 SKILLS = Path(__file__).resolve().parent.parent / "mythril_agent_skills" / "skills"
 
-QUICK_FIX_TERMS = ("root cause", "one repo", "contract", "schema", "small")
+EXPRESS_TERMS = ("root cause", "one repo", "contract", "schema", "small")
+EXPRESS_CANONICAL = "fullstack-express/SKILL.md"
 
 
 def _read(relative: str) -> str:
@@ -28,13 +30,13 @@ def _workspace_agents_md() -> str:
     return generate_agents_md("proj", "| t |", "docs").lower()
 
 
-class TestQuickFixConditions:
-    """Every place that routes to the quick fix names all of its conditions."""
+class TestExpressConditions:
+    """Every place that routes to express names all of its conditions."""
 
     @pytest.mark.parametrize(
         "relative",
         [
-            "fullstack-apply/references/quick-fix.md",
+            EXPRESS_CANONICAL,
             "fullstack-apply/SKILL.md",
             "fullstack-propose/SKILL.md",
             "fullstack-explore/SKILL.md",
@@ -42,25 +44,69 @@ class TestQuickFixConditions:
     )
     def test_skill_files_name_every_condition(self, relative: str):
         text = _read(relative)
-        missing = [term for term in QUICK_FIX_TERMS if term not in text]
-        assert not missing, f"{relative} omits quick-fix terms: {missing}"
+        missing = [term for term in EXPRESS_TERMS if term not in text]
+        assert not missing, f"{relative} omits express terms: {missing}"
 
     def test_workspace_agents_md_names_every_condition(self):
         text = _workspace_agents_md()
-        missing = [term for term in QUICK_FIX_TERMS if term not in text]
-        assert not missing, f"workspace AGENTS.md omits quick-fix terms: {missing}"
+        missing = [term for term in EXPRESS_TERMS if term not in text]
+        assert not missing, f"workspace AGENTS.md omits express terms: {missing}"
 
-    def test_active_owner_blocks_quick_fix_everywhere(self):
-        for relative in (
-            "fullstack-apply/references/quick-fix.md",
-            "fullstack-propose/SKILL.md",
-        ):
+    def test_active_owner_blocks_express_everywhere(self):
+        for relative in (EXPRESS_CANONICAL, "fullstack-propose/SKILL.md"):
             assert "active work item" in _read(relative), relative
         assert "active work item owns" in _workspace_agents_md()
 
-    def test_summaries_point_at_the_canonical_reference(self):
-        for relative in ("fullstack-propose/SKILL.md", "fullstack-apply/SKILL.md"):
-            assert "references/quick-fix.md" in _read(relative), relative
+    def test_summaries_point_at_the_canonical_source(self):
+        for relative in (
+            "fullstack-propose/SKILL.md",
+            "fullstack-apply/SKILL.md",
+            "fullstack-explore/SKILL.md",
+        ):
+            assert "fullstack-express" in _read(relative), relative
+        assert "when express applies" in _read(EXPRESS_CANONICAL)
+
+    def test_no_skill_routes_to_the_retired_quick_fix(self):
+        assert not (SKILLS / "fullstack-apply/references/quick-fix.md").exists()
+        for skill_md in sorted(SKILLS.glob("fullstack-*/SKILL.md")):
+            assert "quick-fix.md" not in skill_md.read_text(encoding="utf-8"), skill_md
+        assert "quick fix (" not in _workspace_agents_md()
+
+
+class TestExpressLifecycle:
+    """Express waits for the user's acceptance; archive enforces it."""
+
+    def test_express_never_archives(self):
+        text = _read(EXPRESS_CANONICAL)
+        assert "never archive" in text
+        assert "never write `accepted` without the user's words" in text
+
+    def test_traceless_is_the_users_choice_and_record_is_recommended(self):
+        text = _read(EXPRESS_CANONICAL)
+        assert "keep a record and go (recommended)" in text
+        assert "fix without a record" in text
+        assert "never pick \"without a record\" on your own" in text
+        assert text.index("keep a record and go") < text.index(
+            "fix without a record"
+        )
+
+    def test_workspace_agents_md_offers_the_traceless_fix(self):
+        text = _workspace_agents_md()
+        assert "traceless fix" in text and "record recommended" in text
+
+    def test_archive_routes_by_kind_and_gates_acceptance(self):
+        text = _read("fullstack-archive/SKILL.md")
+        assert "record_lint.py --kind" in text
+        assert "acceptance=accepted" in text
+        assert "never your inference" in text
+
+    def test_archive_and_express_bundle_the_same_detector(self):
+        for skill in ("fullstack-archive", "fullstack-express"):
+            assert (SKILLS / skill / "scripts" / "record_lint.py").is_file(), skill
+
+    def test_propose_folds_an_escalated_record(self):
+        text = _read("fullstack-propose/SKILL.md")
+        assert "git rm record.md" in text
 
 
 class TestLeanTierConditions:
@@ -123,9 +169,14 @@ class TestApplyFinalizeOrder:
         assert "pr-creation.md" not in text[gates:prs]
 
     def test_generic_fix_triggers_are_scoped_to_a_workspace(self):
-        text = _read("fullstack-apply/SKILL.md")
+        text = _read(EXPRESS_CANONICAL)
         description = text.split("---")[1]
         assert "inside a fullstack" in description
         assert description.index("inside a fullstack") < description.index(
             "fix this"
         )
+
+    def test_apply_no_longer_claims_generic_fix_triggers(self):
+        description = _read("fullstack-apply/SKILL.md").split("---")[1]
+        assert '"fix this"' not in description
+        assert "fullstack-express" in description

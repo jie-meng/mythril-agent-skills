@@ -96,7 +96,10 @@ navigation, not the answer.
 For each match, skim headings and first paragraphs; read deeply only the
 relevant sections. High-signal sections: `plan.md` §Summary, repositories
 table, Code Map, Success Criteria; `analysis.md` problem / root cause /
-affected repos; `review.md` §Status Overview and Evidence table.
+affected repos; `review.md` §Status Overview and Evidence table. An
+express item (a directory holding only `record.md`, from
+`fullstack-express`) keeps all of that in one file: Root Cause / Current
+State, Approach and its diagram, Code Map, Verification.
 
 Then judge coverage: **full** (documents answer it → verify mode),
 **partial** (context, gaps remain → targeted mode), or **none**.
@@ -144,11 +147,11 @@ source.
 
 | Situation | Recommend |
 |---|---|
-| A bug whose root cause is established with evidence, or a fully specified small tweak; one repo, small, no contract / schema change, no active owner | A **quick fix** via `fullstack-apply` — no work item; the smallest change that removes the symptom, broader hardening listed as optional |
+| A bug whose root cause is established with evidence, or a specified small feature or refactor; one repo, small, no contract / schema change, no active owner | **`fullstack-express`** — one `record.md` and one session; the smallest change that removes the symptom, broader hardening listed as optional |
 | A change that needs design or spans repos / contracts | `fullstack-propose` with a concrete scope, e.g. `fullstack propose "Add Apple Pay to checkout"` |
 | Unknowns need validating first | `fullstack-propose` in deep (spike) mode |
 | A problem worth recording but not ready to act on | `fullstack-issue-create` |
-| An active work item is done | `fullstack-archive` |
+| An active work item is done (an express item: the user has accepted it) | `fullstack-archive` |
 | An active issue is fixed or triaged | `fullstack-issue-archive` |
 | Workspace files are outdated, or a repo is missing from the table | Re-run `fullstack-init` (three-way refresh — keeps the user's edits) |
 | Repos without graphs would benefit | Run `graphify` on them |
@@ -162,7 +165,7 @@ When the user asks to record what you found ("记下来", "沉淀一下",
 "record this"), hand it to `fullstack-issue-create` — an issue is the
 place for findings that are not yet a plan. Never write a partial work
 directory under `changes/`: a work item is four documents created by
-`fullstack-propose`.
+`fullstack-propose`, or one `record.md` created by `fullstack-express`.
 
 ## Relationship to the graphify Skill
 

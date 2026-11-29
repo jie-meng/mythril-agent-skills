@@ -4,13 +4,12 @@ description: >
   Implements a planned work item across a multi-repo fullstack workspace:
   repos in dependency-order waves, staged and cross-repo reviews against the
   plan's Success Criteria, PRs, and the four tracking documents. Input is a
-  work dir from fullstack-propose. Sticky on an active work item — follow-up
-  fixes from feedback or pasted logs run the same review loop. Also does a
-  one-repo quick fix with no work item. Triggers: "fullstack implement",
-  "全栈实现", "implement this plan", "实现这个方案"; inside a fullstack
-  workspace (fullstack.json at the root) also "fix this", "这里不对", "直接修",
-  "quick fix" — outside one, those are ordinary fix requests, not this
-  skill.
+  work dir from fullstack-propose. Sticky on an active planned work item —
+  follow-up fixes from feedback or pasted logs run the same review loop.
+  Triggers: "fullstack implement", "全栈实现", "implement this plan",
+  "实现这个方案", or a fix request on code an active planned item owns. A
+  small one-repo change with no plan (root-caused bug, small feature or
+  refactor) goes to fullstack-express, not this skill.
 license: Apache-2.0
 ---
 
@@ -29,10 +28,13 @@ Implement a planned work item in a workspace initialized by
 ```
 
 This skill does NOT plan. No work directory for the request → tell the
-user to run `fullstack-propose` first — except a **quick fix**: a bug whose
-root cause is already established (or a fully specified small tweak), in
-one repo, small, with no contract change, is made directly with no work
-item (`references/quick-fix.md`).
+user to run `fullstack-propose` first — except a small change: a bug whose
+root cause is already established, or a specified small feature or
+refactor, in one repo, small, with no contract or schema change, and code
+no active work item owns, goes to **`fullstack-express`** (its "When
+Express Applies" section holds the conditions). An express item — a
+directory holding a single `record.md` — is never implemented here; its
+follow-ups belong to `fullstack-express` too.
 
 ## How this skill works
 
@@ -60,7 +62,6 @@ it costs a full context rebuild and buys no parallelism.
 | `references/full-tier.md` | Step 4, only at full tier |
 | `references/pr-creation.md` | Step 7, only when `github_repos=true` |
 | `references/no-vcs-repos.md` | A repo in scope has no git metadata |
-| `references/quick-fix.md` | A root-caused bug or fully specified small tweak — one repo, small — with no work directory |
 | `references/follow-up.md` | Feedback, a log, or a fix request on an implemented item; resuming |
 | `references/lessons-learned.md` | Step 8, only when a lesson clears its value bar |
 | `references/MERMAID-RULES.md` | Before editing a diagram |
@@ -116,11 +117,12 @@ removed. This policy goes verbatim into every developer brief.
    `<docs-dir>/changes/<type>/<name>/`.
 2. Unnamed reference → list active items under `changes/{feat,refactor,fix}/`
    and ask.
-3. A bug fix or small tweak with no work directory → if it meets every
-   condition in `references/quick-fix.md` (cause or change fully
-   understood, one repo, no contract change, small, code not owned by an
-   active item), read it and follow it instead of Steps 2–7. Any other new requirement → STOP;
-   `fullstack-propose` first.
+3. A bug fix or small change with no work directory → if it meets the
+   `fullstack-express` conditions (root cause or change understood, one
+   repo, no contract / schema change, small, code not owned by an active
+   work item), hand it to `fullstack-express`. Any other new requirement →
+   STOP; `fullstack-propose` first. A named item whose directory holds
+   `record.md` instead of `plan.md` is an express item → `fullstack-express`.
 4. Feedback / a log / a fix on an already-implemented item → read
    `references/follow-up.md` and follow it instead of Steps 2–7.
 
@@ -354,7 +356,7 @@ hard-won design rationale, or a corrected recurring mistake: read
 ## Guardrails
 
 - Implements, never plans. No work directory → `fullstack-propose`, unless
-  the request qualifies as a quick fix (`references/quick-fix.md`).
+  the request qualifies for `fullstack-express`.
 - Every commit is preceded by an independent code review; a red repo never
   releases its dependents and never blocks independent siblings.
 - Waves come from `compute_waves.py`; structural errors send the item back

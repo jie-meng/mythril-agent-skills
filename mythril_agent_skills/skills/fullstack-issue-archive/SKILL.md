@@ -109,7 +109,7 @@ Rules:
 
 | Mode | Meaning | Required to close | 闭环 pointer |
 |------|---------|-------------------|--------------|
-| `proposed` | Became a work item — the main path | the work item directory exists and its plan covers this issue | the `changes/<type>/<name>/` directory `fullstack-propose` created |
+| `proposed` | Became a work item — the main path | the work item directory exists and its plan covers this issue | the `changes/<type>/<name>/` directory `fullstack-propose` or `fullstack-express` created |
 | `resolved` | Fixed directly, no work item needed | a concrete fix pointer AND verification that the symptom is gone | the commit / PR / change that resolved it |
 | `wontfix` | Reviewed, deliberately not pursued | an explicit user decision plus the reason | one line saying why |
 | `merged` | Folded into another issue or work item | the absorbing target exists | the absorbing issue / work item path |
@@ -151,7 +151,7 @@ Mode-specific gate — every required item must hold before the move:
 
 | Mode | Must have |
 |------|-----------|
-| `proposed` | The work item directory exists under `changes/<type>/<name>/` and its plan covers this issue. The problem is tracked, not necessarily fixed — say so in the report. |
+| `proposed` | The work item directory exists under `changes/<type>/<name>/` and its plan (`plan.md`, or an express item's `record.md`) covers this issue. The problem is tracked, not necessarily fixed — say so in the report. |
 | `resolved` | A concrete fix pointer (commit hash / PR / change) AND verification that the symptom is gone — a test result, a device check, or an explicit user confirmation after the user was told what is unverified. |
 | `wontfix` | An explicit decision from the user not to pursue it, plus the reason. Not the fallback for "we didn't get to it". |
 | `merged` | The absorbing issue or work item exists and is named as the continuation. |
