@@ -171,7 +171,8 @@ Follow the token-efficient chain (workspace docs → graphify → source files).
 1. **Workspace docs**: `fullstack.json`, workspace `AGENTS.md` (repo table,
    conventions), `<docs-dir>/AGENTS.md`.
 2. **Active work items**: list `<docs-dir>/changes/{feat,refactor,fix}/`
-   directories; for each, skim `plan.md` / `analysis.md` headers only —
+   directories; for each, skim `plan.md` / `analysis.md` headers only (an
+   express item has only `record.md` — skim its header and Approach) —
    extract name, objective, status, affected repos. Do NOT paste whole
    work documents into the brief.
 3. **Active issues**: list `<docs-dir>/issues/` (excluding

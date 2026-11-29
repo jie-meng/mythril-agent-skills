@@ -42,6 +42,13 @@ see — name them under **Unverified** for the cross-repo review instead.
   brief does not carry it; for a repo without version control, the
   changed-file list
 
+**Express item** (per-repo; the work dir holds a single `record.md`, from
+`fullstack-express`): `record.md` is the whole plan — its Success Criteria,
+Approach with its diagram, and Code Map are the slice; there is no
+`plan.md` or `analysis.md`. In step 4, a diff that contradicts the Approach
+or the diagram, or a changed file missing from the record's Code Map, is a
+finding. For a `refactor`, any behavior change is P0.
+
 **Cross-repo:** the work-dir path (read `plan.md` and `analysis.md` from
 disk), and per affected repo its path, default branch, and feature branch —
 run `git diff <default>...<feature>` yourself; for successor work (`-vN`),

@@ -7,7 +7,7 @@ description: >
   only — no code edits. Also re-reviews an existing plan; "grill me" / "拷问我"
   asks requirement questions first. Triggers: "fullstack propose", "fullstack
   plan", "全栈提案", "全栈规划", "全栈 spike", "plan this", "设计一下", "review this plan",
-  "审一下方案". A small root-caused one-repo bug goes to fullstack-apply.
+  "审一下方案". A small one-repo change goes to fullstack-express.
 license: Apache-2.0
 ---
 
@@ -27,16 +27,27 @@ Turn an idea into a planned work item in a workspace initialized by
 
 ## How this skill works
 
-**Quick fix first — not every change is a work item.** A bug whose root
-cause is already established with evidence, or a fully specified small
-tweak — confined to one repo, with no cross-repo contract / persisted-data /
-schema / external API change, small enough to review in one sitting, and
-touching no code an active work item owns — does not get a work directory.
-The full conditions live in `fullstack-apply`'s
-`references/quick-fix.md`. Recommend that path in the Step 3 message
-(`Tier: quick fix — no work item`); if the user accepts, stop here — write
-nothing, commit nothing — and hand off. The user can always insist on a
-work item.
+**Express first — not every change needs a plan.** A bug whose root
+cause is already established with evidence, or a specified small feature
+or refactor — confined to one repo, with no cross-repo contract /
+persisted-data / schema / external API change, small enough to review in
+one sitting, and touching no code an active work item owns — goes to
+`fullstack-express`: one `record.md` (requirements, approach with a
+diagram, criteria, verification) instead of four documents and a plan
+review. The full conditions live in `fullstack-express`'s "When Express
+Applies". Recommend that path in the Step 3 message (`Tier: express`); if
+the user accepts, stop here — write nothing, commit nothing — and hand
+off. The user can always insist on a planned work item.
+
+**Escalated from express.** When the request is to plan an active express
+item that outgrew its conditions (its directory holds `record.md`), plan it
+in **that same directory**: Step 4a seeds `analysis.md` §Original
+Requirements with the record's requirements verbatim (same `REQ` ids) and
+its root cause / current state, the record's Change Log becomes the first
+`progress.md` entries, and its Code Map seeds `plan.md`'s. Then
+`git rm record.md` in the same docs commit — a directory holding both is
+reported as a conflict by every skill that reads it. Code already written
+stays on its branch for `fullstack-apply`.
 
 | | Lean tier | Full tier |
 |---|---|---|
@@ -153,7 +164,7 @@ Based on the requirements, I plan to involve these repositories:
 Work type: feat
 Work name: add-dark-mode
 Tier: full (two repos share a new contract)
-     (a fix that qualifies: "quick fix — no work item, fullstack-apply fixes it directly")
+     (a change that qualifies: "express — one record, fullstack-express runs it end to end")
 
 Confirm, or add/remove repos, or change the type, name, or tier.
 ```
@@ -419,9 +430,9 @@ On `NEEDS_USER_DECISION`, replace `Next:` with a request for the decisions
 ## Guardrails
 
 - Planning only; no branches, no code-repo commits, no PRs.
-- Four documents for every work item; `plan.md` always carries §Summary
-  and the Code Map. A qualifying quick fix is not a work item — route it to
-  `fullstack-apply`.
+- Four documents for every planned work item; `plan.md` always carries
+  §Summary and the Code Map. A change that qualifies for express is routed
+  to `fullstack-express` (one `record.md`), not planned here.
 - Every plan passes the Plan Review Gate; never report it ready with an
   open P0, an open P1 outside a Plan Review Closure, an unanswered
   `NEEDS_USER_DECISION`, or a failing gate.

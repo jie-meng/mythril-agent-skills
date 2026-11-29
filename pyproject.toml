@@ -80,6 +80,7 @@ extraPaths = [
     "mythril_agent_skills/skills/md-to-pdf/scripts",
     "mythril_agent_skills/skills/qrcode/scripts",
     "mythril_agent_skills/skills/fullstack-apply/scripts",
+    "mythril_agent_skills/skills/fullstack-express/scripts",
     "mythril_agent_skills/skills/fullstack-brief/scripts",
     "mythril_agent_skills/skills/fullstack-propose/scripts",
     "mythril_agent_skills/skills/fullstack-docs-migration/scripts",

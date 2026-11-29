@@ -340,14 +340,21 @@ Propose a new work item across a multi-repo fullstack workspace. When a plan-sha
 
 **[Fullstack Apply](./mythril_agent_skills/skills/fullstack-apply/)**
 
-Implement a planned work item across a multi-repo fullstack workspace. Implements per repo in dependency order, delegates to workspace agents, reviews against the plan's Success Criteria, creates PRs, and finalizes the work-tracking documents. Every code-touching round — including a follow-up fix asked for after implementation — updates the Code Map and states the outcome for all four documents. A small bug whose root cause is already known, or a fully specified small tweak, is made directly as a quick fix, with no work item.
+Implement a planned work item across a multi-repo fullstack workspace. Implements per repo in dependency order, delegates to workspace agents, reviews against the plan's Success Criteria, creates PRs, and finalizes the work-tracking documents. Every code-touching round — including a follow-up fix asked for after implementation — updates the Code Map and states the outcome for all four documents. Small one-repo changes go to `fullstack-express` instead.
 
 - **Try:** Implement this Jira ticket across the workspace
 - **Deps:** Workspace initialized by `fullstack-init`; a plan from `fullstack-propose`
 
+**[Fullstack Express](./mythril_agent_skills/skills/fullstack-express/)**
+
+Run a small one-repo change end to end — a root-caused fix, a small feature, or a small refactor — without the four planning documents and the plan review, but still with a record. After one confirmation it writes a single `record.md` under `changes/<type>/<name>/` (requirements verbatim, root cause or current state, approach with a mermaid diagram, Success Criteria, Code Map), implements it, runs one independent code review, commits and opens the PR, and finishes the record with the verification. The item then waits for your acceptance: feedback during testing runs the same loop, and once you accept, `fullstack-archive` archives it like any other work item. At the confirmation it asks whether to keep the record (recommended) or fix without one — a traceless fix leaves only the commit message, like the old quick fix. Anything multi-repo, contract- or schema-changing escalates to `fullstack-propose`, which folds the record into the four documents.
+
+- **Try:** The root cause is clear, just fix it; 走快速流程：设置页默认字号改成 16
+- **Deps:** Workspace initialized by `fullstack-init`
+
 **[Fullstack Archive](./mythril_agent_skills/skills/fullstack-archive/)**
 
-Archive a completed work item by moving its directory into `changes/archive/YYYY-MM-DD-<type>-<name>/`. The archive move IS the done state — no Status fields to maintain. Refuses to archive unfinished work: failing Success Criteria or a `NEEDS_FIXES` review verdict must be resolved, or explicitly overridden and recorded in `progress.md`.
+Archive a completed work item — planned (four documents) or express (one `record.md`) — by moving its directory into `changes/archive/YYYY-MM-DD-<type>-<name>/`. The archive move IS the done state — no Status fields to maintain. Refuses to archive unfinished work: failing Success Criteria, a `NEEDS_FIXES` review verdict, or an express item you have not accepted must be resolved, or explicitly overridden and recorded.
 
 - **Try:** Archive the dark mode feature
 - **Deps:** Workspace initialized by `fullstack-init`
@@ -499,6 +506,7 @@ You can use `/plugin discover` to interactively find and install plugins:
 | `fullstack-issue-archive` | Close an issue by moving it into issues/archive/ — proposed / resolved / wontfix / merged |
 | `fullstack-propose` | Plan a work item with Success Criteria; validate unknowns (spike); independent plan review before handoff |
 | `fullstack-apply` | Implement a planned work item across a fullstack workspace |
+| `fullstack-express` | Small one-repo fix / feature / refactor end to end with one record.md, then user acceptance |
 | `fullstack-archive` | Archive completed work items into changes/archive/ |
 | `fullstack-docs-migration` | Migrate a legacy docs repo to the changes/ structure |
 
@@ -801,6 +809,7 @@ mythril-agent-skills/
 │       ├── fullstack-issue-archive/ # Close issues (issues/archive/)
 │       ├── fullstack-propose/   # Plan a work item + validate unknowns
 │       ├── fullstack-apply/     # Implement a planned work item
+│       ├── fullstack-express/   # Small one-repo change with one record
 │       ├── fullstack-archive/   # Archive completed work items
 │       └── fullstack-docs-migration/ # Migrate legacy docs repos
 ├── plugins/                     # Per-skill plugin wrappers (symlinks into skills/)

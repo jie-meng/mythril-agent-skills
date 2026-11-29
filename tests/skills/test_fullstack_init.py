@@ -1535,6 +1535,7 @@ class TestAgentsMdLockstepCommand:
 
         _install_skill(tmp_path, ".agents", "fullstack-propose", "plan_lint.py")
         _install_skill(tmp_path, ".agents", "fullstack-propose", "mermaid_lint.py")
+        _install_skill(tmp_path, ".agents", "fullstack-express", "record_lint.py")
         _install_skill(tmp_path, ".agents", "fullstack-init", "repo_skills.py")
         _install_skill(tmp_path, ".agents", "fullstack-init", "graphify_check.py")
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
@@ -1542,6 +1543,10 @@ class TestAgentsMdLockstepCommand:
         assert (
             "python3 ~/.agents/skills/fullstack-propose/scripts/plan_lint.py "
             "--find <path-or-symbol>" in result
+        )
+        assert (
+            "python3 ~/.agents/skills/fullstack-express/scripts/record_lint.py "
+            "<work-dir>" in result
         )
         assert "~/.<agent>" not in result
 
@@ -1600,6 +1605,7 @@ class TestMergeRefreshesShippedRules:
 
         _install_skill(tmp_path, ".agents", "fullstack-propose", "plan_lint.py")
         _install_skill(tmp_path, ".agents", "fullstack-propose", "mermaid_lint.py")
+        _install_skill(tmp_path, ".agents", "fullstack-express", "record_lint.py")
         _install_skill(tmp_path, ".agents", "fullstack-init", "repo_skills.py")
         _install_skill(tmp_path, ".agents", "fullstack-init", "graphify_check.py")
         monkeypatch.setattr(Path, "home", lambda: tmp_path)

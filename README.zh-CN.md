@@ -340,14 +340,21 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 
 **[Fullstack Apply](./mythril_agent_skills/skills/fullstack-apply/)**
 
-在多仓库全栈工作区中实现已规划的工作项。按依赖顺序逐仓库实现，委派给工作区 Agent，对照方案的 Success Criteria 审查，创建 PR，并收尾工作跟踪文档。每一轮改动代码——包括实现完成后追加的修复——都会更新 Code Map，并就四份文档各自的结论作出声明。
+在多仓库全栈工作区中实现已规划的工作项。按依赖顺序逐仓库实现，委派给工作区 Agent，对照方案的 Success Criteria 审查，创建 PR，并收尾工作跟踪文档。每一轮改动代码——包括实现完成后追加的修复——都会更新 Code Map，并就四份文档各自的结论作出声明。只涉及一个仓库的小改动交给 `fullstack-express`。
 
 - **示例：** 帮我在工作区里做这个 Jira 卡
 - **依赖：** 工作区需先通过 `fullstack-init` 初始化；先由 `fullstack-propose` 规划
 
+**[Fullstack Express](./mythril_agent_skills/skills/fullstack-express/)**
+
+一个 skill 跑完只涉及一个仓库的小改动——根因已查清的 fix、小功能或小重构——不写四份规划文档、不做方案审查，但仍然留下记录。确认一次后，它在 `changes/<type>/<name>/` 下写一份 `record.md`（需求原文、根因或现状、带 mermaid 图的方案、成功标准、代码地图），实现、做一次独立代码审查、提交并开 PR，再把验证结果补进记录。之后工作项停在「待验收」：测试中发现的问题在同一流程里修；你验收通过后，由 `fullstack-archive` 像其他工作项一样归档。确认时会让你选择留记录（推荐）还是无痕修复——无痕修复只留提交信息，相当于原来的 quick fix。跨仓库、改契约或 schema 的改动升级到 `fullstack-propose`，它会把 record 并入四份文档。
+
+- **示例：** 根因已经清楚了，直接修；走快速流程：设置页默认字号改成 16
+- **依赖：** 工作区需先通过 `fullstack-init` 初始化
+
 **[Fullstack Archive](./mythril_agent_skills/skills/fullstack-archive/)**
 
-把已完成的工作项目录移动到 `changes/archive/YYYY-MM-DD-<type>-<name>/`。归档这个动作本身就是"完成"状态——无需维护任何 Status 字段。拒绝归档未完成的工作：Success Criteria 未通过或审查结论为 `NEEDS_FIXES` 时，必须先解决，或显式确认并在 `progress.md` 中留痕。
+把已完成的工作项目录——规划型（四份文档）或 express（一份 `record.md`）——移动到 `changes/archive/YYYY-MM-DD-<type>-<name>/`。归档这个动作本身就是"完成"状态——无需维护任何 Status 字段。拒绝归档未完成的工作：Success Criteria 未通过、审查结论为 `NEEDS_FIXES`，或 express 工作项尚未经你验收时，必须先解决，或显式确认并留痕。
 
 - **示例：** 归档暗色模式功能
 - **依赖：** 工作区需先通过 `fullstack-init` 初始化
@@ -499,6 +506,7 @@ skills-clean-cache --repos  # 交互式：选择要删除的仓库
 | `fullstack-issue-archive` | 把 issue 移入 issues/archive/ 关闭——proposed / resolved / wontfix / merged |
 | `fullstack-propose` | 规划工作项 + Success Criteria；先验证未知项（spike）；交付前经独立方案审查 |
 | `fullstack-apply` | 在全栈工作区中实现已规划的工作项 |
+| `fullstack-express` | 一份 record.md 跑完单仓库小改动（fix / feat / refactor），再等用户验收 |
 | `fullstack-archive` | 把已完成工作项归档到 changes/archive/ |
 | `fullstack-docs-migration` | 把旧版文档仓库迁移到 changes/ 结构 |
 
@@ -768,6 +776,7 @@ mythril-agent-skills/
 │       ├── fullstack-issue-archive/ # 关闭 issue（issues/archive/）
 │       ├── fullstack-propose/   # 规划工作项 + 验证未知项
 │       ├── fullstack-apply/     # 实现已规划的工作项
+│       ├── fullstack-express/   # 单仓库小改动，一份记录跑完
 │       ├── fullstack-archive/   # 归档已完成工作项
 │       └── fullstack-docs-migration/ # 迁移旧版文档仓库
 ├── plugins/                     # 单技能插件包装器（symlink 指向 skills/）

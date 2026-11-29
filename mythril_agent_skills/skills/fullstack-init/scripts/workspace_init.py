@@ -392,7 +392,7 @@ DOCS_LOCKSTEP_BULLET = (
     "- **Docs-Code Lockstep**: these documents record why the code looks the\n"
     "  way it does, and they move with it. The rule — owner lookup\n"
     "  (`plan_lint.py --find <path-or-symbol>`), which documents a change must\n"
-    "  update, and when a small change may skip the work item as a quick fix —\n"
+    "  update, and when a small change runs as an express item (one record.md) —\n"
     "  lives in one place: the workspace root `AGENTS.md` →\n"
     "  *Docs-Code Lockstep (MANDATORY)*."
 )
@@ -454,6 +454,9 @@ def generate_agents_md(
     gate_cmd, _ = skill_command(
         "fullstack-propose", "plan_lint.py", "<work-dir>", home
     )
+    record_gate_cmd, record_gate_caveat = skill_command(
+        "fullstack-express", "record_lint.py", "<work-dir>", home
+    )
     mermaid_cmd, _ = skill_command(
         "fullstack-propose", "mermaid_lint.py", "path/to/file.md", home
     )
@@ -467,6 +470,7 @@ def generate_agents_md(
     # inside an f-string's expression part, nested literals included.
     repo_skills_note = f"  {repo_skills_caveat}\n" if repo_skills_caveat else ""
     plan_lint_note = f"\n   {plan_lint_caveat}\n" if plan_lint_caveat else ""
+    record_gate_note = f"\n   {record_gate_caveat}\n" if record_gate_caveat else ""
     return f"""\
 # {project_name}
 
@@ -547,6 +551,11 @@ Each work directory contains:
 └── review.md          # Review findings, Evidence table, verdict
 ```
 
+A small one-repo change runs as an **express** item (`fullstack-express`)
+instead: the same directory holds a single `record.md` — requirements,
+approach with a diagram, Success Criteria, Code Map, verification, and the
+user's acceptance.
+
 Work directories are **never deleted** — they serve as project history.
 Archived work lives under `{docs_dir}/changes/archive/`. The
 `{docs_dir}/` repo does NOT use feature branches — all work tracking
@@ -586,8 +595,9 @@ which path the change takes.
 
    | Situation | Path |
    |---|---|
-   | An active work item owns the code | Follow-up on that item (`fullstack-apply`): update the documents the change invalidates (table below) and record a code-review round with a one-line `**文档同步**` / `**Document Sync**` attestation |
-   | No active owner (none, or only an archived one) and the change is a **quick fix** — a bug whose root cause is established with evidence, or a fully specified small tweak; one repo; no cross-repo contract, persisted data / schema, or external API change; small | Quick fix (`fullstack-apply` → quick fix): no work item; a regression test where the repo has tests, one independent code review, and a commit message carrying what changed, why, and how it was verified |
+   | An active work item owns the code — a planned one (its directory holds `plan.md`) | Follow-up on that item (`fullstack-apply`): update the documents the change invalidates (table below) and record a code-review round with a one-line `**文档同步**` / `**Document Sync**` attestation |
+   | An active express item owns the code (its directory holds only `record.md`) | Follow-up on that item (`fullstack-express`): one independent code review, then update `record.md` in the same pass (below) |
+   | No active owner (none, or only an archived one) and the change qualifies for **express** — a bug whose root cause is established with evidence, or a specified small feature or refactor; one repo; no cross-repo contract, persisted data / schema, or external API change; small | Express (`fullstack-express`): one `record.md` under `changes/<type>/<name>/` — requirements, approach with a diagram, criteria, Code Map, verification; a regression test where the repo has tests, one independent code review; archived by `fullstack-archive` once the user accepts. The user may choose a traceless fix instead (record recommended): no work item, the commit message carries what changed, why, and how it was verified |
    | Anything else | Ask whether to open a work item (`fullstack-propose`); never edit silently because "no doc applies". An archived item is never reopened — new work on its scope is a new item |
 
 3. **Keep an active item's documents in step**, in the same pass as the
@@ -601,6 +611,11 @@ which path the change takes.
    | touched a file the Code Map does not list | `plan.md` Code Map row |
    | was reviewed or verified | `review.md` — a compact round: findings, verdict, Document Sync line |
 
+   An express item keeps all of this in its one `record.md`: a dated Change
+   Log entry, the new review round and Verification rows, Code Map rows for
+   new files, and the Approach and diagram rewritten when they stop being
+   true.
+
 4. **Gate an active item before committing** — it must report
    `STATUS=PASS`:
 
@@ -608,6 +623,12 @@ which path the change takes.
    {gate_cmd}
    ```
 
+   An express item gates on its record instead:
+
+   ```bash
+   {record_gate_cmd}
+   ```
+{record_gate_note}
    Errors are broken chains (a criterion with no Evidence row, a missing
    Code Map, a dangling task id); warnings (a missing attestation, a stale
    summary) should be fixed but do not block.
@@ -1310,19 +1331,25 @@ The skill will:
 6. Review changes against the plan's Success Criteria
 7. Create Pull Requests for each repo (if repos are on GitHub)
 
-### Quick fix — no work item
+### Small changes — express
 
-A bug whose root cause is already known — one repo, small, no contract or
-schema change — does not need a plan. Ask `fullstack-apply` to fix it
-directly:
+A bug whose root cause is already known, or a small feature or refactor —
+one repo, small, no contract or schema change — does not need a plan. Use
+`fullstack-express`:
 
 ```
 > The root cause is clear, just fix it
+> 走快速流程：设置页的默认字号改成 16
 ```
 
-It branches, adds a regression test, runs one independent code review,
-and commits. No work directory is created; the commit message is the
-record.
+After one confirmation it writes a single `record.md` (requirements,
+approach with a diagram, success criteria, Code Map), implements, runs one
+independent code review, commits, opens the PR, and finishes the record
+with the verification. The item then waits for your acceptance: report
+problems and it fixes them in the same loop; say "accepted, archive it"
+and `fullstack-archive` closes it. At the confirmation you can choose a
+traceless fix instead (keeping the record is recommended): no work item,
+and the commit message is the record.
 
 ### Archive completed work
 
@@ -1399,6 +1426,11 @@ Every cross-repo work item gets its own directory under
 ├── progress.md        # Dated change log (done, in progress, blockers)
 └── review.md          # Review findings, Evidence table, verdict
 ```
+
+A small one-repo change runs as an **express** item (`fullstack-express`)
+instead: the same directory holds a single `record.md` — requirements,
+approach with a diagram, Success Criteria, Code Map, verification, and the
+user's acceptance.
 
 Completed work is archived under
 `{docs_dir}/changes/archive/YYYY-MM-DD-<type>-<name>/`.
@@ -1491,16 +1523,21 @@ propose 会在 `{docs_dir}/changes/` 下创建工作计划。如果有未知项�
 6. 对照方案的 Success Criteria 审查
 7. 为每个仓库创建 Pull Request（仓库在 GitHub 上时）
 
-### 快修——不建工作项
+### 小改动——express 快速流程
 
-根因已经查清、只涉及一个仓库、改动小、不改契约和 schema 的 bug，不需要先出方案，
-直接让 `fullstack-apply` 修：
+根因已经查清的 bug，或者小功能、小重构——只涉及一个仓库、改动小、不改契约和
+schema——不需要先出方案，用 `fullstack-express`：
 
 ```
 > 根因已经清楚了，直接修
+> 走快速流程：设置页的默认字号改成 16
 ```
 
-它会开分支、补回归测试、做一次独立代码审查并提交。不建工作目录，提交信息就是记录。
+确认一次之后，它会写一份 `record.md`（需求原文、带图的方案、成功标准、代码地图），
+实现、做一次独立代码审查、提交、开 PR，再把验证结果补进记录。之后工作项停在
+「待验收」：有问题直接告诉它，它在同一流程里修；说「验收通过，归档」，由
+`fullstack-archive` 归档。确认时也可以选择「无痕修复」（推荐留记录）：不建工作项，
+提交信息就是记录。
 
 ### 归档已完成的工作
 
@@ -1572,6 +1609,9 @@ propose 会在 `{docs_dir}/changes/` 下创建工作计划。如果有未知项�
 ├── progress.md        # 日期变更记录（已完成、进行中、阻塞项）
 └── review.md          # 审查发现、证据核验表、结论
 ```
+
+只涉及一个仓库的小改动走 **express** 快速流程（`fullstack-express`）：同样的目录里只有
+一份 `record.md`——需求原文、带图的方案、成功标准、代码地图、验证结果和用户验收。
 
 已完成的工作归档到 `{docs_dir}/changes/archive/YYYY-MM-DD-<type>-<name>/`。
 
@@ -1656,6 +1696,11 @@ Each work item gets its own subdirectory:
 ├── progress.md   # Dated change log
 └── review.md     # Review findings, Evidence table, verdict (append-only)
 ```
+
+A small one-repo change runs as an **express** item (`fullstack-express`)
+instead: the same directory holds a single `record.md` — requirements,
+approach with a diagram, Success Criteria, Code Map, verification, and the
+user's acceptance.
 
 These directories are **never deleted** — they form the project's
 implementation history. Archived work stays in `changes/archive/`,

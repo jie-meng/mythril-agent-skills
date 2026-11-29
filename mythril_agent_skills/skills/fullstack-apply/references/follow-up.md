@@ -15,7 +15,9 @@ directory:
    that code before touching it: `plan_lint.py --find <path-or-symbol>`
    answers from the Code Map. If some other item owns it — or an archived
    one does — say so and route the change there; never fix code against the
-   wrong spec, and never reopen an archived directory.
+   wrong spec, and never reopen an archived directory. An owner whose
+   directory holds a single `record.md` is an express item: its follow-ups
+   run in `fullstack-express`.
 2. Determine which repos/files are affected. If the reported problem is
    a failure whose cause is not obvious (misleading symptoms, suspected
    cross-repo boundary, no identifiable introducing change), delegate

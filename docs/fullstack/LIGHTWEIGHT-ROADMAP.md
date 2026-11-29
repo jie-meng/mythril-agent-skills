@@ -18,7 +18,7 @@ follows [Continuing the work](#continuing-the-work).
 
 ## Current state
 
-*Updated 2026-11-28, after Round 4. Update this section in place at the
+*Updated 2026-11-29, after Round 5. Update this section in place at the
 end of every round. Everything below [History](#history) is append-only.*
 
 **Round status**
@@ -29,12 +29,13 @@ end of every round. Everything below [History](#history) is append-only.*
 | Round 2 — quick-fix path | Committed (`381152f`) |
 | Round 3 — family-wide review fixes | Implemented in the working tree and validated (pytest 1322 passed, descriptions ≤ 1024, shared assets and marketplaces in sync, `fullstack-init` rehearsed on a copy of a real workspace); committed 2026-11-24 as five `[fullstack-*]` / `[plan_lint]` / `[docs]` commits. Quick fix not yet exercised on a real change |
 | Round 4 — context budget for full-tier items | Implemented in the working tree and validated (pytest 1496 passed, descriptions ≤ 1024, shared assets in sync); not yet committed, not yet exercised on a real item |
+| Round 5 — express work items replace the record-less quick fix | Implemented in the working tree and validated (pytest, descriptions ≤ 1024, shared assets and marketplaces in sync); not yet exercised on a real change |
 
 **How a change is routed today**
 
 | Path | When | What runs | Documents |
 |---|---|---|---|
-| **Quick fix** (apply) | A bug root-caused with evidence, or a fully specified small tweak; one repo; no contract / schema / external-API change; small (~≤5 production files, ~≤150 lines); no active owner (an archived owner does not block) | Confirm once → branch → regression test → 1 independent code review → commit | None. The commit message is the record |
+| **Express** (`fullstack-express`) | A bug root-caused with evidence, or a specified small feature / refactor; one repo; no contract / schema / external-API change; small (~≤5 production files, ~≤150 lines); no active owner (an archived owner does not block) | Confirm once (and choose: record — recommended — or traceless) → plan half of the record → branch → implement (+ regression test) → 1 independent code review → commit / PR → finish the record → **pending acceptance** → user accepts → `fullstack-archive` | One `record.md`: requirements, root cause / current state, approach + diagram, criteria, Code Map, verification, change log, acceptance. Traceless (user's choice): none — the commit message is the record |
 | **Lean** (propose → apply) | One repo, no cross-repo contract, no data / schema / migration, no external API | Orchestrator writes plan → plan review (1 pass + ≤1 confirmation) → orchestrator writes code → code review (1 + ≤1) | Four documents |
 | **Full** (propose → apply) | Everything else, and deep (spike) mode | Planner → plan review loop (≤3) → developer per repo in waves → per-repo code review (≤3) → cross-repo review | Four documents |
 | **Follow-up** on an active item | Feedback, log, manual-test finding, new REQ mid-implementation | Lean loop (one repo) or wave loop (several repos / contract change). **Never a new plan review** | Only the invalidated docs, plus a compact review round and a one-line Document Sync |
@@ -64,14 +65,16 @@ in `fullstack.json`.
 
 | Rule | File |
 |---|---|
-| Quick-fix conditions and steps (**canonical** — other places summarize and point here) | `mythril_agent_skills/skills/fullstack-apply/references/quick-fix.md` |
-| Rule consistency guard (quick-fix and lean-tier terms in every place that states them; Round 4 context-budget rules) | `tests/test_fullstack_rule_consistency.py` |
+| Express conditions and steps (**canonical** — "When Express Applies"; other places summarize and point here) | `mythril_agent_skills/skills/fullstack-express/SKILL.md` |
+| Express record gate and work-kind detector (express / full / conflict) | `mythril_agent_skills/shared/express/record_lint.py` (canonical; bundled into express and archive) |
+| Express done gate with user acceptance | `mythril_agent_skills/skills/fullstack-archive/SKILL.md` (Two Kinds, 2a-express) |
+| Rule consistency guard (express and lean-tier terms in every place that states them; express lifecycle; Round 4 context-budget rules) | `tests/test_fullstack_rule_consistency.py` |
 | Context budget: developer per phase, fresh developer per fix round, start-clean advice | `mythril_agent_skills/skills/fullstack-apply/SKILL.md` (Step 1, Full tier "Context budget", 4b–4d) |
 | Developer reading scope, evidence tests on the real path, differential checks for ports | `mythril_agent_skills/skills/fullstack-init/agents/developer.md` |
 | Mechanism verification in planning and plan review | `fullstack-init/agents/planner.md`, `plan-reviewer.md`; `fullstack-propose/SKILL.md` 4c |
-| Workspace `AGENTS.md` rules, incl. Docs-Code Lockstep routing (active owner / quick fix / work item) | `mythril_agent_skills/skills/fullstack-init/scripts/workspace_init.py` (`generate_agents_md`) |
+| Workspace `AGENTS.md` rules, incl. Docs-Code Lockstep routing (active planned owner / active express owner / express / work item) | `mythril_agent_skills/skills/fullstack-init/scripts/workspace_init.py` (`generate_agents_md`) |
 | Three-way workspace refresh | `mythril_agent_skills/skills/fullstack-init/scripts/workspace_init.py` (`three_way`, `merge_agents_md_report`, `install_agents`, `bootstrap_workspace`) |
-| Quick-fix routing, tier table, debugger skip, smallest-change rule | `mythril_agent_skills/skills/fullstack-propose/SKILL.md` (How this skill works, Step 3, 4b, 4c) |
+| Express routing, escalation fold of `record.md`, tier table, debugger skip, smallest-change rule | `mythril_agent_skills/skills/fullstack-propose/SKILL.md` (How this skill works, Step 3, 4b, 4c) |
 | Apply entry points, lean loop, wave loop | `mythril_agent_skills/skills/fullstack-apply/SKILL.md` (Step 1, Step 4) |
 | Follow-up loop, no plan re-review, compact rounds | `mythril_agent_skills/skills/fullstack-apply/references/follow-up.md` |
 | Plan-review round caps and briefs | `mythril_agent_skills/skills/fullstack-propose/references/plan-review-rounds.md` |
@@ -401,6 +404,51 @@ check that caught a defect in this run was weakened.
 `fullstack-init`; re-run it there (and `skills-setup` for the installed
 skills) before the next item.
 
+### Round 5 — express work items (2026-11-29)
+
+**Trigger.** The quick fix made small changes cheap but left no trace in
+the docs repo: no requirement, no approach, no verification record, and
+`--find` could not see the code it changed. The alternative — propose →
+apply → archive — was too heavy for a one-repo change. The user wanted one
+skill that proposes, implements, reviews quickly, and leaves a readable
+record (with a diagram), then archives only after the user's acceptance.
+
+**Changes.**
+
+- New skill `fullstack-express`: one `record.md` under
+  `changes/<type>/<name>/` for fix / feat / refactor; written in two
+  passes (plan half before the single confirmation, the rest after the
+  commit); the diagram is mandatory unless the change is pure copy /
+  constant / config, with the reason written down. One independent code
+  review with the lean-loop rule. Ends at **pending acceptance**; feedback
+  loops on the same record; never archives itself.
+- New shared asset `shared/express/record_lint.py`: plan / done stage
+  gates and `--kind` (a directory with only `record.md` is express; both
+  `record.md` and `plan.md` is a conflict, never guessed).
+- `plan_lint.py --find` reads Code Maps from `record.md` as well as
+  `plan.md` — the record uses the same table, so ownership works for
+  express items, active and archived.
+- `fullstack-archive` routes by kind; the express done gate adds the
+  user's acceptance, which is the user's statement, never inferred, and
+  "archive it" alone is not one.
+- The record-less quick fix is folded into express as its **traceless**
+  mode: the confirmation asks one question — keep a record (recommended)
+  or fix without one — and the agent never picks traceless on its own.
+  Apply's quick-fix branch is gone (`fullstack-apply/references/
+  quick-fix.md` deleted); apply, propose, explore, brief, issue-archive,
+  the workspace `AGENTS.md` and README, and the code-reviewer agent route
+  to or understand express items. Propose folds an escalated record into
+  the four documents in the same directory and removes `record.md`.
+
+**Kept on purpose.** The independent code review before every commit,
+testable criteria with evidence, the Code Map, the smallest-change rule,
+and every planned-item gate. Express adds a document; it removes no check
+the quick fix had.
+
+**Rollout note.** Re-run `fullstack-init` in each workspace (new Lockstep
+routing and code-reviewer rule) and `skills-setup` to install
+`fullstack-express`.
+
 ---
 
 ## Open items
@@ -427,19 +475,20 @@ Candidates for the next round, roughly in order of expected payoff:
    baseline, and have `check_workspace.py` (or the init skill itself)
    compare it with the installed templates and warn when a re-run would
    change something.
-5. **`plan_lint` coupling to four documents.** Archive, `--find`, and the
-   lint all assume the four-file layout. If a lighter work-item shape
-   (for example a single `fix.md`) is ever wanted between the quick fix
-   and lean, those three need to accept it first. Round 3 only lowered
-   the format checks to warnings; 1600 lines of prose-matching remain.
+5. **`plan_lint` prose-matching.** Round 5 gave the lighter work-item
+   shape its own small linter and taught archive and `--find` about it.
+   `plan_lint` itself still carries ~1600 lines of prose-matching for the
+   four-document layout; Round 3 only lowered format checks to warnings.
 6. **Confirmation stops.** Propose Step 3 and apply Step 2 each stop for
    confirmation. When apply follows directly from an approved propose in
    the same session with an unchanged repo list, the second stop could be
    skipped.
-7. **Quick-fix calibration.** The "small" guide (~5 production files,
-   ~150 lines) is a first guess. Revisit it after a handful of real quick
-   fixes: escalations mid-fix mean it is too loose, and work items that
-   could have been quick fixes mean it is too tight.
+7. **Express calibration.** The "small" guide (~5 production files,
+   ~150 lines) and the 40–80 line record target are first guesses.
+   Revisit them after a handful of real express items: escalations
+   mid-way mean the guide is too loose, planned items that could have been
+   express mean it is too tight, and records that grow past ~100 lines
+   mean the template asks for too much.
 8. **Retire `fullstack-docs-migration`.** It is a one-time migrator from
    the pre-`changes/` layout. Once no workspace on the old layout remains,
    mark it deprecated and later remove it, so it stops costing upkeep.
