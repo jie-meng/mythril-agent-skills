@@ -50,6 +50,26 @@ class TestCheckWorkspace:
         assert result["DOCS_DIR"] == "docs"
         assert result["GITHUB_REPOS"] == "true"
 
+    def test_branch_strategy_defaults_to_branch(self, tmp_path: Path):
+        self._make_valid_workspace(tmp_path)
+        assert self.func(tmp_path)["BRANCH_STRATEGY"] == "branch"
+
+    def test_branch_strategy_trunk(self, tmp_path: Path):
+        self._make_valid_workspace(
+            tmp_path, {"docs_dir": "docs", "branch_strategy": "trunk"}
+        )
+        result = self.func(tmp_path)
+        assert result["WORKSPACE_VALID"] == "true"
+        assert result["BRANCH_STRATEGY"] == "trunk"
+
+    def test_branch_strategy_typo_is_invalid(self, tmp_path: Path):
+        self._make_valid_workspace(
+            tmp_path, {"docs_dir": "docs", "branch_strategy": "trunck"}
+        )
+        result = self.func(tmp_path)
+        assert result["WORKSPACE_VALID"] == "false"
+        assert "branch_strategy" in result["MISSING"]
+
     def test_missing_fullstack_json(self, tmp_path: Path):
         (tmp_path / "AGENTS.md").write_text("# AGENTS")
         (tmp_path / ".agents").mkdir()

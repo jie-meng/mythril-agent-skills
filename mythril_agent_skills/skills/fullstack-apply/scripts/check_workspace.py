@@ -7,9 +7,11 @@ the issue skills). It replaces ad-hoc
 LLM checks of "does fullstack.json exist", "does AGENTS.md exist", etc.
 with a deterministic answer.
 
-It also reports the github_repos flag (used by apply for PR creation) and
-the docs_dir name (used to locate work directories), so a single invocation
-gives the agent everything it needs to start.
+It also reports the github_repos flag (used by apply for PR creation), the
+docs_dir name (used to locate work directories), and the branch_strategy
+(express's default: a feature branch + PR, or commits straight to the
+default branch), so a single invocation gives the agent everything it
+needs to start.
 
 Usage:
     python3 check_workspace.py [workspace-root]
@@ -21,6 +23,7 @@ Output (machine-readable key=value lines):
     CONFIG_PATH=<path>
     DOCS_DIR=<name or empty>
     GITHUB_REPOS=true|false
+    BRANCH_STRATEGY=branch|trunk   (absent from fullstack.json → branch)
 
 Exit codes:
     0 — workspace is valid
@@ -36,6 +39,8 @@ import sys
 from pathlib import Path
 
 WORKSPACE_MARKERS = ("fullstack.json", "AGENTS.md", ".agents")
+BRANCH_STRATEGIES = ("branch", "trunk")
+DEFAULT_BRANCH_STRATEGY = "branch"
 
 
 def check_workspace(root: Path) -> dict[str, str]:
@@ -54,12 +59,16 @@ def check_workspace(root: Path) -> dict[str, str]:
     config_found = config_path.is_file()
     docs_dir = ""
     github_repos = "false"
+    branch_strategy = DEFAULT_BRANCH_STRATEGY
 
     if config_found:
         try:
             config = json.loads(config_path.read_text(encoding="utf-8"))
             docs_dir = str(config.get("docs_dir", ""))
             github_repos = "true" if config.get("github_repos", False) else "false"
+            branch_strategy = str(
+                config.get("branch_strategy", DEFAULT_BRANCH_STRATEGY)
+            )
         except (json.JSONDecodeError, OSError):
             if "fullstack.json" not in missing:
                 missing.append("fullstack.json (corrupt)")
@@ -74,6 +83,14 @@ def check_workspace(root: Path) -> dict[str, str]:
     elif docs_dir and not (root / docs_dir).is_dir():
         missing.append(f"{docs_dir}/ (docs_dir from fullstack.json)")
 
+    # A typo here must not silently commit to the default branch, nor
+    # silently ignore a team's trunk-based setting.
+    if branch_strategy not in BRANCH_STRATEGIES:
+        missing.append(
+            f"branch_strategy={branch_strategy!r} in fullstack.json "
+            "(must be 'branch' or 'trunk')"
+        )
+
     return {
         "WORKSPACE_VALID": "true" if not missing else "false",
         "MISSING": ",".join(missing),
@@ -81,6 +98,7 @@ def check_workspace(root: Path) -> dict[str, str]:
         "CONFIG_PATH": str(config_path),
         "DOCS_DIR": docs_dir,
         "GITHUB_REPOS": github_repos,
+        "BRANCH_STRATEGY": branch_strategy,
     }
 
 

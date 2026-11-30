@@ -303,6 +303,19 @@ Initialize or update a multi-repo fullstack workspace with unified AI context. C
 - **Try:** Initialize this fullstack workspace
 - **Deps:** `git` CLI
 
+*Workspace config.* `fullstack-init` keeps the workspace settings in `fullstack.json` at the workspace root. Re-running it adds any new key with its default and keeps your saved values, so an older workspace picks up new settings just by re-running init.
+
+| Key | Values (default first) | What it controls |
+|---|---|---|
+| `docs_dir` | `central-docs` | Name of the shared docs repo directory |
+| `github_repos` | `false` / `true` | Whether `fullstack-apply` and `fullstack-express` open PRs with `gh` |
+| `readme_lang` | `en` / `zh` | Language of the generated workspace `README.md` |
+| `branch_strategy` | `branch` / `trunk` | How `fullstack-express` commits by default. `branch`: a feature branch and a PR. `trunk`: straight to each repo's default branch, with no PR (for trunk-based teams). Express still asks every time and recommends the configured choice. `fullstack-apply` always uses a feature branch |
+
+To change a setting, edit `fullstack.json` or re-run init with a flag. For example, *"re-run fullstack init with trunk branch strategy"* passes `--branch-strategy trunk`; `--github` / `--no-github` and `--lang` work the same way.
+
+Before any fullstack skill branches or commits, it runs a git preflight on each repo it is about to touch. The preflight reads the real default branch from the remote (`origin/HEAD`) instead of guessing `main` / `master`. If you are not on the default branch, or a code repo has uncommitted changes, the skill tells you and asks what to do. It never stashes, discards, or switches branches over your work. On a clean default branch it pulls with fast-forward only, and it stops instead of merging when your local branch has diverged from the remote. The docs repo gets the same check, but uncommitted files there do not stop the skill: it pulls first and stages only the files it wrote.
+
 **[Fullstack Explore](./mythril_agent_skills/skills/fullstack-explore/)**
 
 Read-only knowledge exploration across a multi-repo fullstack workspace. Answer architecture questions, locate implementations, and explain cross-repo relationships. Uses graphify knowledge graphs when available for token-efficient querying.
@@ -340,14 +353,14 @@ Propose a new work item across a multi-repo fullstack workspace. When a plan-sha
 
 **[Fullstack Apply](./mythril_agent_skills/skills/fullstack-apply/)**
 
-Implement a planned work item across a multi-repo fullstack workspace. Implements per repo in dependency order, delegates to workspace agents, reviews against the plan's Success Criteria, creates PRs, and finalizes the work-tracking documents. Every code-touching round — including a follow-up fix asked for after implementation — updates the Code Map and states the outcome for all four documents. Small one-repo changes go to `fullstack-express` instead.
+Implement a planned work item across a multi-repo fullstack workspace. Implements per repo in dependency order, delegates to workspace agents, reviews against the plan's Success Criteria, creates PRs, and finalizes the work-tracking documents. Every code-touching round — including a follow-up fix asked for after implementation — updates the Code Map and states the outcome for all four documents. It always works on a feature branch per repo. Before branching it checks each repo's git state and shows one table: whether the repo is on its default branch, whether it has uncommitted changes, and whether the pull succeeded. Small one-repo changes go to `fullstack-express` instead.
 
 - **Try:** Implement this Jira ticket across the workspace
 - **Deps:** Workspace initialized by `fullstack-init`; a plan from `fullstack-propose`
 
 **[Fullstack Express](./mythril_agent_skills/skills/fullstack-express/)**
 
-Run a small one-repo change end to end — a root-caused fix, a small feature, or a small refactor — without the four planning documents and the plan review, but still with a record. After one confirmation it writes a single `record.md` under `changes/<type>/<name>/` (requirements verbatim, root cause or current state, approach with a mermaid diagram, Success Criteria, Code Map), implements it, runs one independent code review, commits and opens the PR, and finishes the record with the verification. The item then waits for your acceptance: feedback during testing runs the same loop, and once you accept, `fullstack-archive` archives it like any other work item. At the confirmation it asks whether to keep the record (recommended) or fix without one — a traceless fix leaves only the commit message, like the old quick fix. Anything multi-repo, contract- or schema-changing escalates to `fullstack-propose`, which folds the record into the four documents.
+Run a small one-repo change end to end — a root-caused fix, a small feature, or a small refactor — without the four planning documents and the plan review, but still with a record. After one confirmation it writes a single `record.md` under `changes/<type>/<name>/` (requirements verbatim, root cause or current state, approach with a mermaid diagram, Success Criteria, Code Map). By default it then stops and gives you the record's local file path to review, and starts coding only after you approve. You can choose to go straight through instead. Either way, any decision the request leaves open stops the run and is asked, never assumed. It then implements the change, runs one independent code review, commits and opens the PR, and finishes the record with the verification. The item then waits for your acceptance: feedback during testing runs the same loop, and once you accept, `fullstack-archive` archives it like any other work item. At the confirmation it asks whether to keep the record (recommended) or fix without one — a traceless fix leaves only the commit message, like the old quick fix. The same confirmation asks where to commit: a feature branch with a PR, or straight to the default branch for trunk-based teams. The recommended choice comes from `branch_strategy` in `fullstack.json`; see *Workspace config* under Fullstack Init. Anything multi-repo, contract- or schema-changing escalates to `fullstack-propose`, which folds the record into the four documents.
 
 - **Try:** The root cause is clear, just fix it; 走快速流程：设置页默认字号改成 16
 - **Deps:** Workspace initialized by `fullstack-init`
