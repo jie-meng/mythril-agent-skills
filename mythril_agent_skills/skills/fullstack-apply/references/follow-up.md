@@ -89,7 +89,10 @@ When the user references an existing work directory:
 1. Read all four documents to understand current state.
 2. Check which tasks in `plan.md` are incomplete.
 3. Verify branches still exist in the affected repos.
-4. If repos are already on the correct branch, skip checkout.
+4. Run the Step 2 git preflight per repo with `--target <branch>`: a repo
+   already on its branch (`ON_TARGET=true`) needs no checkout and no
+   question; any other issue → the Step 2 git questions, then Step 3. Run
+   the docs repo preflight too.
 5. Re-enter from the last incomplete step recorded in `progress.md`.
    Waves still apply on resume: recompute waves with `compute_waves.py`
    and resume per wave — a partially completed wave reruns only its

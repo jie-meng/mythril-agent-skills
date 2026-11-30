@@ -122,6 +122,8 @@ active owner.
 
 - One confirmation, then: `record.md` (requirements, root cause or current
   state, approach with a mermaid diagram, Success Criteria, Code Map) →
+  **plan review stop** (default: the record's local file path is shown and
+  code waits for approval; the user may choose to go straight through) →
   branch and implement → one independent code review → commit / PR →
   Verification and Change Log finished in the record.
 - The item stays active as **pending acceptance**. Feedback during the
@@ -130,6 +132,15 @@ active owner.
 - The confirmation also asks: keep a record (recommended) or fix without
   one. A traceless fix creates no work item — the commit message is the
   record, and it is done once committed.
+- Open decisions always stop the run and are asked — at the confirmation,
+  while writing the record, or while implementing — in every mode.
+- Where to commit is asked too: a feature branch + PR, or straight to the
+  repo's default branch (trunk-based). `branch_strategy` in
+  `fullstack.json` picks the recommended option.
+- Before any git change, `git_preflight.py` reads the real default branch,
+  uncommitted files, and whether the user is off the default branch; each
+  of those is asked, never decided. The docs repo is pulled before
+  writing and only the item's own paths are committed.
 - Escalates to Propose when a condition breaks; propose folds `record.md`
   into the four documents in the same directory.
 

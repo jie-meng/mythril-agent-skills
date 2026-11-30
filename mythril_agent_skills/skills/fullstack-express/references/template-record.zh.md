@@ -18,7 +18,7 @@
 ````markdown
 # <一句话标题，人话>
 
-**类型**：<fix | feat | refactor> ｜ **形式**：express ｜ **仓库**：<repo> ｜ **分支**：<branch>
+**类型**：<fix | feat | refactor> ｜ **形式**：express ｜ **仓库**：<repo> ｜ **分支**：<功能分支 | <default>（trunk） | <current>（已有分支）>
 **来源**：<对话 YYYY-MM-DD | Jira KEY | issues/archive/<name>/ | 前序工作项路径>
 **创建**：<YYYY-MM-DD> ｜ **提交**：<sha，多个用逗号> ｜ **PR**：<url | —>
 

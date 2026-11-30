@@ -49,6 +49,25 @@ this `SKILL.md`), wherever the host installed it.
 Record `DOCS_DIR` from the output — every issue path below is relative
 to it.
 
+## Docs Repo Preflight
+
+Before writing anything to the docs repo (it has no feature branches —
+every commit lands on its default branch):
+
+```bash
+python3 SKILL_PATH/scripts/git_preflight.py <docs-dir> --docs --pull
+```
+
+- `VERDICT=BLOCKED`, or `not_on_default` in `ISSUES` → STOP and tell the
+  user in one line (the branch it is on, or the rebase / merge in
+  progress); nothing is written.
+- `diverged` or `pull_failed` → tell the user in one line and continue;
+  the commit stays local.
+- `NO_GIT` → write without committing, and say so.
+- Other people's uncommitted files in the docs repo are fine: commit only
+  both sides of this issue's move
+  — never `git add -A` or `git add .` at the docs root.
+
 ## Language Selection
 
 Closing messages, the final report, and other user-facing messages should
@@ -243,13 +262,15 @@ an existing 闭环, which are hard stops.
    (`issues/archive/<name>/…`), never the pre-move active path — that
    path stops resolving the moment the move lands.
 
-3. **Commit the docs repo** — `git add issues/` (the parent directory)
-   stages both sides of the move (the new archive path and the old
-   active path's deletion):
+3. **Commit the docs repo** — stage both sides of the move (the new
+   archive path and the old active path's deletion) and nothing else
+   under `issues/`; `--ignore-unmatch` covers an issue that was never
+   committed:
 
    ```bash
    cd <docs-dir>
-   git add issues/
+   git rm -r -q --cached --ignore-unmatch -- issues/<name>
+   git add -A -- issues/archive/<name>
    git commit -m "docs: close issue <name> (<mode>)"
    ```
 

@@ -83,12 +83,22 @@ class TestExpressLifecycle:
 
     def test_traceless_is_the_users_choice_and_record_is_recommended(self):
         text = _read(EXPRESS_CANONICAL)
-        assert "keep a record and go (recommended)" in text
+        recommended = "keep a record, review it before coding (recommended)"
+        assert recommended in text
+        assert "keep a record and go straight through" in text
         assert "fix without a record" in text
         assert "never pick \"without a record\" on your own" in text
-        assert text.index("keep a record and go") < text.index(
-            "fix without a record"
+        assert (
+            text.index(recommended)
+            < text.index("keep a record and go straight through")
+            < text.index("fix without a record")
         )
+
+    def test_review_mode_stops_with_the_record_path(self):
+        text = _read(EXPRESS_CANONICAL)
+        assert "step 4b — plan review stop" in text
+        assert "absolute local file path" in text
+        assert "open decisions always stop the run" in text
 
     def test_workspace_agents_md_offers_the_traceless_fix(self):
         text = _workspace_agents_md()

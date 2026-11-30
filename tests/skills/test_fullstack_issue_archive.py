@@ -96,7 +96,10 @@ class TestIssueArchiveSkillContract:
 
     def test_move_first_then_write(self):
         assert "move first, then write" in self.body
-        assert "git add issues/" in self.body
+        # Both sides of the move, and nothing else under issues/.
+        assert "git rm -r -q --cached --ignore-unmatch -- issues/<name>" in self.body
+        assert "git add -A -- issues/archive/<name>" in self.body
+        assert "git add issues/\n" not in self.body
         assert "POST-MOVE archive path" in self.body
 
     def test_name_unchanged_on_close(self):

@@ -140,6 +140,55 @@ class TestResolveGithubRepos:
 
 
 # ---------------------------------------------------------------------------
+# resolve_branch_strategy
+# ---------------------------------------------------------------------------
+
+
+class TestResolveBranchStrategy:
+    """Tests for workspace_init.resolve_branch_strategy."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from workspace_init import (
+            WorkspaceConfigError,
+            resolve_branch_strategy,
+            save_config,
+        )
+        self.func = resolve_branch_strategy
+        self.save = save_config
+        self.error = WorkspaceConfigError
+
+    def test_default_branch_when_nothing(self, tmp_path: Path):
+        assert self.func(tmp_path, None) == "branch"
+
+    def test_missing_key_in_existing_config_defaults(self, tmp_path: Path):
+        self.save(tmp_path, {"docs_dir": "docs"})
+        assert self.func(tmp_path, None) == "branch"
+
+    def test_saved_trunk_kept(self, tmp_path: Path):
+        self.save(tmp_path, {"docs_dir": "docs", "branch_strategy": "trunk"})
+        assert self.func(tmp_path, None) == "trunk"
+
+    def test_cli_wins(self, tmp_path: Path):
+        self.save(tmp_path, {"docs_dir": "docs", "branch_strategy": "trunk"})
+        assert self.func(tmp_path, "branch") == "branch"
+
+    def test_saved_typo_refused(self, tmp_path: Path):
+        self.save(tmp_path, {"docs_dir": "docs", "branch_strategy": "trunck"})
+        with pytest.raises(self.error):
+            self.func(tmp_path, None)
+
+    def test_rerun_writes_default_into_old_config(self, tmp_path: Path):
+        from workspace_init import bootstrap_workspace, load_config
+
+        repo = tmp_path / "api"
+        (repo / ".git").mkdir(parents=True)
+        self.save(tmp_path, {"docs_dir": "docs", "github_repos": False})
+        bootstrap_workspace(tmp_path)
+        assert load_config(tmp_path)["branch_strategy"] == "branch"
+
+
+# ---------------------------------------------------------------------------
 # resolve_docs_dir
 # ---------------------------------------------------------------------------
 
