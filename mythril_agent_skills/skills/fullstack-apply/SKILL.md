@@ -230,7 +230,7 @@ tickets, match each ticket to its repo by platform / component (ask if
 ambiguous) and record each repo's branch in `plan.md`.
 
 **Always a feature branch** — apply never commits to a default branch,
-whatever `branch_strategy` says (that setting is for `fullstack-express`).
+whatever `express_commit_target` says (that setting is for `fullstack-express`).
 
 **For each affected code repo** (never the docs repo — it commits straight
 to its default branch), applying the Step 2 answers; `<default>` is the

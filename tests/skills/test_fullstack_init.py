@@ -140,21 +140,21 @@ class TestResolveGithubRepos:
 
 
 # ---------------------------------------------------------------------------
-# resolve_branch_strategy
+# resolve_express_commit_target
 # ---------------------------------------------------------------------------
 
 
-class TestResolveBranchStrategy:
-    """Tests for workspace_init.resolve_branch_strategy."""
+class TestResolveExpressCommitTarget:
+    """Tests for workspace_init.resolve_express_commit_target."""
 
     @pytest.fixture(autouse=True)
     def _import(self):
         from workspace_init import (
             WorkspaceConfigError,
-            resolve_branch_strategy,
+            resolve_express_commit_target,
             save_config,
         )
-        self.func = resolve_branch_strategy
+        self.func = resolve_express_commit_target
         self.save = save_config
         self.error = WorkspaceConfigError
 
@@ -166,16 +166,25 @@ class TestResolveBranchStrategy:
         assert self.func(tmp_path, None) == "branch"
 
     def test_saved_trunk_kept(self, tmp_path: Path):
-        self.save(tmp_path, {"docs_dir": "docs", "branch_strategy": "trunk"})
+        self.save(tmp_path, {"docs_dir": "docs", "express_commit_target": "trunk"})
         assert self.func(tmp_path, None) == "trunk"
 
     def test_cli_wins(self, tmp_path: Path):
-        self.save(tmp_path, {"docs_dir": "docs", "branch_strategy": "trunk"})
+        self.save(tmp_path, {"docs_dir": "docs", "express_commit_target": "trunk"})
         assert self.func(tmp_path, "branch") == "branch"
 
     def test_saved_typo_refused(self, tmp_path: Path):
-        self.save(tmp_path, {"docs_dir": "docs", "branch_strategy": "trunck"})
+        self.save(tmp_path, {"docs_dir": "docs", "express_commit_target": "trunck"})
         with pytest.raises(self.error):
+            self.func(tmp_path, None)
+
+    def test_legacy_key_read(self, tmp_path: Path):
+        self.save(tmp_path, {"docs_dir": "docs", "branch_strategy": "trunk"})
+        assert self.func(tmp_path, None) == "trunk"
+
+    def test_legacy_key_typo_refused(self, tmp_path: Path):
+        self.save(tmp_path, {"docs_dir": "docs", "branch_strategy": "trunck"})
+        with pytest.raises(self.error, match="branch_strategy"):
             self.func(tmp_path, None)
 
     def test_rerun_writes_default_into_old_config(self, tmp_path: Path):
@@ -185,7 +194,18 @@ class TestResolveBranchStrategy:
         (repo / ".git").mkdir(parents=True)
         self.save(tmp_path, {"docs_dir": "docs", "github_repos": False})
         bootstrap_workspace(tmp_path)
-        assert load_config(tmp_path)["branch_strategy"] == "branch"
+        assert load_config(tmp_path)["express_commit_target"] == "branch"
+
+    def test_rerun_migrates_legacy_key(self, tmp_path: Path):
+        from workspace_init import bootstrap_workspace, load_config
+
+        repo = tmp_path / "api"
+        (repo / ".git").mkdir(parents=True)
+        self.save(tmp_path, {"docs_dir": "docs", "branch_strategy": "trunk"})
+        bootstrap_workspace(tmp_path)
+        config = load_config(tmp_path)
+        assert config["express_commit_target"] == "trunk"
+        assert "branch_strategy" not in config
 
 
 # ---------------------------------------------------------------------------

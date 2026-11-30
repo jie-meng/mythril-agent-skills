@@ -115,7 +115,7 @@ python3 SKILL_PATH/scripts/workspace_init.py --docs-dir my-docs      # custom do
 python3 SKILL_PATH/scripts/workspace_init.py --lang zh               # Chinese README
 python3 SKILL_PATH/scripts/workspace_init.py --github                # repos are on GitHub
 python3 SKILL_PATH/scripts/workspace_init.py --no-github             # repos are NOT on GitHub
-python3 SKILL_PATH/scripts/workspace_init.py --branch-strategy trunk # express commits to the default branch
+python3 SKILL_PATH/scripts/workspace_init.py --express-commit-target trunk # express recommends the default branch
 python3 SKILL_PATH/scripts/workspace_init.py                         # re-run: three-way refresh
 python3 SKILL_PATH/scripts/workspace_init.py --force                 # re-run: overwrite, discard edits
 python3 SKILL_PATH/scripts/workspace_init.py --dry-run               # preview only
@@ -141,9 +141,9 @@ The setting is saved to `fullstack.json` as `"github_repos": true|false` and
 persists across re-runs. Changing it requires passing `--github` or
 `--no-github` explicitly on a future run.
 
-### Choosing the branch strategy
+### Choosing express's commit target
 
-`branch_strategy` sets which option `fullstack-express` recommends when it
+`express_commit_target` sets which option `fullstack-express` recommends when it
 asks where to commit:
 
 - `branch` (default) — a feature branch and a PR.
@@ -153,7 +153,9 @@ asks where to commit:
 It never removes the question, and `fullstack-apply` always uses a feature
 branch. Do not ask about it on a first run: the default is written to
 `fullstack.json`, and a re-run adds it to an older workspace's config
-while keeping a saved value. Pass `--branch-strategy branch|trunk` only
+while keeping a saved value (a value saved under the earlier name
+`branch_strategy` is carried over to the new key). Pass
+`--express-commit-target branch|trunk` only
 when the user asks ("we do trunk-based development", "主干开发",
 "express 默认直接提交到 main"). After a first run, tell the user in one line
 that the setting exists and how to change it. A saved value other than
@@ -257,7 +259,7 @@ If a tool's agents directory already exists as a regular directory
 project-workspace/
 ├── AGENTS.md                     # Refreshed three-way on re-runs
 ├── README.md                     # Refreshed three-way (language saved)
-├── fullstack.json                # docs_dir, github_repos, readme_lang, branch_strategy
+├── fullstack.json                # docs_dir, github_repos, readme_lang, express_commit_target
 ├── .opencode/
 │   └── agents -> ../.agents/agents/   # OpenCode subagent symlink
 ├── .claude/
