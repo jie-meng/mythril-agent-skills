@@ -85,6 +85,17 @@ the workspace `AGENTS.md` summarize them and point here.
 Any condition fails → recommend `fullstack-propose` and stop. An explicit
 user request wins either way ("走快速流程", "开个正式工作项").
 
+**Check "One repo" before anything is written** — at Step 2, from the
+files the change will touch, not at the end. If it spans more than one
+repo, the Step 3 card is replaced by a single question: switch to
+`fullstack-propose` (recommended; nothing is lost), or stay on express.
+Only the user's explicit answer to that question keeps a multi-repo change
+here; then put their words in the record header as
+`**Scope override**: <reason>` / `**范围例外**：<原因>` (a one-repo record
+has no such field). `record_lint` then reports the extra repos as WARN
+instead of ERROR. A vague "go ahead" to a different question is not an
+override. Contract changes and size remain separate conditions.
+
 | Type | When | Second section | The criterion it must carry |
 |------|------|----------------|-----------------------------|
 | `fix` | Behavior is wrong and should be corrected | Root Cause, with evidence | The reported symptom no longer occurs (plus a regression test where the repo has tests) |
@@ -155,6 +166,9 @@ the exact change, do not investigate again — put it on the Step 3 card.
 Otherwise investigate the minimum, inline: the repo's `AGENTS.md`, then
 `python3 SKILL_PATH/scripts/graphify_check.py <repo>` (`EXISTS` →
 `graphify query` before reading files), then the source.
+
+List the repos the change will touch. More than one → the "One repo"
+question in *When Express Applies*, before Step 3.
 
 A `fix` whose cause is still not established after a short look → the
 **debugger** subagent when the host has one; if it stays unknown, stop

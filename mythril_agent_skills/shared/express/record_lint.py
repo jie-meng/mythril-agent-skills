@@ -122,6 +122,15 @@ REPO_FIELD_RE = re.compile(
     re.IGNORECASE,
 )
 
+# `**Scope override**: <reason>` / `**范围例外**：<原因>` in the header: the
+# user explicitly chose to keep a multi-repo change on the express form
+# after being told it exceeds the one-repo rule. It downgrades the
+# cross-repo finding to a WARN; an empty or placeholder value does not count.
+SCOPE_OVERRIDE_RE = re.compile(
+    r"\*\*\s*(?:范围例外|Scope\s+override)\s*\*\*\s*[:：]\s*([^｜|\n]*)",
+    re.IGNORECASE,
+)
+
 STAGES = ("plan", "done")
 
 
@@ -249,6 +258,19 @@ def parse_header_repo(text: str) -> str | None:
     return normalize_repo(field.group(1))
 
 
+def parse_scope_override(text: str) -> str | None:
+    """Return the header's scope-override reason, or None when absent/empty."""
+    match = HEADING_RE.search(text)
+    header = text[: match.start()] if match else text
+    field = SCOPE_OVERRIDE_RE.search(header)
+    if field is None:
+        return None
+    reason = field.group(1).strip()
+    if not reason or reason.startswith("<") or PLACEHOLDER_PATH_RE.match(reason):
+        return None
+    return reason
+
+
 def _check_repo_scope(text: str, rows: list[dict[str, str]] | None) -> list[Finding]:
     """The header names one repo, and every Code Map row stays inside it."""
     findings: list[Finding] = []
@@ -278,6 +300,7 @@ def _check_repo_scope(text: str, rows: list[dict[str, str]] | None) -> list[Find
             )
         )
         repo = None
+    override = parse_scope_override(text)
     for row in rows or []:
         row_repo = normalize_repo(row["repository"])
         if not row_repo or row_repo in ("—", "-"):
@@ -289,14 +312,26 @@ def _check_repo_scope(text: str, rows: list[dict[str, str]] | None) -> list[Find
                 )
             )
         elif repo and not repo.startswith("<") and row_repo != repo:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    f"Code Map row '{row['path']}' is in repo '{row_repo}', "
-                    f"not the header's '{repo}' — an express item touches one "
-                    "repo; a second one means fullstack-propose",
+            if override:
+                findings.append(
+                    Finding(
+                        "WARN",
+                        f"Code Map row '{row['path']}' is in repo '{row_repo}', "
+                        f"not the header's '{repo}' — kept on the express form "
+                        f"by the user's scope override: {override}",
+                    )
                 )
-            )
+            else:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        f"Code Map row '{row['path']}' is in repo '{row_repo}', "
+                        f"not the header's '{repo}' — an express item touches "
+                        "one repo; a second one means fullstack-propose (or, "
+                        "if the user explicitly chose express anyway, record "
+                        "'**Scope override**: <their words>' in the header)",
+                    )
+                )
     return findings
 
 

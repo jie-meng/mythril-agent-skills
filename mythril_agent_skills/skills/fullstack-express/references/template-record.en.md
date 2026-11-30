@@ -19,6 +19,7 @@ Writing rules:
   at most; nodes named after real functions / files; mark the changed
   nodes with a `classDef`. Read `references/MERMAID-RULES.md` before
   drawing.
+- Never add `**Scope override**: <reason>` on your own: only when the user explicitly kept a multi-repo change on express (SKILL.md, *When Express Applies*).
 - Title the second section by type: `fix` → `## Root Cause`;
   `feat` / `refactor` → `## Current State`.
 
