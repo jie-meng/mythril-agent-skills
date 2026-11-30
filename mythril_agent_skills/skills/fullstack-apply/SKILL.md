@@ -156,7 +156,23 @@ python3 SKILL_PATH/scripts/compute_waves.py <work-dir>
 `CYCLE_REPOS` → STOP and send the item back to `fullstack-propose`; never
 hand-patch the order.
 
-Then present, even when confident, and wait for confirmation:
+Then the **git preflight** on every affected code repo (branch names per
+Step 3's naming; read-only apart from `git fetch`):
+
+```bash
+python3 SKILL_PATH/scripts/git_preflight.py <repo> --target <branch>
+```
+
+- `VERDICT=BLOCKED` in any repo (a rebase / merge in progress, conflicts,
+  detached HEAD) → STOP before asking anything: name the repo and the
+  state; nothing is changed.
+- `VERDICT=NO_GIT` → that repo follows `references/no-vcs-repos.md`.
+- `DEFAULT_BRANCH` is each repo's real default branch — never assume
+  `main`; `default_guessed` → mark it `(guessed)` in the table.
+- `ON_TARGET=true` (resumed work) → no git question for that repo.
+
+Then present, even when confident, and wait for confirmation — one table
+for all repos, never a stop per repo:
 
 ```
 Based on the plan, I'll modify these repositories:
@@ -165,11 +181,45 @@ Based on the plan, I'll modify these repositories:
   2. api/ — Add user preference endpoint     Branch: feat/BE-450/Dark-Mode-Toggle
   3. web/ — Settings toggle                  Branch: feat/WEB-77/Dark-Mode-Toggle
 
+Git (default branch · state):
+  1. shared-lib/  main · clean, up to date
+  2. api/         main · clean, 2 behind (pulled before branching)
+  3. web/         dev  · ⚠ on feat/Old-Thing, 3 uncommitted files (src/a.ts, …)
+
 Wave plan:  W1 shared-lib → W2 api → W3 web
 Tier: full
 
 Does this look correct?
 ```
+
+For each repo whose `ISSUES` names `not_on_default` or `dirty`, ask in
+the same prompt (the host's choice prompt when it has one — e.g.
+`AskUserQuestion`, one question per repo and issue, at most 4 per call —
+otherwise numbered lists in one message), the recommended option first:
+
+- **Not on the default branch** — **Switch to `<default>` and pull
+  (Recommended)**: the new branch starts from the latest default branch ·
+  **Branch from `<current>`**: stacked on the user's branch — name it in
+  `progress.md`; its PR base is `<current>`.
+- **Uncommitted changes** — **Stash them (Recommended)**:
+  `git stash push -u -m "fullstack-apply: <work-name>"`, and the final
+  report reminds the user to `git stash pop` · **Stop — I'll handle
+  them**: the run stops before any branch is created.
+
+Never decide either on your own; any other answer → stop.
+
+**Docs repo preflight** — the documents are written from here on:
+
+```bash
+python3 SKILL_PATH/scripts/git_preflight.py <docs-dir> --docs --pull
+```
+
+The docs repo has no feature branches. `BLOCKED` or `not_on_default` →
+stop and tell the user in one line. `diverged` or `pull_failed` → tell
+the user in one line and continue; docs commits stay local. Other
+people's uncommitted files there are fine: every docs commit stages only
+this work directory (`git add -- changes/<type>/<name>/`), never
+`git add -A` or `git add .`.
 
 ## Step 3 — Branches
 
@@ -179,11 +229,23 @@ branch names from `plan.md`; derive any that are missing. With several Jira
 tickets, match each ticket to its repo by platform / component (ask if
 ambiguous) and record each repo's branch in `plan.md`.
 
+**Always a feature branch** — apply never commits to a default branch,
+whatever `branch_strategy` says (that setting is for `fullstack-express`).
+
 **For each affected code repo** (never the docs repo — it commits straight
-to its main branch): find the default branch (`main`, `master`, `dev`, in
-that order); if the target branch exists, check it out (or stay if already
-on it); otherwise `git checkout <default> && git pull && git checkout -b
-<branch>`. A repo without git metadata → read `references/no-vcs-repos.md`.
+to its default branch), applying the Step 2 answers; `<default>` is the
+preflight's `DEFAULT_BRANCH`:
+
+1. `ON_TARGET=true` → stay; nothing else.
+2. The target branch exists → stash if the user chose it, then
+   `git checkout <branch>`.
+3. Otherwise: stash if chosen; switch → `git checkout <default>`, then
+   `python3 SKILL_PATH/scripts/git_preflight.py <repo> --pull`
+   (`PULL=diverged` or `failed` → stop and ask; never merge, rebase, or
+   reset on your own); branch from `<current>` → stay. Then
+   `git checkout -b <branch>`.
+
+A repo without git metadata → read `references/no-vcs-repos.md`.
 
 ## Step 4 — Implement
 
@@ -329,7 +391,9 @@ fails.
 
    - `github_repos=true` → read `references/pr-creation.md` and follow it.
 3. Report: with `github_repos=true`, the PR URL per repo; with `false`, the
-   pushed branch per repo and "PR creation is your responsibility". Note
+   pushed branch per repo and "PR creation is your responsibility". A repo
+   stashed in Step 3 → `Stashed in <repo>: "fullstack-apply: <work-name>"
+   — git stash pop to restore`. Note
    any `tests: unknown` gap and offer to add the test command to that
    repo's `AGENTS.md` (never edit a repo document without approval).
 4. Remind: "Tell me 'archive it' when you're ready (fullstack-archive)."
@@ -365,6 +429,9 @@ hard-won design rationale, or a corrected recurring mistake: read
   never has to ask for the documents a second time.
 - Never finalize with a failing gate or a silently dropped Success
   Criterion.
+- Git state comes from `git_preflight.py`, never guessed. Never stash,
+  discard, switch branches over uncommitted files, merge, rebase, or
+  force-push without the user's answer.
 - The docs repo has no feature branches. Never reopen an archived work
   directory — successors are `-vN` items via `fullstack-propose`.
 - Requirements: Python 3.10+; `jira`, `confluence`, `gh-operations`,
