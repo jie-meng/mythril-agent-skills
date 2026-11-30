@@ -108,7 +108,7 @@ python3 SKILL_PATH/scripts/check_workspace.py
   continue:
 
   ```
-  Workspace: VALID | docs_dir=<DOCS_DIR> | github_repos=<true|false> | branch_strategy=<branch|trunk>
+  Workspace: VALID | docs_dir=<DOCS_DIR> | github_repos=<true|false> | express_commit_target=<branch|trunk>
   ```
 
 ## Language
@@ -230,7 +230,7 @@ and 2; questions 3 and 4 only when the preflight's `ISSUES` names them:
 | **Keep a record and go straight through** / **留工作项，一口气做完** | Same record, no stop after it — Step 4 runs straight into Step 5. Open decisions still stop the run |
 | **Fix without a record** / **无痕修复，开始** | No work directory: the commit message is the only record (Step 7). Done once committed — nothing to accept or archive |
 
-**2. Where to commit** — the option matching `branch_strategy` is first
+**2. Where to commit** — the option matching `express_commit_target` is first
 and marked recommended (`branch` when unset):
 
 | Option | What happens |
@@ -264,7 +264,7 @@ this exact change ("按你说的改", "go ahead") → no stop for that question.
 Approved but a choice not stated → ask only the open questions.
 Never pick "without a record" on your own; the same holds for "go
 straight through", for "straight to `<default>`", and for anything about
-the user's uncommitted files — `branch_strategy` decides only which
+the user's uncommitted files — `express_commit_target` decides only which
 option is recommended.
 
 The **Record** line is for record mode; in a traceless fix the work name

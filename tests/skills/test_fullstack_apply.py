@@ -50,25 +50,52 @@ class TestCheckWorkspace:
         assert result["DOCS_DIR"] == "docs"
         assert result["GITHUB_REPOS"] == "true"
 
-    def test_branch_strategy_defaults_to_branch(self, tmp_path: Path):
+    def test_commit_target_defaults_to_branch(self, tmp_path: Path):
         self._make_valid_workspace(tmp_path)
-        assert self.func(tmp_path)["BRANCH_STRATEGY"] == "branch"
+        assert self.func(tmp_path)["EXPRESS_COMMIT_TARGET"] == "branch"
 
-    def test_branch_strategy_trunk(self, tmp_path: Path):
+    def test_commit_target_trunk(self, tmp_path: Path):
+        self._make_valid_workspace(
+            tmp_path, {"docs_dir": "docs", "express_commit_target": "trunk"}
+        )
+        result = self.func(tmp_path)
+        assert result["WORKSPACE_VALID"] == "true"
+        assert result["EXPRESS_COMMIT_TARGET"] == "trunk"
+
+    def test_commit_target_typo_is_invalid(self, tmp_path: Path):
+        self._make_valid_workspace(
+            tmp_path, {"docs_dir": "docs", "express_commit_target": "trunck"}
+        )
+        result = self.func(tmp_path)
+        assert result["WORKSPACE_VALID"] == "false"
+        assert "express_commit_target" in result["MISSING"]
+
+    def test_legacy_branch_strategy_key_is_read(self, tmp_path: Path):
         self._make_valid_workspace(
             tmp_path, {"docs_dir": "docs", "branch_strategy": "trunk"}
         )
         result = self.func(tmp_path)
         assert result["WORKSPACE_VALID"] == "true"
-        assert result["BRANCH_STRATEGY"] == "trunk"
+        assert result["EXPRESS_COMMIT_TARGET"] == "trunk"
 
-    def test_branch_strategy_typo_is_invalid(self, tmp_path: Path):
+    def test_legacy_key_typo_names_the_legacy_key(self, tmp_path: Path):
         self._make_valid_workspace(
             tmp_path, {"docs_dir": "docs", "branch_strategy": "trunck"}
         )
         result = self.func(tmp_path)
         assert result["WORKSPACE_VALID"] == "false"
         assert "branch_strategy" in result["MISSING"]
+
+    def test_new_key_wins_over_legacy(self, tmp_path: Path):
+        self._make_valid_workspace(
+            tmp_path,
+            {
+                "docs_dir": "docs",
+                "express_commit_target": "branch",
+                "branch_strategy": "trunk",
+            },
+        )
+        assert self.func(tmp_path)["EXPRESS_COMMIT_TARGET"] == "branch"
 
     def test_missing_fullstack_json(self, tmp_path: Path):
         (tmp_path / "AGENTS.md").write_text("# AGENTS")

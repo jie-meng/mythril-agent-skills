@@ -45,8 +45,12 @@ CONFIG_FILENAME = "fullstack.json"
 LEGACY_CONFIG_FILENAME = ".fullstack-init.json"
 
 DEFAULT_DOCS_DIR = "central-docs"
-BRANCH_STRATEGIES = ("branch", "trunk")
-DEFAULT_BRANCH_STRATEGY = "branch"
+COMMIT_TARGET_KEY = "express_commit_target"
+# Earlier name of the same setting: read when the new key is absent, and
+# replaced by COMMIT_TARGET_KEY on the next run.
+LEGACY_COMMIT_TARGET_KEY = "branch_strategy"
+COMMIT_TARGETS = ("branch", "trunk")
+DEFAULT_COMMIT_TARGET = "branch"
 
 INFRA_DIRS = {
     ".agents",
@@ -178,28 +182,35 @@ def resolve_github_repos(root: Path, cli_github: bool | None) -> bool:
     return bool(config.get("github_repos", False))
 
 
-def resolve_branch_strategy(root: Path, cli_strategy: str | None) -> str:
-    """Determine express's commit mode: CLI arg > saved config > 'branch'.
+def resolve_express_commit_target(root: Path, cli_target: str | None) -> str:
+    """Determine express's recommended commit target: CLI > saved > 'branch'.
 
-    `branch` — express opens a feature branch and a PR (the default);
-    `trunk` — express commits straight to each repo's default branch.
-    fullstack-apply always branches whatever this says. A saved value
+    `branch` — express recommends a feature branch and a PR (the default);
+    `trunk` — express recommends committing straight to each repo's default
+    branch. Express still asks every time, and fullstack-apply always
+    branches. The saved value is read from `express_commit_target`, or from
+    the legacy `branch_strategy` key when only that exists. A saved value
     outside the two is refused rather than replaced, so a typo never
     silently changes where code is committed.
     """
-    if cli_strategy is not None:
-        if cli_strategy not in BRANCH_STRATEGIES:
+    if cli_target is not None:
+        if cli_target not in COMMIT_TARGETS:
             raise WorkspaceConfigError(
-                f"Invalid branch strategy {cli_strategy!r}: use 'branch' or 'trunk'."
+                f"Invalid express commit target {cli_target!r}: "
+                "use 'branch' or 'trunk'."
             )
-        return cli_strategy
-    saved = load_config(root).get("branch_strategy")
+        return cli_target
+    config = load_config(root)
+    key = COMMIT_TARGET_KEY
+    if key not in config and LEGACY_COMMIT_TARGET_KEY in config:
+        key = LEGACY_COMMIT_TARGET_KEY
+    saved = config.get(key)
     if saved is None:
-        return DEFAULT_BRANCH_STRATEGY
-    if saved not in BRANCH_STRATEGIES:
+        return DEFAULT_COMMIT_TARGET
+    if saved not in COMMIT_TARGETS:
         raise WorkspaceConfigError(
-            f"branch_strategy {saved!r} in {CONFIG_FILENAME} is invalid: use "
-            "'branch' or 'trunk' (or pass --branch-strategy)."
+            f"{key} {saved!r} in {CONFIG_FILENAME} is invalid: use "
+            "'branch' or 'trunk' (or pass --express-commit-target)."
         )
     return str(saved)
 
@@ -1382,7 +1393,7 @@ and `fullstack-archive` closes it. At the confirmation you can choose a
 traceless fix instead (keeping the record is recommended): no work item,
 and the commit message is the record. It also asks where to commit — a
 feature branch with a PR, or straight to the repo's default branch
-(trunk-based). The recommended choice comes from `branch_strategy` in
+(trunk-based). The recommended choice comes from `express_commit_target` in
 `fullstack.json` (see Workspace Config).
 
 ### Archive completed work
@@ -1459,7 +1470,7 @@ re-run init with the flag:
 | `docs_dir` | `{docs_dir}` | The shared docs repo directory (renaming is manual) | `--docs-dir` |
 | `github_repos` | `false` / `true` | Open PRs with `gh` | `--github` / `--no-github` |
 | `readme_lang` | `en` / `zh` | Language of this README | `--lang` |
-| `branch_strategy` | `branch` / `trunk` | Where `fullstack-express` commits by default: a feature branch + PR, or straight to the default branch (no PR). Express still asks; `fullstack-apply` always branches | `--branch-strategy` |
+| `express_commit_target` | `branch` / `trunk` | Which commit target `fullstack-express` recommends: a feature branch + PR, or straight to the default branch (no PR). Express still asks; `fullstack-apply` always branches | `--express-commit-target` |
 
 Before a skill branches or commits, it checks each repo's git state:
 it reads the real default branch from the remote, warns when you are not
@@ -1594,7 +1605,7 @@ schema——不需要先出方案，用 `fullstack-express`：
 「待验收」：有问题直接告诉它，它在同一流程里修；说「验收通过，归档」，由
 `fullstack-archive` 归档。确认时也可以选择「无痕修复」（推荐留记录）：不建工作项，
 提交信息就是记录。确认时还会问提交到哪里：开功能分支并提 PR，或直接提交到仓库的
-默认分支（主干开发）。推荐哪一项由 `fullstack.json` 的 `branch_strategy` 决定
+默认分支（主干开发）。推荐哪一项由 `fullstack.json` 的 `express_commit_target` 决定
 （见「工作区配置」）。
 
 ### 归档已完成的工作
@@ -1666,7 +1677,7 @@ schema——不需要先出方案，用 `fullstack-express`：
 | `docs_dir` | `{docs_dir}` | 共享文档仓库目录（改名需手动操作） | `--docs-dir` |
 | `github_repos` | `false` / `true` | 是否用 `gh` 创建 PR | `--github` / `--no-github` |
 | `readme_lang` | `en` / `zh` | 本 README 的语言 | `--lang` |
-| `branch_strategy` | `branch` / `trunk` | `fullstack-express` 默认提交到哪里：开功能分支并提 PR，或直接提交到默认分支（不提 PR）。express 仍会每次询问；`fullstack-apply` 总是开分支 | `--branch-strategy` |
+| `express_commit_target` | `branch` / `trunk` | `fullstack-express` 推荐提交到哪里：开功能分支并提 PR，或直接提交到默认分支（不提 PR）。express 仍会每次询问；`fullstack-apply` 总是开分支 | `--express-commit-target` |
 
 技能在开分支或提交之前会检查每个仓库的 git 状态：从远端读取真实的默认分支；
 不在默认分支上或有未提交的改动时会提醒你，stash 或切换分支之前一定先问你。
@@ -2109,7 +2120,7 @@ def bootstrap_workspace(
     lang: str | None = None,
     github_repos: bool | None = None,
     force: bool = False,
-    branch_strategy: str | None = None,
+    express_commit_target: str | None = None,
 ) -> dict[str, list[str]]:
     """Bootstrap or update workspace infrastructure. Return a report.
 
@@ -2132,7 +2143,7 @@ def bootstrap_workspace(
     project_name = root.name
     resolved_docs_dir = resolve_docs_dir(root, docs_dir)
     resolved_github = resolve_github_repos(root, github_repos)
-    resolved_strategy = resolve_branch_strategy(root, branch_strategy)
+    resolved_target = resolve_express_commit_target(root, express_commit_target)
 
     # --- Discover repos ---
     repos = discover_repos(root, resolved_docs_dir)
@@ -2149,7 +2160,7 @@ def bootstrap_workspace(
             print(f"  - {info['name']} ({info['role']}, {info['tech_stack']})")
         print(f"\n[dry-run] Docs directory: {resolved_docs_dir}")
         print(f"[dry-run] GitHub repos: {resolved_github}")
-        print(f"[dry-run] Branch strategy: {resolved_strategy}")
+        print(f"[dry-run] Express commit target: {resolved_target}")
         print(f"\n[dry-run] Would generate repos table:\n{repos_table}")
         return report
 
@@ -2159,12 +2170,13 @@ def bootstrap_workspace(
     config["docs_dir"] = resolved_docs_dir
     config["github_repos"] = resolved_github
     config["readme_lang"] = readme_lang
-    config["branch_strategy"] = resolved_strategy
+    config[COMMIT_TARGET_KEY] = resolved_target
+    config.pop(LEGACY_COMMIT_TARGET_KEY, None)
     save_config(root, config)
     report["updated"].append(
         f"{CONFIG_FILENAME} (docs_dir: {resolved_docs_dir}, "
         f"github_repos: {resolved_github}, readme_lang: {readme_lang}, "
-        f"branch_strategy: {resolved_strategy})"
+        f"{COMMIT_TARGET_KEY}: {resolved_target})"
     )
     previous = None if force else load_baseline(root)
     baseline: dict[str, str] = {}
@@ -2402,13 +2414,14 @@ def main() -> None:
         help="Mark repos as NOT GitHub hosted (disables PR creation in fullstack-apply)",
     )
     parser.add_argument(
-        "--branch-strategy",
+        "--express-commit-target",
         default=None,
-        choices=list(BRANCH_STRATEGIES),
+        choices=list(COMMIT_TARGETS),
         help=(
-            "How fullstack-express commits: 'branch' (feature branch + PR, "
-            "default) or 'trunk' (straight to the default branch). Saved to "
-            "fullstack.json; fullstack-apply always branches."
+            "Where fullstack-express recommends committing: 'branch' (feature "
+            "branch + PR, default) or 'trunk' (straight to the default branch). "
+            "Express still asks; fullstack-apply always branches. Saved to "
+            "fullstack.json."
         ),
     )
     parser.add_argument(
@@ -2439,7 +2452,7 @@ def main() -> None:
             lang=args.lang,
             github_repos=github_repos,
             force=args.force,
-            branch_strategy=args.branch_strategy,
+            express_commit_target=args.express_commit_target,
         )
     except WorkspaceConfigError as exc:
         print(f"Error: {exc}", file=sys.stderr)

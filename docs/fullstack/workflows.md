@@ -135,7 +135,7 @@ active owner.
 - Open decisions always stop the run and are asked — at the confirmation,
   while writing the record, or while implementing — in every mode.
 - Where to commit is asked too: a feature branch + PR, or straight to the
-  repo's default branch (trunk-based). `branch_strategy` in
+  repo's default branch (trunk-based). `express_commit_target` in
   `fullstack.json` picks the recommended option.
 - Before any git change, `git_preflight.py` reads the real default branch,
   uncommitted files, and whether the user is off the default branch; each
