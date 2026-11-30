@@ -88,6 +88,8 @@ RECORD_ZH = PLAN_HALF_ZH + DONE_HALF_ZH
 
 RECORD_EN = """# Empty voice message crashes on play
 
+**Type**: fix | **Form**: express | **Repo**: `app/` | **Branch**: fix/Empty-Voice
+
 ## Original Requirements
 
 - REQ1 — "tapping a voice message with no audio crashes the app"
@@ -234,6 +236,36 @@ class TestPlanStage:
             "Return early on an empty URL.", "Return `Map<String, Int>` early."
         )
         assert not any("template placeholder" in w for w in _warnings(text, "plan"))
+
+    def test_missing_header_repo_fails(self):
+        text = PLAN_HALF_ZH.replace("｜ **仓库**：robo-app ", "")
+        assert any("names no repo" in e for e in _errors(text, "plan"))
+
+    def test_empty_header_repo_fails(self):
+        text = PLAN_HALF_ZH.replace("**仓库**：robo-app", "**仓库**：—")
+        assert any("header's repo is empty" in e for e in _errors(text, "plan"))
+
+    def test_placeholder_header_repo_warns(self):
+        text = PLAN_HALF_ZH.replace("**仓库**：robo-app", "**仓库**：<repo>").replace(
+            "| robo-app |", "| <repo> |"
+        )
+        assert _errors(text, "plan") == []
+        assert any("header's repo" in w for w in _warnings(text, "plan"))
+
+    def test_repo_in_body_does_not_count(self):
+        text = PLAN_HALF_ZH.replace("｜ **仓库**：robo-app ", "") + "\n**Repo**: x\n"
+        assert any("names no repo" in e for e in _errors(text, "plan"))
+
+    def test_code_map_row_in_another_repo_fails(self):
+        text = PLAN_HALF_ZH.replace("| robo-app |", "| robo-server |")
+        assert any("not the header's" in e for e in _errors(text, "plan"))
+
+    def test_code_map_row_without_repo_fails(self):
+        text = PLAN_HALF_ZH.replace("| robo-app |", "|  |")
+        assert any("names no repo" in e for e in _errors(text, "plan"))
+
+    def test_repo_match_ignores_backticks_and_slash(self):
+        assert _errors(RECORD_EN, "plan") == []
 
     def test_tbd_warns(self):
         text = PLAN_HALF_ZH.replace("- SC1 — 空 URL", "- SC1 — TBD 空 URL")

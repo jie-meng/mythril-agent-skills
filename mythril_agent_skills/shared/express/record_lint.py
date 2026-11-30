@@ -20,10 +20,11 @@ directory with both means the fold did not finish.
 
 Stages (what must already be true):
 
-- `plan` — before the code is written: Original Requirements (REQ ids),
-  Root Cause / Current State, Approach with a mermaid diagram or a
+- `plan` — before the code is written: a header naming the one repo the
+  change touches (`**仓库**：` / `**Repo**:`), Original Requirements (REQ
+  ids), Root Cause / Current State, Approach with a mermaid diagram or a
   written exemption, Success Criteria (SC ids), and a Code Map with at
-  least one row.
+  least one row, every row in that same repo.
 - `done` — after the code is committed (and again at archive time):
   everything in `plan`, plus valid Code Map rows, a Verification row for
   every criterion with no `❌`, a closing code-review verdict, a dated
@@ -111,6 +112,14 @@ WILDCARD_RE = re.compile(r"[*?\[\]]")
 MULTI_PATH_RE = re.compile(r"[,，、]|\.\w+\s+\S+[\w./]*\.\w+")
 PLACEHOLDER_PATH_RE = re.compile(
     r"^(?:—|-+|<[^\n>]*>|\{\{?[^\n}]*\}?\}|待定|TBD)$", re.IGNORECASE
+)
+
+# `**仓库**：robo-app` / `**Repo**: robo-app` in the header line(s) above
+# the first `##` section; the value runs to the next `｜` / `|` field
+# separator. The repo is how the user sees the change's scope.
+REPO_FIELD_RE = re.compile(
+    r"\*\*\s*(?:仓库|Repo(?:sitory)?)\s*\*\*\s*[:：]\s*([^｜|\n]*)",
+    re.IGNORECASE,
 )
 
 STAGES = ("plan", "done")
@@ -208,7 +217,7 @@ def parse_code_map_rows(text: str) -> list[dict[str, str]] | None:
         return None
     rows: list[dict[str, str]] = []
     for cells in parse_table_rows(body):
-        if len(cells) < 2 or not cells[0] or not cells[1]:
+        if len(cells) < 2 or not cells[1]:
             continue
         rows.append(
             {
@@ -219,6 +228,76 @@ def parse_code_map_rows(text: str) -> list[dict[str, str]] | None:
             }
         )
     return rows
+
+
+def normalize_repo(value: str) -> str:
+    """Normalize a repo name for comparison: no backticks, no trailing slash."""
+    return value.strip().strip("`").strip().rstrip("/\\").strip()
+
+
+def parse_header_repo(text: str) -> str | None:
+    """Return the header's repo value (possibly empty), or None when absent.
+
+    Only the header — the text above the first `##` section — is searched,
+    so a "Repo:" mention in the body never counts.
+    """
+    match = HEADING_RE.search(text)
+    header = text[: match.start()] if match else text
+    field = REPO_FIELD_RE.search(header)
+    if field is None:
+        return None
+    return normalize_repo(field.group(1))
+
+
+def _check_repo_scope(text: str, rows: list[dict[str, str]] | None) -> list[Finding]:
+    """The header names one repo, and every Code Map row stays inside it."""
+    findings: list[Finding] = []
+    repo = parse_header_repo(text)
+    if repo is None:
+        findings.append(
+            Finding(
+                "ERROR",
+                "the header names no repo — add '**仓库**：<repo>' / "
+                "'**Repo**: <repo>' to the line under the title; it is how "
+                "the user sees the change's scope",
+            )
+        )
+    elif repo.startswith("<"):
+        findings.append(
+            Finding(
+                "WARN",
+                f"the header's repo still holds a template placeholder: {repo}",
+            )
+        )
+    elif not repo or PLACEHOLDER_PATH_RE.match(repo):
+        findings.append(
+            Finding(
+                "ERROR",
+                f"the header's repo is empty or a placeholder ({repo or 'empty'}) "
+                "— name the repo the change touches",
+            )
+        )
+        repo = None
+    for row in rows or []:
+        row_repo = normalize_repo(row["repository"])
+        if not row_repo or row_repo in ("—", "-"):
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"Code Map row '{row['path']}' names no repo — fill the "
+                    "repository column",
+                )
+            )
+        elif repo and not repo.startswith("<") and row_repo != repo:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"Code Map row '{row['path']}' is in repo '{row_repo}', "
+                    f"not the header's '{repo}' — an express item touches one "
+                    "repo; a second one means fullstack-propose",
+                )
+            )
+    return findings
 
 
 def parse_criteria_ids(text: str) -> list[str]:
@@ -364,6 +443,7 @@ def _check_plan_stage(text: str) -> list[Finding]:
                 "will touch",
             )
         )
+    findings.extend(_check_repo_scope(text, rows))
 
     for name, headings in (
         ("Root Cause / Current State", CONTEXT_HEADINGS),

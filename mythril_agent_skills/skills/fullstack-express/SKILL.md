@@ -290,7 +290,8 @@ Traceless fix → skip to Step 5.
 
 1. Read `references/template-record.<lang>.md` and
    `references/MERMAID-RULES.md`, then write `record.md` from the header
-   through the Code Map: requirements verbatim, root cause / current
+   through the Code Map: the header with the repo (`**Repo**` /
+   `**仓库**` — the scope the user approves), requirements verbatim, root cause / current
    state, approach with **Not included**, the diagram, success criteria,
    and the files you plan to touch — the card, written down.
 2. **The smallest change that meets the requirements.** For a `fix`, the
@@ -320,6 +321,8 @@ been touched yet:
 
 ```
 Plan ready for review: /abs/path/to/<docs-dir>/changes/<type>/<name>/record.md
+  Repo:     <repo>   Branch: <feature branch | <default> (trunk) | <current> (existing branch)>
+  Files:    <repo-relative path> — <one line>   (one line per Code Map row)
   Approach: <one line>
   Criteria: SC1 <…>; SC2 <…>
   Not included: <…, or "—">
@@ -327,6 +330,9 @@ Plan ready for review: /abs/path/to/<docs-dir>/changes/<type>/<name>/record.md
 
 Read it and reply "go" / "可以，开始实现" to implement, or tell me what to change.
 ```
+
+The `Repo:` and `Files:` lines are the scope the user approves — never
+leave them out; they come from the record's header and Code Map.
 
 - **Approved** → Step 5. Add nothing to the record for the approval.
 - **Changes requested** → revise the record (rewrite, do not annotate),
