@@ -25,7 +25,7 @@ Writing rules:
 ````markdown
 # <one-line title, plain words>
 
-**Type**: <fix | feat | refactor> | **Form**: express | **Repo**: <repo> | **Branch**: <branch>
+**Type**: <fix | feat | refactor> | **Form**: express | **Repo**: <repo> | **Branch**: <feature branch | <default> (trunk) | <current> (existing branch)>
 **Source**: <conversation YYYY-MM-DD | Jira KEY | issues/archive/<name>/ | predecessor path>
 **Created**: <YYYY-MM-DD> | **Commits**: <sha, comma-separated> | **PR**: <url | —>
 

@@ -5,9 +5,10 @@ description: >
   workspace — fix, small feature, or small refactor — with ONE record
   instead of the four planning documents: requirements, root cause or
   current state, approach with a mermaid diagram, success criteria, code
-  map, verification. One confirmation (which also asks: keep a record —
-  recommended — or fix without one), implement, one independent code
-  review, commit / PR; a recorded item then waits for the user's
+  map, verification. One confirmation (record + review before coding —
+  recommended — record straight through, or no record; feature branch or
+  default branch); review mode stops with the record's path until
+  approved; implement, one code review, commit / PR; a recorded item then waits for the user's
   acceptance, and archiving is fullstack-archive. Sticky on an active
   express item: feedback during acceptance runs the same loop. Triggers: "fullstack express", "express
   this", "快速流程", "走快速流程", "小需求", "小修复"; inside a fullstack
@@ -107,7 +108,7 @@ python3 SKILL_PATH/scripts/check_workspace.py
   continue:
 
   ```
-  Workspace: VALID | docs_dir=<DOCS_DIR> | github_repos=<true|false>
+  Workspace: VALID | docs_dir=<DOCS_DIR> | github_repos=<true|false> | branch_strategy=<branch|trunk>
   ```
 
 ## Language
@@ -130,7 +131,9 @@ Never explain *what*. Keep existing comments unless their lines go.
 
 1. **An active express item is in play** — the user is giving feedback on
    one, pasting a log about it, or saying it passed ("验收通过",
-   "accepted") → **Acceptance Loop** below.
+   "accepted") → **Acceptance Loop** below. Its `record.md` has no
+   commits yet (header `Commits` still a placeholder) → it is waiting for
+   plan review → **Step 4b**.
 2. **Find the owner** of every file you expect to touch, spelled
    `<repo>/<repo-relative path>`:
 
@@ -162,38 +165,124 @@ and recommend `fullstack-issue-create` (record it) or `fullstack-propose`
 
 The only stop before the work is done. Pick the type and a work name
 (lowercase-hyphenated, e.g. `voice-empty-playback`; an existing active or
-archived `changes/<type>/<name>/` → add `-v2`), then show the card:
+archived `changes/<type>/<name>/` → add `-v2`) and the feature branch name
+(`<type>/<JIRA-KEY>/<Title-Hyphenated>` with a Jira key,
+`<type>/<Title-Hyphenated>` without).
+
+**Git preflight** — read the code repo's state before showing the card
+(read-only apart from `git fetch`):
+
+```bash
+python3 SKILL_PATH/scripts/git_preflight.py <repo> --target <feature-branch>
+```
+
+- `VERDICT=BLOCKED` (a rebase / merge in progress, conflicts, detached
+  HEAD) → STOP: say which, in one line; nothing is written.
+- `VERDICT=NO_GIT` → no branch, commit, or PR for this repo; the review
+  uses the changed-file list (Step 5).
+- `DEFAULT_BRANCH` is the repo's real default branch — never assume
+  `main`. `default_guessed` in `ISSUES` → mark it `(guessed)` on the card
+  so the user can correct it.
+- `ON_TARGET=true` (this item's branch is already checked out) → no git
+  question.
+
+Then show the card:
 
 ```
 Express (<type>) — <one-line title>
-  Repo:    robo-server/          Branch: fix/Voice-Empty-Playback
+  Repo:    robo-server/          Default branch: main
+  Git:     on main, clean, 3 behind origin (pulled after you confirm)
+  Commit:  fix/Voice-Empty-Playback → PR   (or: main directly — trunk)
   Cause:   <one line with the evidence anchor>   (feat/refactor: "Now: …")
   Change:  <one or two lines — the smallest change>
   Not included: <…, or "—">
   Criteria: SC1 <…>; SC2 <…>
   Verify:  <regression test / command, and how the symptom is re-checked>
+  Open:    <each decision still open, as a question — or "—">
   Record:  <docs-dir>/changes/fix/voice-empty-playback/record.md (with a diagram)
 ```
 
-Then ask ONE question — with the host's choice prompt when it has one
-(e.g. `AskUserQuestion`), the recommended option first; otherwise as a
-numbered list in text:
+**Open decisions always stop the run.** A decision is open when the
+request does not settle it and a wrong guess changes what the user gets:
+two viable approaches with a visible difference, an ambiguous
+requirement, a behavior change beyond the request, a default value
+nobody named. Each goes on the `Open:` line and is asked as its own
+question in the prompt below, before the other questions; more than four
+questions in all → ask the decisions first, the rest in the next prompt.
+Never settle one by assumption, and never move it to "Not included" to
+avoid asking. An open decision found later — while writing the record or
+implementing — stops the run the same way, in every mode.
+
+The `Git:` line states the preflight in plain words: the current branch,
+clean or `N uncommitted files (a.py, b.py, …)` from `DIRTY_FILES`, and how
+far behind its remote it is.
+
+Then ask in ONE prompt — the host's choice prompt when it has one (e.g.
+`AskUserQuestion`, several questions in one call), the recommended option
+first; otherwise numbered lists in one text message. Always questions 1
+and 2; questions 3 and 4 only when the preflight's `ISSUES` names them:
+
+**1. Record and review**
 
 | Option | What happens |
 |--------|--------------|
-| **Keep a record and go (Recommended)** / **留工作项，开始（推荐）** | `record.md` as above (Step 4); the item waits for the user's acceptance, then `fullstack-archive` archives it |
+| **Keep a record, review it before coding (Recommended)** / **留工作项，先审方案再实现（推荐）** | Step 4 writes `record.md`'s plan half, then Step 4b stops with the record's file path; code starts only after the user approves it. The item then waits for acceptance; `fullstack-archive` archives it |
+| **Keep a record and go straight through** / **留工作项，一口气做完** | Same record, no stop after it — Step 4 runs straight into Step 5. Open decisions still stop the run |
 | **Fix without a record** / **无痕修复，开始** | No work directory: the commit message is the only record (Step 7). Done once committed — nothing to accept or archive |
 
-The user may also answer with corrections (free text) → update the card
-and ask again. A rejection → stop; nothing was written.
+**2. Where to commit** — the option matching `branch_strategy` is first
+and marked recommended (`branch` when unset):
+
+| Option | What happens |
+|--------|--------------|
+| **Feature branch + PR** / **开分支 + PR** | A new branch from the up-to-date default branch; push; PR when `github_repos=true` |
+| **Straight to `<default>`** / **直接提交到 `<default>`** | Trunk-based: commit on the up-to-date default branch and push it; no PR |
+
+**3. Not on the default branch** (`not_on_default`) — the user is on
+`<current>`:
+
+| Option | What happens |
+|--------|--------------|
+| **Switch to `<default>` and pull (Recommended)** / **切回 `<default>` 并拉取最新（推荐）** | Then question 2 applies as answered |
+| **Stay on `<current>`** / **留在 `<current>` 上** | Commit on `<current>` itself — no new branch; question 2 does not apply. Push it; PR as in Step 7 |
+
+**4. Uncommitted changes** (`dirty`) — list the files:
+
+| Option | What happens |
+|--------|--------------|
+| **Stash them, then go (Recommended)** / **先 stash，再开始（推荐）** | `git stash push -u -m "fullstack-express: <work-name>"`; the report reminds the user to `git stash pop` |
+| **They belong to this change** / **属于这次改动** | They stay in the working tree and become part of the diff, the review, and the commit |
+
+None of these fits, or a rejection → stop; nothing was written. The user
+may also answer with corrections (free text) → update the card and ask
+again.
 
 **Skip what is already decided.** The user already chose ("留个记录",
-"不用留记录", "无痕修") and already approved this exact change ("按你说的改",
-"go ahead") → no stop. Approved but no choice stated → ask only the
-record question. Never pick "without a record" on your own.
+"先给我看方案", "不用确认，直接做完", "不用留记录", "无痕修", "开分支",
+"直接在 main 上改") and already approved
+this exact change ("按你说的改", "go ahead") → no stop for that question.
+Approved but a choice not stated → ask only the open questions.
+Never pick "without a record" on your own; the same holds for "go
+straight through", for "straight to `<default>`", and for anything about
+the user's uncommitted files — `branch_strategy` decides only which
+option is recommended.
 
 The **Record** line is for record mode; in a traceless fix the work name
 only names the branch.
+
+**Docs repo preflight** (record mode — the docs repo gets a commit) — run
+it right after the answer, before writing anything:
+
+```bash
+python3 SKILL_PATH/scripts/git_preflight.py <docs-dir> --docs --pull
+```
+
+The docs repo has no feature branches. `BLOCKED` or `not_on_default` in
+`ISSUES` → stop and tell the user in one line; nothing is written.
+`diverged` or `pull_failed` → tell the user in one line and continue; the
+docs commit stays local. Other people's uncommitted files there are fine:
+stage only the paths you write. `NO_GIT` → write without committing, and
+say so.
 
 ## Step 4 — Write the Plan Half of `record.md` (record mode)
 
@@ -221,14 +310,52 @@ Traceless fix → skip to Step 5.
    ```
 
 Nothing is committed yet: the docs repo gets one commit, in Step 7.
+Review mode → Step 4b; straight through → Step 5.
+
+## Step 4b — Plan Review Stop (review mode)
+
+Stop and show the record's **absolute local file path**, so the user can
+open it directly, with a short summary — no code, branch, or stash has
+been touched yet:
+
+```
+Plan ready for review: /abs/path/to/<docs-dir>/changes/<type>/<name>/record.md
+  Approach: <one line>
+  Criteria: SC1 <…>; SC2 <…>
+  Not included: <…, or "—">
+  Open: <questions still open, or "—">
+
+Read it and reply "go" / "可以，开始实现" to implement, or tell me what to change.
+```
+
+- **Approved** → Step 5. Add nothing to the record for the approval.
+- **Changes requested** → revise the record (rewrite, do not annotate),
+  re-run the Step 4 gates, and stop again with the same path.
+- **Rejected** → stop. The draft is uncommitted; say where it is, and
+  delete it only when the user asks.
+- A later session that finds the item waiting (Step 1) shows this stop
+  again before any code.
 
 ## Step 5 — Branch and Implement
 
-1. **Branch** in the code repo: `<type>/<JIRA-KEY>/<Title-Hyphenated>` with
-   a Jira key, `<type>/<Title-Hyphenated>` without. Default branch is the
-   first of `main`, `master`, `dev` that exists; `git checkout <default>
-   && git pull && git checkout -b <branch>` (an existing branch → check it
-   out). Never branch the docs repo.
+1. **Git** in the code repo, applying the Step 3 answers in this order
+   (`<default>` is the preflight's `DEFAULT_BRANCH`):
+   1. Uncommitted changes: stash → `git stash push -u -m
+      "fullstack-express: <work-name>"`; "belong to this change" → leave
+      them.
+   2. Not on the default branch: switch → `git checkout <default>` (git
+      refuses because of kept files → stop and ask); stay → nothing.
+   3. On `<default>`: fast-forward it —
+      `python3 SKILL_PATH/scripts/git_preflight.py <repo> --pull`.
+      `PULL=diverged` or `failed` → stop and ask; never merge, rebase, or
+      reset on your own. `PULL=skipped` because of kept files → say so in
+      the report.
+   4. Feature branch + PR → `git checkout -b <feature-branch>` (it
+      already exists → `git checkout <feature-branch>`). Straight to
+      `<default>`, or stay on `<current>` → no new branch.
+
+   `ON_TARGET=true` → none of this; continue on that branch. Never branch
+   the docs repo.
 2. **Inside the repo**: read its `AGENTS.md` (binding) and `README.md`;
    `python3 SKILL_PATH/scripts/repo_skills.py <repo>` and read the
    `SKILL.md` of each matching repo skill; find the test command — the
@@ -248,7 +375,9 @@ Nothing is committed yet: the docs repo gets one commit, in Step 7.
 contract change, the diff outgrowing "small", a cause that turns out to be
 different — stop and say so in one line. Recommend `fullstack-propose`: it
 folds `record.md` into the four documents in the same directory, and the
-uncommitted code stays on the branch for it. A changed cause that keeps
+uncommitted code stays on the branch for it (on `<default>` in trunk mode:
+say so — `fullstack-apply` branches with `git checkout -b`, which carries
+the uncommitted code over). A changed cause that keeps
 the change small → show the corrected card again (record mode: rewrite
 Root Cause and Approach and re-run the Step 4 gates first).
 
@@ -292,8 +421,13 @@ mode `resolved` (pointer: the commit / PR; verification: the test result).
    why (the cause, with its evidence anchor), how it was verified, and in
    record mode the record's path. In a traceless fix this body is the
    only record — never trim it to a subject line.
-2. **Push** (`git push -u origin HEAD`; skip a repo without git).
-3. **Pull request** — read the `Workspace:` line you announced.
+2. **Push** (`git push -u origin HEAD`; skip a repo without git). Straight
+   to `<default>`: rejected because the remote moved → stop and ask
+   (offer `git pull --rebase` then push); never force-push.
+3. **Pull request** — straight to `<default>` → no PR; the report says
+   `PR: n/a (trunk)`. Stay on `<current>` with an open PR → it picks the
+   commit up; without one → as below, base = `<default>`. Otherwise read
+   the `Workspace:` line you announced.
    - `github_repos=false` → output EXACTLY this line; do not inspect
      remotes or look for other platform CLIs:
 
@@ -320,7 +454,8 @@ mode `resolved` (pointer: the commit / PR; verification: the test result).
    python3 SKILL_PATH/scripts/mermaid_lint.py <work-dir>/record.md
    ```
 
-6. **Commit the docs repo** (straight to its main branch):
+6. **Commit the docs repo** (straight to its default branch), staging
+   only the work directory (`git add -- changes/<type>/<name>/`):
    `docs: express <type> <work-name>`.
 7. **Issue-sourced** (the request came from an active issue under
    `<docs-dir>/issues/`): close it with `fullstack-issue-archive`, mode
@@ -333,9 +468,13 @@ mode `resolved` (pointer: the commit / PR; verification: the test result).
 
 Traceless fix:
 
+`Branch:` is the feature branch, `<default> (trunk)`, or `<current>
+(existing branch)`. A stash adds a line:
+`Stashed: "fullstack-express: <work-name>" — git stash pop to restore`.
+
 ```
 Express <type> (no record): <one sentence, plain words>
-Repo: <repo>   Branch: <branch>   Commit: <sha>   PR: <url | skipped>
+Repo: <repo>   Branch: <branch>   Commit: <sha>   PR: <url | skipped | n/a (trunk)>
 Verified: <tests: passed | …> — review: <PASS | PASS_WITH_RISKS>
 Not included / left open: <…, or "—">
 ```
@@ -347,7 +486,7 @@ Record mode:
 
 ```
 Express <type>: <one sentence, plain words>
-Repo: <repo>   Branch: <branch>   Commit: <sha>   PR: <url | skipped>
+Repo: <repo>   Branch: <branch>   Commit: <sha>   PR: <url | skipped | n/a (trunk)>
 Verified: <tests: passed | …> — review: <PASS | PASS_WITH_RISKS>
 Not included / left open: <…, or "—">
 Record: <docs-dir>/changes/<type>/<name>/record.md
@@ -369,9 +508,12 @@ several candidates → ask). Read `record.md` only.
    If not, escalate (Step 5). A new ask (a rule, a copy change) inside the
    same repo and scope → append the next `REQ<n>` verbatim with its
    `SC<n>`; anything else is its own item.
-2. Same branch → implement (Step 5, items 2–5) → review (Step 6, quoting
-   the new or affected criteria) → commit and push (the open PR picks it
-   up).
+2. Same branch — the record's **Branch**. First the preflight with
+   `--target <that branch>` (trunk: `--target <default> --pull`, so the
+   round starts from the latest default branch); `BLOCKED` → stop; any
+   other issue → ask the matching Step 3 git question. Then implement
+   (Step 5, items 2–5) → review (Step 6, quoting the new or affected
+   criteria) → commit and push (the open PR picks it up).
 3. Update `record.md` in the same pass: a dated Change Log entry, the new
    review round, Verification rows it changed, Code Map rows for new
    files, and Approach / diagram rewritten if they stopped being true.
@@ -389,11 +531,17 @@ straight to `fullstack-archive` — it records the acceptance itself.
 - One repo, no contract change, small — or it is a planned work item.
   Escalate the moment a condition breaks; never stretch express to fit.
 - Record mode is recommended and never skipped on your own: traceless
-  happens only when the user picks it. One document per item, written
+  happens only when the user picks it. Review mode is recommended too:
+  going straight through happens only when the user picks it, and open
+  decisions stop the run in every mode. One document per item, written
   before the code (the plan half) and finished with it; code and record
   move in the same pass.
 - Every commit is preceded by an independent code review; never commit
   on `NEEDS_FIXES`.
+- Git state is read by `git_preflight.py`, never guessed. Never commit to
+  the default branch unless the user chose it; never stash, discard,
+  switch branches over uncommitted files, merge, rebase, or force-push
+  without the user's answer.
 - The diagram is part of the record; it passes `mermaid_lint.py` and
   matches the committed code.
 - Never archive. Never write `Accepted` without the user's words.
