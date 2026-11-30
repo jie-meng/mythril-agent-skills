@@ -112,6 +112,25 @@ It prints `WORKSPACE_VALID`, `MISSING`, `DOCS_DIR`, `GITHUB_REPOS`.
   Workspace: VALID | docs_dir=<DOCS_DIR> | github_repos=<true|false>
   ```
 
+## Docs Repo Preflight
+
+Before writing anything to the docs repo (it has no feature branches —
+every commit lands on its default branch):
+
+```bash
+python3 SKILL_PATH/scripts/git_preflight.py <docs-dir> --docs --pull
+```
+
+- `VERDICT=BLOCKED`, or `not_on_default` in `ISSUES` → STOP and tell the
+  user in one line (the branch it is on, or the rebase / merge in
+  progress); nothing is written.
+- `diverged` or `pull_failed` → tell the user in one line and continue;
+  the commit stays local.
+- `NO_GIT` → write without committing, and say so.
+- Other people's uncommitted files in the docs repo are fine: commit only
+  this work directory (and an issue it closes)
+  — never `git add -A` or `git add .` at the docs root.
+
 ## Language
 
 Documents and user-facing messages match the user's prompt: an explicitly
@@ -386,7 +405,8 @@ blocking items instead.
 ## Step 5 — Commit and Report
 
 1. Commit the work directory to the docs repo (the only repo this skill
-   commits to).
+   commits to): `git add -- changes/<type>/<work-name>/` — only this
+   work directory (see Docs Repo Preflight).
 2. Report — verdict first, plain words:
 
 ```

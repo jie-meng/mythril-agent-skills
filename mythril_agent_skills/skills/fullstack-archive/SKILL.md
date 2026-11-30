@@ -71,6 +71,25 @@ this `SKILL.md`), wherever the host installed it.
 
 Record `DOCS_DIR` for the archive path.
 
+## Docs Repo Preflight
+
+Before writing anything to the docs repo (it has no feature branches —
+every commit lands on its default branch):
+
+```bash
+python3 SKILL_PATH/scripts/git_preflight.py <docs-dir> --docs --pull
+```
+
+- `VERDICT=BLOCKED`, or `not_on_default` in `ISSUES` → STOP and tell the
+  user in one line (the branch it is on, or the rebase / merge in
+  progress); nothing is written.
+- `diverged` or `pull_failed` → tell the user in one line and continue;
+  the commit stays local.
+- `NO_GIT` → write without committing, and say so.
+- Other people's uncommitted files in the docs repo are fine: commit only
+  the paths this skill touched
+  — never `git add -A` or `git add .` at the docs root.
+
 ## Language Selection
 
 The archive report, changelog entry text, and user-facing messages should

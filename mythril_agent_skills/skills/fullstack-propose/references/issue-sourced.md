@@ -40,5 +40,5 @@ the move:
 mkdir -p <docs-dir>/issues/archive
 mv <docs-dir>/issues/<name> <docs-dir>/issues/archive/<name>
 # append ## 闭环 / ## Closure: mode proposed, date, work-item path, verification n/a
-cd <docs-dir> && git add issues/ && git commit -m "docs: close issue <name> (proposed)"
+cd <docs-dir> && git rm -r -q --cached --ignore-unmatch -- issues/<name> && git add -A -- issues/archive/<name> && git commit -m "docs: close issue <name> (proposed)"
 ```
