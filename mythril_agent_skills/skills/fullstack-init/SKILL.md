@@ -2,7 +2,8 @@
 name: fullstack-init
 description: >
   Initializes or updates a multi-repo fullstack workspace: discovers repos,
-  generates AGENTS.md, and creates the docs directory and workspace agents.
+  generates AGENTS.md, creates the docs directory and workspace agents, and
+  mounts team skills from the docs repo so they load from the workspace root.
   Run it first in a new workspace, or again after repos are added or removed.
   Triggers: "fullstack init", "fullstack setup", "全栈初始化", "初始化全栈工作区", "全栈
   init".
@@ -26,12 +27,13 @@ it generates now.
 | Unit | How it is refreshed |
 |------|---------------------|
 | `AGENTS.md` H2 sections | Three-way per section. Skill-owned sections (*Directory Structure*, *Docs-Code Lockstep*, *Documentation Diagrams*) always take the template |
-| *Workspace Conventions* bullets | Three-way per bullet; shipped bullets (*Repo Skills*, *Knowledge Graph*) always take the template; your own bullets are never touched |
+| *Workspace Conventions* bullets | Three-way per bullet; shipped bullets (*Repo Skills* with its skill index, *Team Skills*, *Knowledge Graph*) always take the template; your own bullets are never touched |
 | *Repositories* table | Row by row: rows follow the current repo set, an untouched row refreshes its detected role / stack / description, an edited row keeps your cells, notes around the table stay |
 | `.agents/agents/*.md` | Three-way per file |
 | `README.md` | Three-way as a whole file; language saved in `fullstack.json`. With no baseline an existing README is kept and the template parked (`Review once`) |
 | `<docs-dir>/AGENTS.md` | Three-way per section; with no baseline it is treated as hand-written (nothing is added) |
-| `fullstack.json`, `<docs-dir>/` content, `scripts/`, `.agents/skills/` | Never overwritten; directories created if missing |
+| Skill symlinks in `.agents/skills/` | Synced to the docs repo's team skills plus `expose_repo_skills` — see *Workspace Skills*. Only links this script made are touched |
+| `fullstack.json`, `<docs-dir>/` content, `scripts/`, real directories in `.agents/skills/` | Never overwritten; directories created if missing |
 
 Three-way outcomes, as the report prints them:
 
@@ -77,6 +79,52 @@ their edits). Then read the report:
    no longer exists) is usually the second case.
 3. Pending files left from an earlier run are listed on every run until
    they are merged and deleted.
+4. **`Skills not mounted`** — relay each line in plain words. A *shadowed*
+   line means the user's own `.agents/skills/<name>` (a directory or a
+   link of theirs) hides a team skill of the same name: that is their
+   choice to keep or remove — never delete it for them. A
+   misconfigured `expose_repo_skills` entry names a repo or skill that no
+   longer exists: offer to fix the entry.
+
+## Workspace Skills
+
+An agent opened at the workspace root sees only the root's own
+`.agents/skills/` (Claude Code: `.claude/skills/`) — never a skill inside a
+repo or the docs repo. The script gives each kind of skill a home by who
+shares it:
+
+| Layer | Real location | Seen from the workspace root as |
+|---|---|---|
+| Local | `.agents/skills/<name>/` (a real directory) | Native skill; never touched |
+| Team (cross-repo) | `<docs-dir>/.agents/skills/<name>/` (or `.claude/skills/`) | Native skill: mounted as `.agents/skills/<name> -> ../../<docs-dir>/.agents/skills/<name>` |
+| Repo | `<repo>/.agents/skills/<name>/` | Listed in the *Repo Skills* bullet of `AGENTS.md`, read on demand; mounted like a team skill only when `fullstack.json` lists `"<repo>/<name>"` under `expose_repo_skills` |
+
+The script also links `.claude/skills -> ../.agents/skills` (skipped with a
+note when `.claude/skills` is a real directory). Repo skills are not
+mounted by default: names collide across repos, most of them assume the
+repo root as their working directory, and every mounted description loads
+into every session. Expose one only when it is safe to run from the
+workspace root.
+
+Mount rules — a link is the script's only when it points at a skill of the
+same name inside the docs repo, or inside a repo and recorded in
+`.agents/.fullstack-init-skill-links.json`:
+
+- **Same name already in `.agents/skills/`** (your directory, file, or a
+  link of yours) → yours wins; reported under `Skills not mounted`.
+- **Team skill removed or `expose_repo_skills` entry dropped** → its link is
+  removed. A link of the script's that points at an old location is
+  re-pointed.
+- **Two sources claim one name** → team skills first, then
+  `expose_repo_skills` in order; later claimants are reported.
+- **`.agents/skills` resolves outside the workspace** (it is a link to a
+  personal skill library) → nothing is mounted, so no link lands in a
+  directory other projects share.
+- A malformed `expose_repo_skills` (not a list of `"<repo>/<skill>"`)
+  stops the run like any broken config value.
+
+A team skill added to the docs repo after the last run is mounted by the
+next run — tell the user to re-run init after pulling one.
 
 ## Docs Directory — Independent Git Repo
 
@@ -259,17 +307,19 @@ If a tool's agents directory already exists as a regular directory
 project-workspace/
 ├── AGENTS.md                     # Refreshed three-way on re-runs
 ├── README.md                     # Refreshed three-way (language saved)
-├── fullstack.json                # docs_dir, github_repos, readme_lang, express_commit_target
+├── fullstack.json                # docs_dir, github_repos, readme_lang, express_commit_target, expose_repo_skills
 ├── .opencode/
 │   └── agents -> ../.agents/agents/   # OpenCode subagent symlink
 ├── .claude/
-│   └── agents -> ../.agents/agents/   # Claude Code subagent symlink
+│   ├── agents -> ../.agents/agents/   # Claude Code subagent symlink
+│   └── skills -> ../.agents/skills/   # Claude Code skill symlink
 ├── .cursor/
 │   └── agents -> ../.agents/agents/   # Cursor subagent symlink
 ├── .copilot/
 │   └── agents -> ../.agents/agents/   # Copilot subagent symlink
 ├── .agents/
 │   ├── .fullstack-init-baseline.json  # What the last run generated (three-way base)
+│   ├── .fullstack-init-skill-links.json  # Repo-skill links the script made
 │   ├── init-pending/             # Templates awaiting a by-hand merge (if any)
 │   ├── agents/                   # Refreshed three-way
 │   │   ├── planner.md            # + YAML frontmatter for subagent tools
@@ -277,9 +327,12 @@ project-workspace/
 │   │   ├── developer.md
 │   │   ├── code-reviewer.md
 │   │   └── debugger.md
-│   └── skills/                   # Preserved (user content)
+│   └── skills/                   # Your skills (preserved) + mounted links
+│       ├── my-local-skill/       # Real directory: local only, never touched
+│       └── release-train -> ../../central-docs/.agents/skills/release-train
 ├── central-docs/                 # Independent git repo (preserved)
 │   ├── .git/
+│   ├── .agents/skills/           # Team skills, shared through git
 │   ├── AGENTS.md
 │   ├── changes/
 │   │   ├── feat/                 # Active feature work

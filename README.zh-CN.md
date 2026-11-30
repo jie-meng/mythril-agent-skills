@@ -300,6 +300,16 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 
 初始化或更新多仓库全栈工作区，统一 AI 上下文。创建带有自动生成仓库表的 AGENTS.md、独立 git 仓库的文档目录、五个工作区 Agent（planner/plan-reviewer/dev/code-reviewer/debugger）、changes/ 工作跟踪结构，以及 Docs-Code Lockstep 规则——代码每改一次，描述它的文档就在同一轮里跟着更新。
 
+*工作区技能。* 在工作区根目录打开的 agent 只能看到根目录自己的 `.agents/skills/`（Claude Code 是 `.claude/skills/`）。`fullstack-init` 按共享范围给技能安排位置：
+
+| 放在哪里 | 与谁共享 | agent 怎么看到它 |
+|---|---|---|
+| `.agents/skills/<name>/`（真实目录） | 只在本机 | 原生技能 |
+| `<docs-dir>/.agents/skills/<name>/` | 团队，随文档仓库共享 | 原生技能：init 以相对 symlink 挂载到 `.agents/skills/` |
+| `<repo>/.agents/skills/<name>/` | 该仓库的团队 | 索引写进工作区 `AGENTS.md`，按需读取；只有列在 `fullstack.json` 的 `expose_repo_skills` 里的才挂载为原生技能 |
+
+init 还会建立 `.claude/skills` → `.agents/skills` 链接。它只管理自己建的链接：本地目录和团队技能同名时本地优先，init 只报告不覆盖。拉取到新的团队技能后，重新运行 init 即可挂载。
+
 - **示例：** 初始化全栈工作区
 - **依赖：** `git` CLI
 

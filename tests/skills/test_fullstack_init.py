@@ -2095,3 +2095,389 @@ class TestMainConfigErrors:
         result = self._run(tmp_path, "--docs-dir", "../outside", "--no-github")
         assert result.returncode == 1
         assert not (tmp_path.parent / "outside").exists()
+
+
+# ---------------------------------------------------------------------------
+# Skill mounting: team skills in the docs repo, opted-in repo skills
+# ---------------------------------------------------------------------------
+
+
+def _make_skill(base: Path, name: str, description: str = "Does a thing.") -> Path:
+    """Create `<base>/<name>/SKILL.md` with frontmatter; return the skill dir."""
+    skill_dir = base / name
+    skill_dir.mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: {description}\n---\n\nBody.\n",
+        encoding="utf-8",
+    )
+    return skill_dir
+
+
+def _mount_workspace(tmp_path: Path) -> Path:
+    """A workspace with `.agents/skills/`, a docs repo and two code repos."""
+    (tmp_path / ".agents" / "skills").mkdir(parents=True)
+    for name in ("central-docs", "api", "web"):
+        (tmp_path / name).mkdir()
+    return tmp_path
+
+
+class TestResolveExposedRepoSkills:
+    """Tests for workspace_init.resolve_exposed_repo_skills."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from workspace_init import WorkspaceConfigError, resolve_exposed_repo_skills
+        self.func = resolve_exposed_repo_skills
+        self.error = WorkspaceConfigError
+
+    def test_absent_key_is_empty(self):
+        assert self.func({}) == []
+
+    def test_entries_split_into_pairs(self):
+        config = {"expose_repo_skills": ["api/db-migrate", "web/storybook"]}
+        assert self.func(config) == [("api", "db-migrate"), ("web", "storybook")]
+
+    def test_non_list_is_refused(self):
+        with pytest.raises(self.error, match="must be a list"):
+            self.func({"expose_repo_skills": "api/db-migrate"})
+
+    @pytest.mark.parametrize(
+        "entry", ["api", "api/", "/db", "a/b/c", "../x", "api/..", ".hidden/x", 3]
+    )
+    def test_malformed_entry_is_refused(self, entry):
+        with pytest.raises(self.error, match="Invalid expose_repo_skills"):
+            self.func({"expose_repo_skills": [entry]})
+
+
+class TestSummarizeDescription:
+    """Tests for workspace_init.summarize_description."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from workspace_init import summarize_description
+        self.func = summarize_description
+
+    def test_keeps_first_sentence(self):
+        text = "Run migrations. Use when the schema changes."
+        assert self.func(text) == "Run migrations."
+
+    def test_does_not_split_on_dotted_names(self):
+        assert self.func("Edits package.json files. More.") == "Edits package.json files."
+
+    def test_chinese_sentence_end(self):
+        assert self.func("运行数据库迁移。修改 schema 时使用。") == "运行数据库迁移。"
+
+    def test_collapses_whitespace(self):
+        assert self.func("Line one\n  continues here") == "Line one continues here"
+
+    def test_long_lead_is_capped(self):
+        result = self.func("x" * 300, limit=20)
+        assert len(result) == 20
+        assert result.endswith("…")
+
+
+class TestPlanSkillMounts:
+    """Tests for workspace_init.plan_skill_mounts."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from workspace_init import plan_skill_mounts
+        self.func = plan_skill_mounts
+
+    def test_team_skills_are_planned(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "central-docs/.agents/skills", "release-train")
+        mounts, problems = self.func(root, "central-docs", ["api", "web"], [])
+        assert [m.name for m in mounts] == ["release-train"]
+        assert mounts[0].origin.startswith("team skill")
+        assert problems == []
+
+    def test_team_skills_under_claude_dir_are_found(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "central-docs/.claude/skills", "legacy")
+        mounts, _ = self.func(root, "central-docs", [], [])
+        assert [m.name for m in mounts] == ["legacy"]
+
+    def test_exposed_repo_skill_is_planned(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        source = _make_skill(root / "api/.agents/skills", "db-migrate")
+        mounts, problems = self.func(
+            root, "central-docs", ["api", "web"], [("api", "db-migrate")]
+        )
+        assert [(m.name, m.source) for m in mounts] == [("db-migrate", source)]
+        assert problems == []
+
+    def test_team_skill_wins_a_name_clash(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "central-docs/.agents/skills", "deploy")
+        _make_skill(root / "api/.agents/skills", "deploy")
+        mounts, problems = self.func(
+            root, "central-docs", ["api"], [("api", "deploy")]
+        )
+        assert [m.origin for m in mounts] == ["team skill in central-docs"]
+        assert len(problems) == 1
+        assert "already mounted from team skill" in problems[0]
+
+    def test_unknown_repo_and_skill_are_reported(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        mounts, problems = self.func(
+            root, "central-docs", ["api"], [("ghost", "x"), ("api", "nope")]
+        )
+        assert mounts == []
+        assert "no repo named 'ghost'" in problems[0]
+        assert "no such skill" in problems[1]
+
+    def test_docs_repo_is_not_a_repo_for_exposure(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "central-docs/.agents/skills", "x")
+        _, problems = self.func(
+            root, "central-docs", ["api"], [("central-docs", "x")]
+        )
+        assert "no repo named 'central-docs'" in problems[0]
+
+
+class TestSyncSkillMounts:
+    """Tests for workspace_init.sync_skill_mounts."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from workspace_init import (
+            SKILL_LINKS_MANIFEST,
+            plan_skill_mounts,
+            sync_skill_mounts,
+        )
+        self.plan = plan_skill_mounts
+        self.sync = sync_skill_mounts
+        self.manifest = SKILL_LINKS_MANIFEST
+
+    def _run(self, root: Path, exposed=()) -> dict[str, list[str]]:
+        mounts, _ = self.plan(root, "central-docs", ["api", "web"], list(exposed))
+        return self.sync(root, "central-docs", mounts)
+
+    def test_team_skill_is_linked_relatively(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "central-docs/.agents/skills", "release-train")
+        result = self._run(root)
+        link = root / ".agents/skills/release-train"
+        assert link.is_symlink()
+        assert os.readlink(link) == "../../central-docs/.agents/skills/release-train"
+        assert (link / "SKILL.md").is_file()
+        assert len(result["created"]) == 1
+
+    def test_rerun_is_a_no_op(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "central-docs/.agents/skills", "release-train")
+        self._run(root)
+        result = self._run(root)
+        assert result == {"created": [], "updated": [], "unmounted": []}
+
+    def test_local_directory_shadows_team_skill(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "central-docs/.agents/skills", "mine")
+        local = _make_skill(root / ".agents/skills", "mine", "Local.")
+        result = self._run(root)
+        assert not local.is_symlink()
+        assert "Local." in (local / "SKILL.md").read_text()
+        assert "shadowed by your local directory" in result["unmounted"][0]
+
+    def test_user_symlink_elsewhere_shadows_and_is_kept(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "central-docs/.agents/skills", "mine")
+        elsewhere = _make_skill(tmp_path / "outside-skills", "mine")
+        link = root / ".agents/skills/mine"
+        link.symlink_to(elsewhere, target_is_directory=True)
+        result = self._run(root)
+        assert link.resolve() == elsewhere.resolve()
+        assert "shadowed by your symlink" in result["unmounted"][0]
+
+    def test_removed_team_skill_link_is_pruned(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        source = _make_skill(root / "central-docs/.agents/skills", "gone")
+        self._run(root)
+        for child in source.iterdir():
+            child.unlink()
+        source.rmdir()
+        result = self._run(root)
+        assert not (root / ".agents/skills/gone").is_symlink()
+        assert "removed" in result["updated"][0]
+
+    def test_renamed_alias_into_docs_is_kept(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "central-docs/.agents/skills", "team-deploy")
+        alias = root / ".agents/skills/deploy"
+        alias.symlink_to(
+            "../../central-docs/.agents/skills/team-deploy", target_is_directory=True
+        )
+        self._run(root)
+        assert alias.is_symlink()
+
+    def test_exposed_repo_skill_is_linked_and_recorded(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "api/.agents/skills", "db-migrate")
+        self._run(root, [("api", "db-migrate")])
+        link = root / ".agents/skills/db-migrate"
+        assert os.readlink(link) == "../../api/.agents/skills/db-migrate"
+        manifest = json.loads((root / ".agents" / self.manifest).read_text())
+        assert manifest == ["db-migrate"]
+
+    def test_unexposed_repo_skill_link_is_pruned_and_manifest_dropped(
+        self, tmp_path: Path
+    ):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "api/.agents/skills", "db-migrate")
+        self._run(root, [("api", "db-migrate")])
+        self._run(root, [])
+        assert not (root / ".agents/skills/db-migrate").is_symlink()
+        assert not (root / ".agents" / self.manifest).exists()
+
+    def test_user_made_repo_link_is_never_pruned(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "web/.agents/skills", "storybook")
+        link = root / ".agents/skills/storybook"
+        link.symlink_to(
+            "../../web/.agents/skills/storybook", target_is_directory=True
+        )
+        result = self._run(root, [])
+        assert link.is_symlink()
+        assert result["updated"] == []
+
+    def test_stale_mount_is_repointed(self, tmp_path: Path):
+        root = _mount_workspace(tmp_path)
+        _make_skill(root / "central-docs/.claude/skills", "x")
+        link = root / ".agents/skills/x"
+        link.symlink_to("../../central-docs/.agents/skills/x", target_is_directory=True)
+        result = self._run(root)
+        assert os.readlink(link) == "../../central-docs/.claude/skills/x"
+        assert len(result["updated"]) == 1
+
+    def test_skills_dir_outside_workspace_is_refused(self, tmp_path: Path):
+        root = tmp_path / "ws"
+        root.mkdir()
+        (root / "central-docs").mkdir()
+        shared = tmp_path / "personal-skills"
+        shared.mkdir()
+        (root / ".agents").mkdir()
+        (root / ".agents/skills").symlink_to(shared, target_is_directory=True)
+        _make_skill(root / "central-docs/.agents/skills", "release-train")
+        mounts, _ = self.plan(root, "central-docs", [], [])
+        result = self.sync(root, "central-docs", mounts)
+        assert list(shared.iterdir()) == []
+        assert "resolves outside the workspace" in result["unmounted"][0]
+
+
+class TestCreateSkillSymlinks:
+    """Tests for workspace_init.create_skill_symlinks."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from workspace_init import create_skill_symlinks
+        self.func = create_skill_symlinks
+
+    def test_links_claude_skills(self, tmp_path: Path):
+        (tmp_path / ".agents/skills").mkdir(parents=True)
+        messages = self.func(tmp_path)
+        link = tmp_path / ".claude/skills"
+        assert os.readlink(link) == "../.agents/skills"
+        assert messages == [".claude/skills -> .agents/skills/"]
+        assert self.func(tmp_path) == []
+
+    def test_real_claude_skills_dir_is_kept(self, tmp_path: Path):
+        (tmp_path / ".agents/skills").mkdir(parents=True)
+        _make_skill(tmp_path / ".claude/skills", "own")
+        messages = self.func(tmp_path)
+        assert (tmp_path / ".claude/skills/own/SKILL.md").is_file()
+        assert "skipped: directory already exists" in messages[0]
+        assert "move its skills into .agents/skills/" in messages[0]
+
+    def test_claude_dir_symlinked_to_agents_needs_nothing(self, tmp_path: Path):
+        (tmp_path / ".agents/skills").mkdir(parents=True)
+        (tmp_path / ".claude").symlink_to(".agents", target_is_directory=True)
+        assert self.func(tmp_path) == []
+
+
+class TestBuildRepoSkillIndex:
+    """Tests for workspace_init.build_repo_skill_index."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from workspace_init import build_repo_skill_index
+        self.func = build_repo_skill_index
+
+    def test_lists_skills_with_lead_sentence_and_path(self, tmp_path: Path):
+        _make_skill(
+            tmp_path / "api/.agents/skills", "db-migrate", "Run migrations. Use when."
+        )
+        index = self.func(tmp_path, ["api"], set())
+        assert index == (
+            "  - `api/db-migrate` — Run migrations. "
+            "(`api/.agents/skills/db-migrate/SKILL.md`)"
+        )
+
+    def test_marks_mounted_skills(self, tmp_path: Path):
+        _make_skill(tmp_path / "api/.agents/skills", "db-migrate")
+        index = self.func(tmp_path, ["api"], {"api/db-migrate"})
+        assert index.endswith("mounted, loads as a native skill")
+
+    def test_no_skills_is_empty(self, tmp_path: Path):
+        (tmp_path / "api").mkdir()
+        assert self.func(tmp_path, ["api"], set()) == ""
+
+
+class TestBootstrapSkillMounts:
+    """bootstrap_workspace mounts team skills and indexes repo skills."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from workspace_init import WorkspaceConfigError, bootstrap_workspace
+        self.func = bootstrap_workspace
+        self.error = WorkspaceConfigError
+
+    def test_team_skill_mounted_and_repo_skills_indexed(self, tmp_path: Path):
+        api = _make_repo(tmp_path, "api", "# API\n\nService.\n")
+        _make_skill(api / ".agents/skills", "db-migrate", "Run migrations.")
+        docs = tmp_path / "central-docs"
+        _make_skill(docs / ".agents/skills", "release-train")
+
+        report = self.func(tmp_path)
+
+        assert (tmp_path / ".agents/skills/release-train/SKILL.md").is_file()
+        assert (tmp_path / ".claude/skills").is_symlink()
+        assert any("release-train" in item for item in report["created"])
+        agents_md = (tmp_path / "AGENTS.md").read_text()
+        assert "`api/db-migrate` — Run migrations." in agents_md
+        assert "- **Team Skills**:" in agents_md
+        config = json.loads((tmp_path / "fullstack.json").read_text())
+        assert config["expose_repo_skills"] == []
+
+    def test_exposed_skill_marked_mounted_in_agents_md(self, tmp_path: Path):
+        api = _make_repo(tmp_path, "api")
+        _make_skill(api / ".agents/skills", "db-migrate")
+        (tmp_path / "fullstack.json").write_text(
+            json.dumps({"expose_repo_skills": ["api/db-migrate"]})
+        )
+        self.func(tmp_path)
+        assert (tmp_path / ".agents/skills/db-migrate").is_symlink()
+        assert "mounted, loads as a native skill" in (
+            tmp_path / "AGENTS.md"
+        ).read_text()
+
+    def test_team_skills_bullet_added_to_an_existing_agents_md(self, tmp_path: Path):
+        _make_repo(tmp_path, "api")
+        self.func(tmp_path)
+        agents_md = tmp_path / "AGENTS.md"
+        text = agents_md.read_text()
+        start = text.index("- **Team Skills**:")
+        end = text.index("- **Knowledge Graph")
+        agents_md.write_text(text[:start] + text[end:])
+        (tmp_path / ".agents" / ".fullstack-init-baseline.json").unlink()
+        self.func(tmp_path)
+        assert "- **Team Skills**:" in agents_md.read_text()
+
+    def test_malformed_expose_list_stops_the_run(self, tmp_path: Path):
+        _make_repo(tmp_path, "api")
+        (tmp_path / "fullstack.json").write_text(
+            json.dumps({"expose_repo_skills": "api/db-migrate"})
+        )
+        with pytest.raises(self.error):
+            self.func(tmp_path)
+        assert not (tmp_path / "AGENTS.md").exists()
