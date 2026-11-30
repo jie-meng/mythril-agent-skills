@@ -486,7 +486,8 @@ Not included / left open: <…, or "—">
 ```
 
 It is done — no work item exists. A later problem with it is a new
-request (a new express run).
+request (a new express run). Do not ask for acceptance ("验收通过") or
+mention archiving — there is nothing to accept or archive.
 
 Record mode:
 
