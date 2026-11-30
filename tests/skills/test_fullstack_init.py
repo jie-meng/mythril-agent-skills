@@ -2473,6 +2473,24 @@ class TestBootstrapSkillMounts:
         self.func(tmp_path)
         assert "- **Team Skills**:" in agents_md.read_text()
 
+    def test_rerun_refreshes_the_repo_skill_index(self, tmp_path: Path):
+        api = _make_repo(tmp_path, "api")
+        _make_skill(api / ".agents/skills", "db-migrate", "Run migrations.")
+        seed = _make_skill(api / ".agents/skills", "seed", "Seed data.")
+        self.func(tmp_path)
+
+        (seed / "SKILL.md").unlink()
+        seed.rmdir()
+        (api / ".agents/skills/db-migrate/SKILL.md").write_text(
+            "---\nname: db-migrate\ndescription: Apply migrations.\n---\n"
+        )
+        self.func(tmp_path)
+
+        agents_md = (tmp_path / "AGENTS.md").read_text()
+        assert "`api/db-migrate` — Apply migrations." in agents_md
+        assert "Run migrations." not in agents_md
+        assert "api/seed" not in agents_md
+
     def test_malformed_expose_list_stops_the_run(self, tmp_path: Path):
         _make_repo(tmp_path, "api")
         (tmp_path / "fullstack.json").write_text(
