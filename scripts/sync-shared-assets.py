@@ -305,6 +305,30 @@ def specs() -> list[SyncSpec]:
         )
     )
 
+    # --- shared/git/git_preflight.py → <skill>/scripts/git_preflight.py
+    # Git-state gate before a fullstack skill branches or commits: the real
+    # default branch, uncommitted work, being off the default branch, and a
+    # fast-forward-only pull. Code repos (express, apply) and the docs repo
+    # (every skill that commits work-tracking documents).
+    preflight_consumers = (
+        "fullstack-apply",
+        "fullstack-archive",
+        "fullstack-express",
+        "fullstack-issue-archive",
+        "fullstack-issue-create",
+        "fullstack-propose",
+    )
+    out.append(
+        SyncSpec(
+            source=SHARED_ROOT / "git" / "git_preflight.py",
+            targets=tuple(
+                SKILLS_ROOT / skill / "scripts" / "git_preflight.py"
+                for skill in preflight_consumers
+            ),
+            description="git preflight gate script",
+        )
+    )
+
     # --- shared/workspace/repo_skills.py → <skill>/scripts/repo_skills.py
     # Repo-private skills live in `<repo>/.agents/skills/` and are invisible
     # to the agent's skill registry from the workspace root. init writes the

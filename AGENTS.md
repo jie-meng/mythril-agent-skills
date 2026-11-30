@@ -514,6 +514,7 @@ NEVER hand-edit a bundled copy directly — your changes will be lost on the nex
 | `secret_guard.py` | `shared/secrets/secret_guard.py` | `confluence`, `figma`, `glm-vision-fallback`, `jenkins`, `jira`, `notion` |
 | `secret_scan.py` | `shared/secrets/secret_scan.py` | `fullstack-brief`, `fullstack-issue-create` |
 | `repo_manager.py` | `shared/git/repo_manager.py` | `git-repo-reader`, `github-code-review-pr` |
+| `git_preflight.py` | `shared/git/git_preflight.py` | `fullstack-apply`, `fullstack-archive`, `fullstack-express`, `fullstack-issue-archive`, `fullstack-issue-create`, `fullstack-propose` |
 | `commit-format.md` | `shared/commit/commit-format.md` | `code-review-staged`, `github-pr-create` |
 | `plan_lint.py` | `shared/plan/plan_lint.py` | `fullstack-propose`, `fullstack-apply`, `fullstack-express` |
 | `record_lint.py` | `shared/express/record_lint.py` | `fullstack-express`, `fullstack-archive` |
