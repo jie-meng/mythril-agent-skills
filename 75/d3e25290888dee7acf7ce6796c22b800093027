@@ -1,0 +1,19 @@
+README.zh-CN.md
+  s_1a4e9ef33f2143::t_85594fd36233f5 86-87,355,362,521,791
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "75d3e25290888dee7acf7ce6796c22b800093027",
+  "prompts": {},
+  "sessions": {
+    "s_1a4e9ef33f2143": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f239ae05-99c8-471c-84cf-aa640078c98c",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
