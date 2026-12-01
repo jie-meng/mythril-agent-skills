@@ -328,8 +328,9 @@ Traceless fix → skip to Step 5.
 3. **The diagram is mandatory** unless the change is pure copy / a
    constant / config, and then the exemption line says why. One diagram,
    ~12 nodes at most, real function and file names, changed nodes marked
-   with a `classDef`. More than that does not fit → this is not an
-   express change.
+   in their label text when unchanged ones are shown too. No colors or
+   styling unless the user asks (MERMAID-RULES rule 7). More than that
+   does not fit → this is not an express change.
 4. Gates — both must pass before any code is written:
 
    ```bash

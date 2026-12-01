@@ -675,6 +675,45 @@ class TestFindBareBrIssue:
 
 
 
+class TestFindCustomStyleIssue:
+    """Tests for mermaid_lint.find_custom_style_issue."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from mermaid_lint import find_custom_style_issue
+        self.func = find_custom_style_issue
+
+    def test_plain_node_ok(self):
+        assert self.func('    A["load() — changed"] --> B', "flowchart") is None
+
+    def test_class_def_flagged(self):
+        assert self.func("    classDef changed fill:#fde68a", "flowchart") == "classDef"
+
+    def test_class_shorthand_flagged(self):
+        assert self.func('    A["load()"]:::changed --> B', "flowchart") == ":::"
+
+    def test_style_flagged(self):
+        assert self.func("    style A fill:#f00", "flowchart") == "style"
+
+    def test_link_style_flagged(self):
+        assert self.func("    linkStyle 0 stroke:#f00", "flowchart") == "linkStyle"
+
+    def test_class_statement_flagged_in_flowchart(self):
+        assert self.func("    class A,B changed", "flowchart") == "class"
+
+    def test_class_declaration_ok_in_class_diagram(self):
+        assert self.func("    class Animal", "classDiagram") is None
+
+    def test_init_directive_flagged(self):
+        assert self.func("%%{init: {'theme': 'forest'}}%%", "flowchart") == "%%{init}%%"
+
+    def test_plain_comment_ok(self):
+        assert self.func("    %% style notes go here", "flowchart") is None
+
+    def test_word_style_inside_label_ok(self):
+        assert self.func('    A["style guide"] --> B', "flowchart") is None
+
+
 class TestEscapeLabelForMermaid:
     """Tests for mermaid_lint.escape_label_for_mermaid."""
 
@@ -780,6 +819,19 @@ class TestLintBlock:
         assert issues[0].rule == "unquoted-edge-label"
         assert issues[0].file == "f.md"
         assert issues[0].line == 12  # start_line=10 + body offset 2
+
+    def test_custom_style_flagged(self):
+        block = self._block(
+            'flowchart LR\n    A["x"]:::changed --> B\n    classDef changed fill:#ff0'
+        )
+        rules = [issue.rule for issue in self.func(block, "f.md")]
+        assert rules == ["custom-style", "custom-style"]
+
+    def test_custom_style_allowed_on_request(self):
+        block = self._block(
+            'flowchart LR\n    A["x"]:::changed --> B\n    classDef changed fill:#ff0'
+        )
+        assert self.func(block, "f.md", allow_style=True) == []
 
     def test_quoted_edge_label_passes(self):
         block = self._block(
@@ -1019,6 +1071,12 @@ class TestMermaidValidateMain:
         assert rc == 0
         assert "STATUS=PASS" in out
         assert "BLOCKS_CHECKED=1" in out
+
+    def test_allow_style_flag(self, tmp_path: Path, capsys):
+        path = tmp_path / "styled.md"
+        path.write_text("```mermaid\nflowchart LR\n  A:::x --> B\n```\n")
+        assert self.func([str(path)]) == 1
+        assert self.func(["--allow-style", str(path)]) == 0
 
     def test_broken_file_returns_1(self, tmp_path: Path, capsys):
         path = tmp_path / "bad.md"

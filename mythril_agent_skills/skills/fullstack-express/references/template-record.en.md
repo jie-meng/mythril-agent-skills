@@ -16,8 +16,10 @@ Writing rules:
 - **Only what this change needs.** No background tutorials, no process log
   (subagent runs, gate output) — that stays in the session.
 - **A diagram someone can read at a glance.** One diagram, about 12 nodes
-  at most; nodes named after real functions / files; mark the changed
-  nodes with a `classDef`. Read `references/MERMAID-RULES.md` before
+  at most; nodes named after real functions / files; mark a changed node
+  in its label text (`"bar() — changed"`) when the diagram also shows
+  unchanged ones. No colors or styling (`classDef`, `:::`, `style`, a
+  theme) unless the user asks. Read `references/MERMAID-RULES.md` before
   drawing.
 - **The Repositories table is the scope.** One row per repo the change touches — one repo or several, the record has the same shape. Rows in the order the repos are changed and committed (a callee before its caller). Branch, commit, and PR are per repo, so they live in this table, not the header. Every Code Map row is in a repo the table lists.
   Commit and PR stay `pending` until Step 7; then Commit is the sha (several comma-separated; `—` for a repo without git) and PR the URL (`— (trunk)` when committed straight to the default branch, `— (skipped)` when no PR was created).
@@ -57,9 +59,8 @@ or structure, and what is wrong with it.>
 ```mermaid
 flowchart LR
     A["caller foo()"] --> B{"condition"}
-    B -->|"failing branch"| C["bar() — the fix"]:::changed
+    B -->|"failing branch"| C["bar() — changed"]
     B -->|"normal"| D["existing path"]
-    classDef changed fill:#fde68a,stroke:#b45309
 ```
 
 <A pure copy / constant / config change may skip the diagram, but must say

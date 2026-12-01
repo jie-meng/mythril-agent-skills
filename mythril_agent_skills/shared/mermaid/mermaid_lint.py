@@ -69,8 +69,19 @@ Rules:
            A[line1<br>line2]               ← FAIL
            A[line1<br/>line2]              ← OK
 
+    7. [custom-style]  No colors or styling the user did not ask for:
+       `classDef`, `class`, `:::name`, `style`, `linkStyle`, and
+       `%%{init: ...}%%` theme directives. The renderer's own theme
+       (light or dark) keeps every diagram readable and consistent; a
+       hand-picked fill does not. Pass `--allow-style` only when the
+       user explicitly asked for colors.
+
+           classDef changed fill:#fde68a   ← FAIL
+           A["foo()"]:::changed            ← FAIL
+           A["foo() — changed"]            ← OK
+
 Usage:
-    python3 mermaid_lint.py FILE [FILE ...]
+    python3 mermaid_lint.py [--allow-style] FILE [FILE ...]
 
 Output (machine + human readable):
     STATUS=PASS|FAIL
@@ -102,6 +113,12 @@ LITERAL_BACKSLASH_N_RE = re.compile(r"\\n")
 # common attribute-less form. Matches <br>, <br >, <BR>, but NOT <br/>
 # or <br />.
 BARE_BR_RE = re.compile(r"<br(?:\s*)>", re.IGNORECASE)
+
+# Styling statements and the `:::class` shorthand (rule 7). Checked on the
+# raw line for `%%{init`, since `%%` otherwise starts a comment.
+STYLE_STATEMENT_RE = re.compile(r"^\s*(classDef|class|style|linkStyle)\s+\S")
+CLASS_SHORTHAND_RE = re.compile(r":::\s*[A-Za-z_]")
+INIT_DIRECTIVE_RE = re.compile(r"%%\{\s*init\b", re.IGNORECASE)
 
 BETA_DIAGRAM_TYPES = (
     "block-beta",
@@ -251,6 +268,24 @@ def find_bare_br_issue(line: str) -> bool:
     return bool(BARE_BR_RE.search(line))
 
 
+def find_custom_style_issue(raw_line: str, diagram_type: str = "") -> str | None:
+    """Return the styling construct a line uses (rule 7), or None.
+
+    In a classDiagram, `class Foo` declares a class, so it is not styling.
+    """
+    if INIT_DIRECTIVE_RE.search(raw_line):
+        return "%%{init}%%"
+    line = _strip_line_comment(raw_line)
+    statement = STYLE_STATEMENT_RE.match(line)
+    if statement and not (
+        statement.group(1) == "class" and diagram_type.startswith("classDiagram")
+    ):
+        return statement.group(1)
+    if CLASS_SHORTHAND_RE.search(line):
+        return ":::"
+    return None
+
+
 def find_beta_diagram_issue(diagram_type: str) -> str | None:
     """Return the diagram type if it is a post-10.2.3 beta type."""
     if diagram_type in BETA_DIAGRAM_TYPES:
@@ -258,8 +293,12 @@ def find_beta_diagram_issue(diagram_type: str) -> str | None:
     return None
 
 
-def lint_block(block: MermaidBlock, file: str) -> list[Issue]:
+def lint_block(
+    block: MermaidBlock, file: str, allow_style: bool = False
+) -> list[Issue]:
     """Lint one mermaid block, returning all issues found.
+
+    `allow_style` skips rule 7 — only when the user asked for colors.
 
     File is the displayed path passed through to the issue. Line numbers
     are 1-based against the original Markdown file (i.e. block.start_line
@@ -289,6 +328,22 @@ def lint_block(block: MermaidBlock, file: str) -> list[Issue]:
     for offset, raw_line in enumerate(block.body, start=1):
         line_no = block.start_line + offset
         line_for_lint = _strip_line_comment(raw_line)
+
+        style = None if allow_style else find_custom_style_issue(raw_line, diagram_type)
+        if style is not None:
+            issues.append(
+                Issue(
+                    file=file,
+                    line=line_no,
+                    rule="custom-style",
+                    message=(
+                        f"'{style}' sets colors or styling; leave diagrams on "
+                        "the renderer's default theme unless the user asked "
+                        "for colors (then re-run with --allow-style). Mark a "
+                        "changed node in its label text instead"
+                    ),
+                )
+            )
 
         new_shape = find_new_shape_issue(line_for_lint)
         if new_shape:
@@ -428,21 +483,23 @@ def escape_label_for_mermaid(text: str) -> str:
     return s
 
 
-def lint_file(path: Path) -> tuple[int, list[Issue]]:
+def lint_file(path: Path, allow_style: bool = False) -> tuple[int, list[Issue]]:
     """Lint a single Markdown file. Returns (block_count, issues)."""
     text = path.read_text(encoding="utf-8")
     blocks = extract_mermaid_blocks(text)
     all_issues: list[Issue] = []
     for block in blocks:
-        all_issues.extend(lint_block(block, str(path)))
+        all_issues.extend(lint_block(block, str(path), allow_style))
     return len(blocks), all_issues
 
 
 def main(argv: list[str] | None = None) -> int:
     args = list(argv if argv is not None else sys.argv[1:])
+    allow_style = "--allow-style" in args
+    args = [arg for arg in args if arg != "--allow-style"]
     if not args:
         print(
-            "usage: mermaid_lint.py FILE [FILE ...]",
+            "usage: mermaid_lint.py [--allow-style] FILE [FILE ...]",
             file=sys.stderr,
         )
         return 2
@@ -454,7 +511,7 @@ def main(argv: list[str] | None = None) -> int:
         if not path.is_file():
             print(f"ERROR: file not found: {path}", file=sys.stderr)
             return 2
-        blocks, issues = lint_file(path)
+        blocks, issues = lint_file(path, allow_style)
         total_blocks += blocks
         total_issues.extend(issues)
 

@@ -139,6 +139,26 @@ A[line1<br/>line2]              ← OK
 
 Linter rule: `bare-br-tag`.
 
+### 7. No colors or styling unless the user asks
+
+Leave every diagram on the renderer's default theme. Do not add
+`classDef`, `class`, the `:::name` shorthand, `style`, `linkStyle`, or a
+`%%{init: ...}%%` theme directive on your own: a hand-picked fill looks
+arbitrary, clashes with dark mode, and differs from diagram to diagram.
+To show what a change touches, say it in the label text
+(`A["load() — changed"]`) or group the nodes in a `subgraph`.
+
+```
+classDef changed fill:#fde68a    ← FAIL
+A["load()"]:::changed            ← FAIL
+A["load() — changed"]            ← OK
+```
+
+Only when the user explicitly asks for colors, add them and run the
+linter with `--allow-style`.
+
+Linter rule: `custom-style`.
+
 ## Quick reference — when to quote
 
 | Position | Quote when label contains |
@@ -174,6 +194,7 @@ blocks, run the gate:
 
 ```bash
 python3 path/to/mermaid_lint.py FILE [FILE ...]
+python3 path/to/mermaid_lint.py --allow-style FILE   # only when the user asked for colors
 ```
 
 Output:
