@@ -1,0 +1,41 @@
+mythril_agent_skills/skills/fullstack-apply/SKILL.md
+  s_1a4e9ef33f2143::t_94a79534769f27 124-128,204-210,253-276,288-289,292-293,304-305
+mythril_agent_skills/skills/fullstack-init/agents/developer.md
+  s_39c101265d77b9::t_c2d40717853c66 20-29,40-55
+tests/test_fullstack_rule_consistency.py
+  s_63f34e7fdaec88::t_20eebc2bfd42f2 79-104
+mythril_agent_skills/skills/fullstack-init/agents/code-reviewer.md
+  s_1a4e9ef33f2143::t_420006bbad7d4d 85-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b2e7c39448a9e01d6d3792e5499505d8171a7beb",
+  "prompts": {},
+  "sessions": {
+    "s_1a4e9ef33f2143": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f239ae05-99c8-471c-84cf-aa640078c98c",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    },
+    "s_39c101265d77b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "823a4fe4-08e9-4fb2-a5ef-6cd17415c35b",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    },
+    "s_63f34e7fdaec88": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "395e4ffd-73e0-4b1d-85cc-f8a6726029bc",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
