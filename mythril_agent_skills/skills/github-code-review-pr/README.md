@@ -304,24 +304,24 @@ rm -rf "$REVIEW_DIR"
 ```mermaid
 flowchart TD
     S0["Input: PR URL"] --> S1["1) GH_PAGER=cat gh pr view + gh pr diff"]
-    S1 --> D1["Downloads: PR metadata + patch text\n(no repo clone yet)"]
-    D1 --> A1["Analyzable now:\n- PR title/body/commits/reviews\n- changed file list\n- unified diff"]
+    S1 --> D1["Downloads: PR metadata + patch text<br/>(no repo clone yet)"]
+    D1 --> A1["Analyzable now:<br/>- PR title/body/commits/reviews<br/>- changed file list<br/>- unified diff"]
 
     A1 --> S2["2) gh repo clone --filter=blob:none --sparse"]
-    S2 --> D2["Downloads: commits + trees + refs\n(no full file blobs)"]
-    D2 --> A2["Analyzable now:\n- full repo tree via git ls-tree\n- root files in sparse checkout"]
+    S2 --> D2["Downloads: commits + trees + refs<br/>(no full file blobs)"]
+    D2 --> A2["Analyzable now:<br/>- full repo tree via git ls-tree<br/>- root files in sparse checkout"]
 
     A2 --> S3["3) git sparse-checkout add <PR dirs>"]
     S3 --> D3["Downloads: blobs only for PR-touched directories"]
-    D3 --> A3["Analyzable now:\n- full content of modified files\n- directory-local context"]
+    D3 --> A3["Analyzable now:<br/>- full content of modified files<br/>- directory-local context"]
 
     A3 --> S4["4) git fetch origin <headRefName> + git checkout <headRefName>"]
-    S4 --> D4["Downloads: head branch refs\n+ blobs for sparse paths as needed"]
-    D4 --> A4["Analyzable now:\n- PR branch version of sparse files"]
+    S4 --> D4["Downloads: head branch refs<br/>+ blobs for sparse paths as needed"]
+    D4 --> A4["Analyzable now:<br/>- PR branch version of sparse files"]
 
     A4 --> S5["5) git sparse-checkout add <related dirs> (optional)"]
     S5 --> D5["Downloads: additional blobs for only those related dirs"]
-    D5 --> A5["Analyzable now:\n- cross-file interfaces/callers/tests\n  required for correctness checks"]
+    D5 --> A5["Analyzable now:<br/>- cross-file interfaces/callers/tests<br/>  required for correctness checks"]
 ```
 
 ### Step-to-Command Matrix
