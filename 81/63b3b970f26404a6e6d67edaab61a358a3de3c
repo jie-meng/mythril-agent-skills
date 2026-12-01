@@ -1,0 +1,31 @@
+mythril_agent_skills/shared/express/record_lint.py
+  s_1a4e9ef33f2143::t_4735d60335677b 125-133,261-273,303,315-333
+mythril_agent_skills/skills/fullstack-archive/scripts/record_lint.py
+  s_1a4e9ef33f2143::t_ac31bba6b68419 125-133,261-273,303,315-333
+mythril_agent_skills/skills/fullstack-express/SKILL.md
+  s_1a4e9ef33f2143::t_3d7da737613ce8 88-98,170-172
+mythril_agent_skills/skills/fullstack-express/references/template-record.en.md
+  s_1a4e9ef33f2143::t_e8cca819b6725a 22
+mythril_agent_skills/skills/fullstack-express/references/template-record.zh.md
+  s_1a4e9ef33f2143::t_d8de9d0da02f07 16
+mythril_agent_skills/skills/fullstack-express/scripts/record_lint.py
+  s_1a4e9ef33f2143::t_b77581f8c40d52 125-133,261-273,303,315-333
+tests/test_record_lint.py
+  s_1a4e9ef33f2143::t_8d2e8af9ce2e38 262-274
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8163b3b970f26404a6e6d67edaab61a358a3de3c",
+  "prompts": {},
+  "sessions": {
+    "s_1a4e9ef33f2143": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f239ae05-99c8-471c-84cf-aa640078c98c",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
