@@ -1,0 +1,35 @@
+README.md
+  s_1a4e9ef33f2143::t_e6a439fdd8c6a7 314-324
+README.zh-CN.md
+  s_1a4e9ef33f2143::t_5001d2912a6896 303-312
+mythril_agent_skills/skills/fullstack-init/SKILL.md
+  s_2085b0b4e1ccf7::t_1f7309e6d39371 5-6,30,35-36,82-127,310,314-315,322,330-332,335
+mythril_agent_skills/skills/fullstack-init/scripts/workspace_init.py
+  s_2085b0b4e1ccf7::t_05d427f3c7a3f2 17-19,36,40,43-46,76-86,507,509-514,536-546,586-597,852-853,857,918-920,1500,1502,1526,1535-1550,1726,1728,1751,1758-1772,2114-2146,2153,2155-2159,2162-2166,2169-2220,2222-2309,2312-2314,2316-2318,2320-2443,2445,2447-2449,2452-2460,2462-2469,2471-2496,2559,2566,2576-2579,2588-2592,2604,2694-2711,2716-2721,2800-2804
+tests/skills/test_fullstack_init.py
+  s_2085b0b4e1ccf7::t_74f228b9d1f541 2098-2483
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "95a9fdeca572c2e6a2584239b1563762090d1c28",
+  "prompts": {},
+  "sessions": {
+    "s_1a4e9ef33f2143": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f239ae05-99c8-471c-84cf-aa640078c98c",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    },
+    "s_2085b0b4e1ccf7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23c9cb15-a2d3-4c62-ab3f-9f5b06edbab2",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
