@@ -311,15 +311,15 @@ flowchart TD
     S2 --> D2["Downloads: commits + trees + refs<br/>(no full file blobs)"]
     D2 --> A2["Analyzable now:<br/>- full repo tree via git ls-tree<br/>- root files in sparse checkout"]
 
-    A2 --> S3["3) git sparse-checkout add <PR dirs>"]
+    A2 --> S3["3) git sparse-checkout add #60;PR dirs#62;"]
     S3 --> D3["Downloads: blobs only for PR-touched directories"]
     D3 --> A3["Analyzable now:<br/>- full content of modified files<br/>- directory-local context"]
 
-    A3 --> S4["4) git fetch origin <headRefName> + git checkout <headRefName>"]
+    A3 --> S4["4) git fetch origin #60;headRefName#62; + git checkout #60;headRefName#62;"]
     S4 --> D4["Downloads: head branch refs<br/>+ blobs for sparse paths as needed"]
     D4 --> A4["Analyzable now:<br/>- PR branch version of sparse files"]
 
-    A4 --> S5["5) git sparse-checkout add <related dirs> (optional)"]
+    A4 --> S5["5) git sparse-checkout add #60;related dirs#62; (optional)"]
     S5 --> D5["Downloads: additional blobs for only those related dirs"]
     D5 --> A5["Analyzable now:<br/>- cross-file interfaces/callers/tests<br/>  required for correctness checks"]
 ```
