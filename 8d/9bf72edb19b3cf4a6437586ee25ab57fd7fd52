@@ -1,0 +1,19 @@
+mythril_agent_skills/skills/github-code-review-pr/README.md
+  s_1a4e9ef33f2143::t_e9a27a335f7329 307-308,311-312,316,319-320,324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8d9bf72edb19b3cf4a6437586ee25ab57fd7fd52",
+  "prompts": {},
+  "sessions": {
+    "s_1a4e9ef33f2143": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f239ae05-99c8-471c-84cf-aa640078c98c",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
