@@ -1,0 +1,20 @@
+.claude-plugin/marketplace.json
+  h_e0538e51a4c5ef 14,54,71,88,106,123,142,160,178,196,214,231,249,268,285,303,321,339,357,375,393,412,429,447,465,483,501,519,539,558,576,595,614,633,653,672,691,710,729
+.workbuddy-plugin/marketplace.json
+  h_e0538e51a4c5ef 13,53,70,87,105,122,141,159,177,195,213,230,248,267,284,302,320,338,356,374,392,411,428,446,464,482,500,518,538,557,575,594,613,632,652,671,690,709,728
+mythril_agent_skills/__init__.py
+  h_e0538e51a4c5ef 3
+pyproject.toml
+  h_e0538e51a4c5ef 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "34794ca79d05e7810ba4c1c49f49a521cbe1057f",
+  "prompts": {},
+  "humans": {
+    "h_e0538e51a4c5ef": {
+      "author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
