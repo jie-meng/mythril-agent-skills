@@ -19,16 +19,23 @@ Writing rules:
   at most; nodes named after real functions / files; mark the changed
   nodes with a `classDef`. Read `references/MERMAID-RULES.md` before
   drawing.
-- **Repos**: every repo the change touches, comma-separated, in the order they are changed and committed (a callee before its caller); every Code Map row is in one of them.
+- **The Repositories table is the scope.** One row per repo the change touches — one repo or several, the record has the same shape. Rows in the order the repos are changed and committed (a callee before its caller). Branch, commit, and PR are per repo, so they live in this table, not the header. Every Code Map row is in a repo the table lists.
+  Commit and PR stay `pending` until Step 7; then Commit is the sha (several comma-separated; `—` for a repo without git) and PR the URL (`— (trunk)` when committed straight to the default branch, `— (skipped)` when no PR was created).
 - Title the second section by type: `fix` → `## Root Cause`;
   `feat` / `refactor` → `## Current State`.
 
 ````markdown
 # <one-line title, plain words>
 
-**Type**: <fix | feat | refactor> | **Form**: express | **Repos**: <repo>[, <repo>] | **Branch**: <feature branch | <default> (trunk) | <current> (existing branch)>
+**Type**: <fix | feat | refactor> | **Form**: express
 **Source**: <conversation YYYY-MM-DD | Jira KEY | issues/archive/<name>/ | predecessor path>
-**Created**: <YYYY-MM-DD> | **Commits**: <sha, or <repo>@<sha> per repo, comma-separated> | **PR**: <url, one per repo | —>
+**Created**: <YYYY-MM-DD>
+
+## Repositories
+
+| Repo | Branch | What changes here | Commit | PR |
+|------|--------|-------------------|--------|----|
+| <repo> | <feature branch \| <default> (trunk) \| <current> (existing branch)> | <one line> | pending | pending |
 
 ## Original Requirements
 

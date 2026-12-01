@@ -26,7 +26,13 @@ from mythril_agent_skills.shared.express.record_lint import (
 
 PLAN_HALF_ZH = """# 空语音消息点击播放崩溃
 
-**类型**：fix ｜ **形式**：express ｜ **仓库**：robo-app ｜ **分支**：fix/Voice-Empty-Playback
+**类型**：fix ｜ **形式**：express
+
+## 涉及仓库
+
+| 仓库 | 分支 | 本仓改动 | 提交 | PR |
+|------|------|---------|------|----|
+| robo-app | fix/Voice-Empty-Playback | 空 URL 提前返回 | 待实现 | 待实现 |
 
 ## 需求原文
 
@@ -84,11 +90,20 @@ DONE_HALF_ZH = """
 **状态**：待验收
 """
 
-RECORD_ZH = PLAN_HALF_ZH + DONE_HALF_ZH
+RECORD_ZH = (
+    PLAN_HALF_ZH.replace("| 待实现 | 待实现 |", "| a1b2c3d | https://example.com/pr/1 |")
+    + DONE_HALF_ZH
+)
 
 RECORD_EN = """# Empty voice message crashes on play
 
-**Type**: fix | **Form**: express | **Repo**: `app/` | **Branch**: fix/Empty-Voice
+**Type**: fix | **Form**: express
+
+## Repositories
+
+| Repo | Branch | What changes here | Commit | PR |
+|------|--------|-------------------|--------|----|
+| `app/` | fix/Empty-Voice | guard an empty URL | 9f8e7d6 | — (trunk) |
 
 ## Original Requirements
 
@@ -208,7 +223,7 @@ class TestPlanStage:
         assert any("SC<n>" in e for e in _errors(text, "plan"))
 
     def test_code_map_needs_a_row(self):
-        text = PLAN_HALF_ZH.split("| robo-app |")[0]
+        text = PLAN_HALF_ZH.split("| robo-app | `src")[0]
         assert any("Code Map has no data row" in e for e in _errors(text, "plan"))
 
     def test_missing_code_map_fails(self):
@@ -237,49 +252,62 @@ class TestPlanStage:
         )
         assert not any("template placeholder" in w for w in _warnings(text, "plan"))
 
-    def test_missing_header_repo_fails(self):
-        text = PLAN_HALF_ZH.replace("｜ **仓库**：robo-app ", "")
-        assert any("names no repo" in e for e in _errors(text, "plan"))
+    def test_one_repo_plan_passes(self):
+        assert _errors(PLAN_HALF_ZH, "plan") == []
 
-    def test_empty_header_repo_fails(self):
-        text = PLAN_HALF_ZH.replace("**仓库**：robo-app", "**仓库**：—")
-        assert any("header's repo is empty" in e for e in _errors(text, "plan"))
+    def test_missing_repositories_table_fails(self):
+        start = PLAN_HALF_ZH.index("## 涉及仓库")
+        end = PLAN_HALF_ZH.index("## 需求原文")
+        text = PLAN_HALF_ZH[:start] + PLAN_HALF_ZH[end:]
+        assert any("涉及仓库" in e for e in _errors(text, "plan"))
 
-    def test_placeholder_header_repo_warns(self):
-        text = PLAN_HALF_ZH.replace("**仓库**：robo-app", "**仓库**：<repo>").replace(
-            "| robo-app |", "| <repo> |"
-        )
+    def test_legacy_header_repo_warns_instead(self):
+        start = PLAN_HALF_ZH.index("## 涉及仓库")
+        end = PLAN_HALF_ZH.index("## 需求原文")
+        text = PLAN_HALF_ZH[:start] + PLAN_HALF_ZH[end:]
+        text = text.replace("**形式**：express", "**形式**：express ｜ **仓库**：robo-app")
         assert _errors(text, "plan") == []
-        assert any("header's repo" in w for w in _warnings(text, "plan"))
+        assert any("legacy record" in w for w in _warnings(text, "plan"))
 
-    def test_repo_in_body_does_not_count(self):
-        text = PLAN_HALF_ZH.replace("｜ **仓库**：robo-app ", "") + "\n**Repo**: x\n"
-        assert any("names no repo" in e for e in _errors(text, "plan"))
+    def test_several_repos_pass(self):
+        text = PLAN_HALF_ZH.replace(
+            "| robo-app | fix/Voice-Empty-Playback |",
+            "| robo-server | fix/Voice-Empty-Playback | 返回空 URL 标记 | 待实现 | 待实现 |\n"
+            "| robo-app | fix/Voice-Empty-Playback |",
+        ) + "| robo-server | `api/voice.py` | `get_voice` | 标记空 URL |\n"
+        assert _errors(text, "plan") == []
+        assert _warnings(text, "plan") == []
 
-    def test_code_map_row_in_unlisted_repo_fails(self):
-        text = PLAN_HALF_ZH.replace("| robo-app |", "| robo-server |")
-        assert any("not one of the header's" in e for e in _errors(text, "plan"))
+    def test_code_map_repo_not_in_table_fails(self):
+        text = PLAN_HALF_ZH + "| robo-server | `api/voice.py` | `get_voice` | x |\n"
+        assert any("does not list" in e for e in _errors(text, "plan"))
 
-    def test_multi_repo_header_covers_rows(self):
-        text = PLAN_HALF_ZH.replace("**仓库**：robo-app", "**仓库**：robo-app, robo-server")
-        text = text.replace("| robo-app |", "| robo-server |", 1)
-        assert not any("header's" in e for e in _errors(text, "plan"))
-
-    def test_multi_repo_header_accepts_chinese_separator(self):
-        text = PLAN_HALF_ZH.replace("**仓库**：robo-app", "**仓库**：robo-server、robo-app")
-        assert not any("header's" in e for e in _errors(text, "plan"))
-
-    def test_listed_repo_without_rows_warns(self):
-        text = PLAN_HALF_ZH.replace("**仓库**：robo-app", "**仓库**：robo-app, robo-server")
+    def test_table_repo_without_code_map_rows_warns(self):
+        text = PLAN_HALF_ZH.replace(
+            "| robo-app | fix/Voice-Empty-Playback |",
+            "| robo-server | fix/X | y | 待实现 | 待实现 |\n"
+            "| robo-app | fix/Voice-Empty-Playback |",
+        )
         assert _errors(text, "plan") == []
         assert any("'robo-server' but no Code Map row" in w for w in _warnings(text, "plan"))
 
     def test_code_map_row_without_repo_fails(self):
-        text = PLAN_HALF_ZH.replace("| robo-app |", "|  |")
+        text = PLAN_HALF_ZH.replace("| robo-app | `src", "|  | `src")
         assert any("names no repo" in e for e in _errors(text, "plan"))
 
     def test_repo_match_ignores_backticks_and_slash(self):
         assert _errors(RECORD_EN, "plan") == []
+
+    def test_pending_commit_fails_when_done(self):
+        text = PLAN_HALF_ZH + DONE_HALF_ZH
+        assert any("has no commit" in e for e in _errors(text))
+
+    def test_pending_commit_is_fine_in_plan(self):
+        assert not any("has no commit" in e for e in _errors(PLAN_HALF_ZH, "plan"))
+
+    def test_no_git_dash_counts_as_commit(self):
+        text = PLAN_HALF_ZH.replace("| 待实现 | 待实现 |", "| — | — |") + DONE_HALF_ZH
+        assert not any("has no commit" in e for e in _errors(text))
 
     def test_tbd_warns(self):
         text = PLAN_HALF_ZH.replace("- SC1 — 空 URL", "- SC1 — TBD 空 URL")

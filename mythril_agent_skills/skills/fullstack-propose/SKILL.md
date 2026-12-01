@@ -45,7 +45,8 @@ item that outgrew its conditions (its directory holds `record.md`), plan it
 in **that same directory**: Step 4a seeds `analysis.md` §Original
 Requirements with the record's requirements verbatim (same `REQ` ids) and
 its root cause / current state, the record's Change Log becomes the first
-`progress.md` entries, and its Code Map seeds `plan.md`'s. Then
+`progress.md` entries, and its Repositories table and Code Map seed
+`plan.md`'s. Then
 `git rm record.md` in the same docs commit — a directory holding both is
 reported as a conflict by every skill that reads it. Code already written
 stays on its branch for `fullstack-apply`.

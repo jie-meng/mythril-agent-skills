@@ -21,11 +21,12 @@ directory with both means the fold did not finish.
 
 Stages (what must already be true):
 
-- `plan` — before the code is written: a header naming the repos the
-  change touches (`**仓库**：` / `**Repos**:`, comma-separated), Original Requirements (REQ
-  ids), Root Cause / Current State, Approach with a mermaid diagram or a
-  written exemption, Success Criteria (SC ids), and a Code Map with at
-  least one row, every row in one of those repos.
+- `plan` — before the code is written: a Repositories table (one row per
+  repo: repo, branch, what changes there, commit, PR), Original
+  Requirements (REQ ids), Root Cause / Current State, Approach with a
+  mermaid diagram or a written exemption, Success Criteria (SC ids), and
+  a Code Map with at least one row, every row in a repo the Repositories
+  table lists. One repo or several, the record has the same shape.
 - `done` — after the code is committed (and again at archive time):
   everything in `plan`, plus valid Code Map rows, a Verification row for
   every criterion with no `❌`, a closing code-review verdict, a dated
@@ -68,6 +69,7 @@ REQUIREMENTS_HEADINGS = ("## 需求原文", "## Original Requirements")
 CONTEXT_HEADINGS = ("## 根因", "## 现状", "## Root Cause", "## Current State")
 APPROACH_HEADINGS = ("## 方案", "## Approach")
 SUCCESS_CRITERIA_HEADINGS = ("## 成功标准", "## Success Criteria")
+REPOSITORIES_HEADINGS = ("## 涉及仓库", "## Repositories")
 CODE_MAP_HEADINGS = ("## 代码地图", "## Code Map")
 VERIFICATION_HEADINGS = ("## 验证", "## Verification")
 CHANGE_LOG_HEADINGS = ("## 变更记录", "## Change Log")
@@ -115,15 +117,15 @@ PLACEHOLDER_PATH_RE = re.compile(
     r"^(?:—|-+|<[^\n>]*>|\{\{?[^\n}]*\}?\}|待定|TBD)$", re.IGNORECASE
 )
 
-# `**仓库**：robo-app, robo-server` / `**Repos**: robo-app` in the header
-# line(s) above the first `##` section; the value runs to the next `｜` /
-# `|` field separator and lists one or more repos, comma-separated. The
-# repos are how the user sees the change's scope.
-REPO_FIELD_RE = re.compile(
-    r"\*\*\s*(?:仓库|Repo(?:sitor(?:y|ies)|s)?)\s*\*\*\s*[:：]\s*([^｜|\n]*)",
-    re.IGNORECASE,
+# A Repositories-table commit / PR cell that still says "not yet": allowed
+# in the plan half, an ERROR (commit) once the record is done.
+PENDING_CELL_RE = re.compile(
+    r"^(?:|待实现|待提交|待定|pending|not yet|TBD|<[^\n>]*>)$", re.IGNORECASE
 )
-REPO_SPLIT_RE = re.compile(r"[,，、;；]")
+# Pre-table records named their repo in the header instead.
+LEGACY_REPO_FIELD_RE = re.compile(
+    r"\*\*\s*(?:仓库|Repos?|Repository)\s*\*\*\s*[:：]", re.IGNORECASE
+)
 
 STAGES = ("plan", "done")
 
@@ -238,66 +240,104 @@ def normalize_repo(value: str) -> str:
     return value.strip().strip("`").strip().rstrip("/\\").strip()
 
 
-def parse_header_repo(text: str) -> str | None:
-    """Return the header's raw repo value (possibly empty), or None when absent.
+def parse_repository_rows(text: str) -> list[dict[str, str]] | None:
+    """Return the Repositories rows (repo, branch, change, commit, pr), or None
+    when the record has no Repositories section."""
+    body = find_section_body(text, REPOSITORIES_HEADINGS)
+    if body is None:
+        return None
+    rows: list[dict[str, str]] = []
+    for cells in parse_table_rows(body):
+        cells = cells + [""] * (5 - len(cells))
+        if not any(cells):
+            continue
+        rows.append(
+            {
+                "repo": normalize_repo(cells[0]),
+                "branch": cells[1],
+                "change": cells[2],
+                "commit": cells[3],
+                "pr": cells[4],
+            }
+        )
+    return rows
 
-    Only the header — the text above the first `##` section — is searched,
-    so a "Repo:" mention in the body never counts.
-    """
+
+def _has_legacy_repo_field(text: str) -> bool:
+    """True when the header (above the first `##`) still names a repo."""
     match = HEADING_RE.search(text)
     header = text[: match.start()] if match else text
-    field = REPO_FIELD_RE.search(header)
-    if field is None:
-        return None
-    return normalize_repo(field.group(1))
+    return LEGACY_REPO_FIELD_RE.search(header) is not None
 
 
-def parse_header_repos(text: str) -> list[str] | None:
-    """Return the header's repos in order, or None when the field is absent."""
-    raw = parse_header_repo(text)
-    if raw is None:
-        return None
-    repos = [normalize_repo(part) for part in REPO_SPLIT_RE.split(raw)]
-    return [repo for repo in repos if repo]
-
-
-def _check_repo_scope(text: str, rows: list[dict[str, str]] | None) -> list[Finding]:
-    """The header names the repos, and every Code Map row is in one of them."""
+def _check_repo_scope(
+    text: str, code_map: list[dict[str, str]] | None
+) -> list[Finding]:
+    """The Repositories table lists every repo; the Code Map stays inside it."""
     findings: list[Finding] = []
-    repos = parse_header_repos(text)
-    if repos is None:
-        findings.append(
-            Finding(
-                "ERROR",
-                "the header names no repo — add '**仓库**：<repo>[, <repo>]' / "
-                "'**Repos**: <repo>[, <repo>]' to the line under the title; it "
-                "is how the user sees the change's scope",
+    repo_rows = parse_repository_rows(text)
+    if repo_rows is None:
+        if _has_legacy_repo_field(text):
+            findings.append(
+                Finding(
+                    "WARN",
+                    "legacy record: the repo is in the header, not a "
+                    "'## 涉及仓库' / '## Repositories' table",
+                )
             )
-        )
-        return findings
-    if any(repo.startswith("<") for repo in repos):
-        findings.append(
-            Finding(
-                "WARN",
-                "the header's repos still hold a template placeholder: "
-                + ", ".join(repos),
+        else:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    "no '## 涉及仓库' / '## Repositories' table — one row per "
+                    "repo the change touches",
+                )
             )
-        )
-        return findings
-    if not repos or all(PLACEHOLDER_PATH_RE.match(repo) for repo in repos):
-        findings.append(
-            Finding(
-                "ERROR",
-                f"the header's repo is empty or a placeholder "
-                f"({', '.join(repos) or 'empty'}) — name the repos the change "
-                "touches",
+        listed: list[str] | None = None
+    else:
+        listed = []
+        for row in repo_rows:
+            repo = row["repo"]
+            if repo.startswith("<"):
+                findings.append(
+                    Finding(
+                        "WARN",
+                        f"the Repositories table still holds a template "
+                        f"placeholder repo: {repo}",
+                    )
+                )
+                listed = None
+                break
+            if not repo or PLACEHOLDER_PATH_RE.match(repo):
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        "a Repositories row names no repo — fill the repo column",
+                    )
+                )
+                continue
+            listed.append(repo)
+        if listed is not None and not listed and not findings:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    "the Repositories table has no data row — list the repos "
+                    "the change touches",
+                )
             )
-        )
-        return findings
+
     used: set[str] = set()
-    for row in rows or []:
-        row_repo = normalize_repo(row["repository"])
-        if not row_repo or row_repo in ("—", "-"):
+    for row in code_map or []:
+        repo = normalize_repo(row["repository"])
+        if repo.startswith("<"):
+            findings.append(
+                Finding(
+                    "WARN",
+                    f"Code Map row '{row['path']}' still holds a template "
+                    f"placeholder repo: {repo}",
+                )
+            )
+        elif not repo or PLACEHOLDER_PATH_RE.match(repo):
             findings.append(
                 Finding(
                     "ERROR",
@@ -305,27 +345,41 @@ def _check_repo_scope(text: str, rows: list[dict[str, str]] | None) -> list[Find
                     "repository column",
                 )
             )
-        elif row_repo not in repos:
+        elif listed and repo not in listed:
             findings.append(
                 Finding(
                     "ERROR",
-                    f"Code Map row '{row['path']}' is in repo '{row_repo}', "
-                    f"not one of the header's ({', '.join(repos)}) — add it to "
-                    "the header's repos so the user sees the full scope",
+                    f"Code Map row '{row['path']}' is in repo '{repo}', which "
+                    "the Repositories table does not list — add a row for it",
                 )
             )
         else:
-            used.add(row_repo)
-    if rows:
-        for repo in repos:
+            used.add(repo)
+    if listed and code_map:
+        for repo in listed:
             if repo not in used:
                 findings.append(
                     Finding(
                         "WARN",
-                        f"the header lists repo '{repo}' but no Code Map row "
-                        "is in it — drop it from the header or add its files",
+                        f"the Repositories table lists '{repo}' but no Code Map "
+                        "row is in it — drop the row or add its files",
                     )
                 )
+    return findings
+
+
+def _check_repository_commits(text: str) -> list[Finding]:
+    """Once done, every Repositories row records its commit."""
+    findings: list[Finding] = []
+    for row in parse_repository_rows(text) or []:
+        if row["repo"] and PENDING_CELL_RE.match(row["commit"].strip()):
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"repo '{row['repo']}' has no commit in the Repositories "
+                    "table — record the sha (or '—' for a repo without git)",
+                )
+            )
     return findings
 
 
@@ -534,6 +588,7 @@ def _check_done_stage(text: str) -> list[Finding]:
     """Checks that hold once the change is implemented and reviewed."""
     findings: list[Finding] = []
     findings.extend(_check_code_map_rows(parse_code_map_rows(text) or []))
+    findings.extend(_check_repository_commits(text))
 
     if find_section_body(text, VERIFICATION_HEADINGS) is None:
         findings.append(Finding("ERROR", "no '## 验证' / '## Verification' section"))

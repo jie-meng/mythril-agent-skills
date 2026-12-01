@@ -31,7 +31,7 @@ writes a single document as it goes:
 
 ```text
 <docs-dir>/changes/<type>/<work-name>/
-└── record.md   requirements · root cause / current state · approach + diagram
+└── record.md   repositories · requirements · root cause / current state · approach + diagram
                 · success criteria · code map · verification · change log
                 · user acceptance
 ```
@@ -97,8 +97,10 @@ Any condition fails → recommend `fullstack-propose` and stop. An explicit
 user request wins either way ("走快速流程", "开个正式工作项").
 
 **Several repos** — every per-repo step (git preflight, branch, tests,
-commit, push, PR) runs once per repo, in the order the record lists them
-(a callee before its caller when one depends on the other). The feature
+commit, push, PR) runs once per repo, in the order of the record's
+Repositories table (a callee before its caller when one depends on the
+other). That table — one row per repo with its branch, commit, and PR —
+is the item's scope, the same shape for one repo or several. The feature
 branch has the same name in every repo.
 
 | Type | When | Second section | The criterion it must carry |
@@ -148,7 +150,7 @@ Never explain *what*. Keep existing comments unless their lines go.
 1. **An active express item is in play** — the user is giving feedback on
    one, pasting a log about it, or saying it passed ("验收通过",
    "accepted") → **Acceptance Loop** below. Its `record.md` has no
-   commits yet (header `Commits` still a placeholder) → it is waiting for
+   commits yet (every Repositories row's Commit still `pending` / `待实现`) → it is waiting for
    plan review → **Step 4b**.
 2. **Find the owner** of every file you expect to touch, spelled
    `<repo>/<repo-relative path>`:
@@ -173,7 +175,7 @@ Otherwise investigate the minimum, inline, per repo involved: its
 (`EXISTS` → `graphify query` before reading files), then the source.
 
 List the repos the change will touch — they become the card's `Repos:`
-line and the record header.
+line and the record's Code Map.
 
 A `fix` whose cause is still not established after a short look → the
 **debugger** subagent when the host has one; if it stays unknown, stop
@@ -314,8 +316,9 @@ Traceless fix → skip to Step 5.
 
 1. Read `references/template-record.<lang>.md` and
    `references/MERMAID-RULES.md`, then write `record.md` from the header
-   through the Code Map: the header with the repos (`**Repos**` /
-   `**仓库**`, comma-separated — the scope the user approves), requirements verbatim, root cause / current
+   through the Code Map: the header, the **Repositories** table (one row
+   per repo: branch, what changes there, Commit / PR `pending` — the scope
+   the user approves), requirements verbatim, root cause / current
    state, approach with **Not included**, the diagram, success criteria,
    and the files you plan to touch — the card, written down.
 2. **The smallest change that meets the requirements.** For a `fix`, the
@@ -345,7 +348,7 @@ been touched yet:
 
 ```
 Plan ready for review: /abs/path/to/<docs-dir>/changes/<type>/<name>/record.md
-  Repos:    <repo>, <repo>   Branch: <feature branch | <default> (trunk) | <current> (existing branch)>
+  Repos:    <repo> (<branch>) — <what changes here>   (one line per Repositories row)
   Files:    <repo>/<repo-relative path> — <one line>   (one line per Code Map row)
   Approach: <one line>
   Criteria: SC1 <…>; SC2 <…>
@@ -356,7 +359,8 @@ Read it and reply "go" / "可以，开始实现" to implement, or tell me what t
 ```
 
 The `Repos:` and `Files:` lines are the scope the user approves — never
-leave them out; they come from the record's header and Code Map.
+leave them out; they come from the record's Repositories table and
+Code Map.
 
 - **Approved** → Step 5. Add nothing to the record for the approval.
 - **Changes requested** → revise the record (rewrite, do not annotate),
@@ -403,15 +407,17 @@ leave them out; they come from the record's header and Code Map.
 
 **Escalate mid-way.** When a condition stops holding — a contract change,
 the diff outgrowing "light", a cause that turns out to be different —
-stop and say so in one line. A repo the card did not list is not by
-itself a reason: show the corrected card (record mode: add it to the
-header and Code Map first) and continue once the user confirms. Recommend `fullstack-propose`: it
+stop and say so in one line. Recommend `fullstack-propose`: it
 folds `record.md` into the four documents in the same directory, and the
 uncommitted code stays on the branches for it (on `<default>` in trunk mode:
 say so — `fullstack-apply` branches with `git checkout -b`, which carries
 the uncommitted code over). A changed cause that keeps
 the change light → show the corrected card again (record mode: rewrite
-Root Cause and Approach and re-run the Step 4 gates first).
+Root Cause and Approach and re-run the Step 4 gates first). A repo the
+card did not list is not by itself a reason to escalate: show the
+corrected card (record mode: add its Repositories row and Code Map rows
+first) and continue
+once the user confirms.
 
 ## Step 6 — Independent Review
 
@@ -452,7 +458,7 @@ Items 1–3 and 8 run in both modes; 4–7 are record mode. A traceless fix
 that came from an active issue closes it with `fullstack-issue-archive`,
 mode `resolved` (pointer: the commit / PR; verification: the test result).
 
-Items 1–3 run once per repo, in the record's repo order.
+Items 1–3 run once per repo, in the Repositories table's order.
 
 1. **Commit** each code repo in its convention. The body: what changed,
    why (the cause, with its evidence anchor), how it was verified, in
@@ -480,8 +486,9 @@ Items 1–3 run once per repo, in the record's repo order.
      placeholders as they are. With several repos, each PR body links the
      others (edit the earlier ones once the later URLs exist). A failure
      is recorded, not fatal.
-4. **Finish `record.md`**: header commits and PRs (`<repo>@<sha>`, one
-   PR URL per repo); the Code Map with the paths actually changed
+4. **Finish `record.md`**: each Repositories row's Commit (sha; `—`
+   without git) and PR (URL, `— (trunk)`, or `— (skipped)`); the Code Map
+   with the paths actually changed
    (`git show --name-only` in each repo), one file per row;
    Verification — one row per criterion (`✅` with evidence, `❌`, or
    `⚠️` when only an unrun test could prove it; untested is never `✅`),
@@ -550,9 +557,10 @@ several candidates → ask). Read `record.md` only.
 1. Smallest fix for what was reported. Still inside the conditions above?
    If not, escalate (Step 5). A new ask (a rule, a copy change) inside the
    same scope → append the next `REQ<n>` verbatim with its `SC<n>` (a repo
-   not yet in the header → add it there and to the Code Map); anything
+   not yet in the record → add its Repositories row and Code Map rows); anything
    else is its own item.
-2. Same branch — the record's **Branch**, in each repo the round touches.
+2. Same branch — the Repositories row's Branch, in each repo the round
+   touches; new commits are appended to that row's Commit cell.
    First the preflight with
    `--target <that branch>` (trunk: `--target <default> --pull`, so the
    round starts from the latest default branch); `BLOCKED` → stop; any
