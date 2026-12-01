@@ -83,6 +83,8 @@ Black-box GUI testing of web apps in a real browser — click/tap/type/scroll/sw
 - **Try:** Test this page on mobile: http://localhost:3000
 - **Deps:** `node` >= 18, `npm` (for the bundled Playwright toolbox)
 
+</details>
+
 <details>
 <summary><b>Git & GitHub</b></summary>
 <br>
