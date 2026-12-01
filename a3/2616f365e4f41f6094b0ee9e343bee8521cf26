@@ -1,0 +1,19 @@
+mythril_agent_skills/skills/fullstack-express/SKILL.md
+  s_1a4e9ef33f2143::t_6ca3ee2d2be9a2 489-490
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a32616f365e4f41f6094b0ee9e343bee8521cf26",
+  "prompts": {},
+  "sessions": {
+    "s_1a4e9ef33f2143": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f239ae05-99c8-471c-84cf-aa640078c98c",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
