@@ -1,0 +1,31 @@
+mythril_agent_skills/skills/fullstack-init/agents/plan-reviewer.md
+  s_30f1fb9f36f804::t_8e49536292732e 114-118
+mythril_agent_skills/skills/fullstack-init/agents/planner.md
+  s_30f1fb9f36f804::t_bbf5691febd986 58-64,71-73,94-101
+mythril_agent_skills/skills/fullstack-propose/SKILL.md
+  s_1a4e9ef33f2143::t_f4a5aeeaf67be9 254-262,386-389
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2e80bf56296e010508323815e2fb2476fc3e10ad",
+  "prompts": {},
+  "sessions": {
+    "s_1a4e9ef33f2143": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f239ae05-99c8-471c-84cf-aa640078c98c",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    },
+    "s_30f1fb9f36f804": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e955b6d8-055f-4291-8b98-4a8511e9869c",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
