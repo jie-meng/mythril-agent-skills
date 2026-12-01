@@ -1,0 +1,49 @@
+README.md
+  s_1a4e9ef33f2143::t_2a2c9049156549 367,374,533,836
+docs/fullstack/LIGHTWEIGHT-ROADMAP.md
+  s_1a4e9ef33f2143::t_0d7280f1942843 38
+docs/fullstack/overview.md
+  s_1a4e9ef33f2143::t_93533122c6651b 73
+docs/fullstack/workflows.md
+  s_1a4e9ef33f2143::t_90d24ed4758fa7 115,117,120-122,180
+mythril_agent_skills/shared/express/record_lint.py
+  s_1a4e9ef33f2143::t_5ebdbeba3110d6 4-5,24-25,28,118-121,123,126,242,255-258,260-261,265,267-268,272-274,277-278,282-283,286-287,291-293,296-297,308-314,316-321,324-326
+mythril_agent_skills/skills/fullstack-apply/SKILL.md
+  s_1a4e9ef33f2143::t_f35bce5cf05f55 11-13,34-36,123-125
+mythril_agent_skills/skills/fullstack-archive/scripts/record_lint.py
+  s_1a4e9ef33f2143::t_3cd41ac92b1bd7 4-5,24-25,28,118-121,123,126,242,255-258,260-261,265,267-268,272-274,277-278,282-283,286-287,291-293,296-297,308-314,316-321,324-326
+mythril_agent_skills/skills/fullstack-explore/SKILL.md
+  s_1a4e9ef33f2143::t_44cfc5cfd97462 150
+mythril_agent_skills/skills/fullstack-express/SKILL.md
+  s_1a4e9ef33f2143::t_1d2cf9f6b4813e 4-6,18,24-30,79,81-86,89-95,99-102,171-173,175-176,191-192,199-200,213-217,238-241,246-247,317-318,348-349,358,371-372,389,395,399,401-408,410,413,418-419,430-432,455-461,480-485,505,513-515,552-556,561-562,577-579
+mythril_agent_skills/skills/fullstack-express/references/template-record.en.md
+  s_1a4e9ef33f2143::t_4bd3ab47e3e308 22,29,31
+mythril_agent_skills/skills/fullstack-express/references/template-record.zh.md
+  s_1a4e9ef33f2143::t_9a6d02d7a4eae4 16,22,24
+mythril_agent_skills/skills/fullstack-express/scripts/record_lint.py
+  s_1a4e9ef33f2143::t_87f62e5c16cca2 4-5,24-25,28,118-121,123,126,242,255-258,260-261,265,267-268,272-274,277-278,282-283,286-287,291-293,296-297,308-314,316-321,324-326
+mythril_agent_skills/skills/fullstack-propose/SKILL.md
+  s_1a4e9ef33f2143::t_25875ac6eb249a 10-11,33-34
+tests/test_record_lint.py
+  s_1a4e9ef33f2143::t_373f2072a6de4b 259,261,263-266,268-275
+.claude-plugin/marketplace.json
+  s_1a4e9ef33f2143::t_994e4ab5919a00 690
+.workbuddy-plugin/marketplace.json
+  s_1a4e9ef33f2143::t_87466f59017f96 689
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ed240c467b9675c98cf9987b39844036cda6927e",
+  "prompts": {},
+  "sessions": {
+    "s_1a4e9ef33f2143": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f239ae05-99c8-471c-84cf-aa640078c98c",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
