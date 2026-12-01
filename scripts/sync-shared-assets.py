@@ -212,6 +212,7 @@ def specs() -> list[SyncSpec]:
         "jenkins",
         "jira",
         "notion",
+        "trello",
     )
     out.append(
         SyncSpec(

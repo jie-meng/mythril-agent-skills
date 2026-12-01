@@ -137,6 +137,13 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 - **示例：** 看一下这个 Notion 页面 https://www.notion.so/My-Page-1234567890abcdef1234567890abcdef
 - **依赖：** `NOTION_API_KEY`
 
+**[Trello](./mythril_agent_skills/skills/trello/)**
+
+通过 Trello REST API（内置 Python 脚本）列出看板、列表、标签和成员，查看/搜索卡片，创建、更新、移动和删除卡片，以及管理评论。API Key 与用户 Token 的获取步骤见该 skill 的 README。
+
+- **示例：** 找出 Trello 里关于登录超时的卡片并显示详情
+- **依赖：** `TRELLO_API_KEY`, `TRELLO_API_TOKEN`
+
 **[Jenkins](./mythril_agent_skills/skills/jenkins/)**
 
 操作任意 Jenkins 实例（内置 Python 脚本）——带参数触发构建并等待完成（感知队列）、查看状态与流水线 stage 进度、tail/跟踪 console 日志、中止构建。支持自签名 TLS。

@@ -137,6 +137,13 @@ Use the Notion REST API (via bundled Python script) to read/write pages as markd
 - **Try:** Look at this Notion page: https://www.notion.so/My-Page-1234567890abcdef1234567890abcdef
 - **Deps:** `NOTION_API_KEY`
 
+**[Trello](./mythril_agent_skills/skills/trello/)**
+
+Use the Trello REST API (via bundled Python script) to list boards, lists, labels and members, view and search cards, create, update, move and delete cards, and manage comments. Setup (API key + user token) is documented in the skill README.
+
+- **Try:** Find the Trello card about the login timeout and show me its details
+- **Deps:** `TRELLO_API_KEY`, `TRELLO_API_TOKEN`
+
 **[Jenkins](./mythril_agent_skills/skills/jenkins/)**
 
 Operate any Jenkins instance (via bundled Python script) — trigger builds with parameters and queue-aware waiting, check status and pipeline stage progress, tail/follow console logs, and abort builds. Works with self-signed TLS.

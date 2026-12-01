@@ -511,7 +511,7 @@ NEVER hand-edit a bundled copy directly — your changes will be lost on the nex
 | `MERMAID-RULES.md` | `shared/mermaid/MERMAID-RULES.md` | `fullstack-apply`, `fullstack-express`, `fullstack-propose`, `fullstack-brief`, `user-journey` |
 | `graphify_check.py` | `shared/graphify/graphify_check.py` | `fullstack-init`, `fullstack-explore`, `fullstack-propose`, `fullstack-apply`, `fullstack-express`, `fullstack-brief` |
 | `compute_waves.py` | `shared/waves/compute_waves.py` | `fullstack-propose`, `fullstack-apply` |
-| `secret_guard.py` | `shared/secrets/secret_guard.py` | `confluence`, `figma`, `glm-vision-fallback`, `jenkins`, `jira`, `notion` |
+| `secret_guard.py` | `shared/secrets/secret_guard.py` | `confluence`, `figma`, `glm-vision-fallback`, `jenkins`, `jira`, `notion`, `trello` |
 | `secret_scan.py` | `shared/secrets/secret_scan.py` | `fullstack-brief`, `fullstack-issue-create` |
 | `repo_manager.py` | `shared/git/repo_manager.py` | `git-repo-reader`, `github-code-review-pr` |
 | `git_preflight.py` | `shared/git/git_preflight.py` | `fullstack-apply`, `fullstack-archive`, `fullstack-express`, `fullstack-issue-archive`, `fullstack-issue-create`, `fullstack-propose` |

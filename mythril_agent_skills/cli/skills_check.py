@@ -90,6 +90,7 @@ SKILL_IMAGEMAGICK = "imagemagick"
 SKILL_FFMPEG = "ffmpeg"
 SKILL_GIT_REPO_READER = "git-repo-reader"
 SKILL_GLEAN = "glean"
+SKILL_TRELLO = "trello"
 SKILL_EXCEL = "excel"
 SKILL_PDF = "pdf"
 SKILL_WORD = "word"
@@ -111,6 +112,7 @@ CHECKABLE_SKILLS = [
     SKILL_JENKINS,
     SKILL_FIGMA,
     SKILL_GLEAN,
+    SKILL_TRELLO,
     SKILL_EXCEL,
     SKILL_PDF,
     SKILL_WORD,
@@ -488,6 +490,45 @@ def check_notion(config_path: Path) -> bool:
         _append_env_var(config_path, "NOTION_API_KEY", value)
         return True
     return False
+
+
+# --- Trello ---
+
+
+def check_trello(config_path: Path) -> bool:
+    """Check and configure both Trello credentials."""
+    print(f"\n{BOLD}Trello:{NC}")
+
+    all_ok = True
+    specs = (
+        ("TRELLO_API_KEY", "Trello API key"),
+        ("TRELLO_API_TOKEN", "Trello API token"),
+    )
+    for var, label in specs:
+        value = os.environ.get(var)
+        if value:
+            masked = f"...{value[-4:]}" if len(value) >= 4 else "set"
+            print(f"  {var}: {GREEN}set{NC} (ending in {masked})")
+        else:
+            print(f"  {var}: {RED}NOT SET{NC}")
+            if var == "TRELLO_API_KEY":
+                print("    How to get both:")
+                print(f"    1. Open {BOLD}https://trello.com/app-key{NC}")
+                print('    2. If no key is shown, create an app at https://trello.com/apps/admin')
+                print('       (choose "My app doesn\'t use Power-up capabilities";')
+                print('       set a callback URL like http://localhost:8766/callback;')
+                print('       client security type: Public)')
+                print('    3. Generate a new API Key in the API Key section')
+                print('    4. Click the "Token" link in the right-hand text, allow access,')
+                print('       and copy the user token (the "Secret" field is NOT the token)')
+            entered = _prompt_value(
+                f"Paste your {label} (or Enter to skip)", secret=True
+            )
+            if entered:
+                _append_env_var(config_path, var, entered)
+            else:
+                all_ok = False
+    return all_ok
 
 
 # --- Jenkins ---
@@ -1405,6 +1446,10 @@ def main() -> None:
 
     if SKILL_GLEAN in skills:
         if not check_glean(config_path):
+            all_configured = False
+
+    if SKILL_TRELLO in skills:
+        if not check_trello(config_path):
             all_configured = False
 
     openpyxl_users = [

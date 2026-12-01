@@ -18,6 +18,7 @@ sys.path.insert(0, str(SHARED))
 import secret_guard  # noqa: E402
 
 FAKE = "tok_FAKE_0123456789abcdef"
+FAKE2 = "tkn_FAKE_abcdef0123456789"
 
 
 class TestSecretVariants:
@@ -99,6 +100,12 @@ CONSUMERS = [
             "JENKINS_API_TOKEN": FAKE,
         },
     ),
+    (
+        "trello",
+        "trello_api",
+        "get_credentials()",
+        {"TRELLO_API_KEY": FAKE, "TRELLO_API_TOKEN": FAKE2},
+    ),
 ]
 
 
@@ -112,9 +119,12 @@ def test_consumer_never_prints_token(
     code = (
         f"import {module} as m\n"
         f"t = m.{getter}\n"
-        "print('stdout', t, 'Bearer ' + t)\n"
-        "print('stderr', t, file=__import__('sys').stderr)\n"
-        "raise RuntimeError('boom ' + t)\n"
+        "# Some getters return a tuple of credentials (e.g. Trello's key + token).\n"
+        "parts = t if isinstance(t, tuple) else (t,)\n"
+        "text = ' '.join(str(p) for p in parts)\n"
+        "print('stdout', text, 'Bearer ' + text)\n"
+        "print('stderr', text, file=__import__('sys').stderr)\n"
+        "raise RuntimeError('boom ' + text)\n"
     )
     clean_env = {
         k: v
@@ -130,7 +140,8 @@ def test_consumer_never_prints_token(
         timeout=30,
     )
     output = result.stdout + result.stderr
-    assert FAKE not in output
+    for secret in env.values():
+        assert secret not in output
     assert "[REDACTED]" in result.stdout
     assert "boom [REDACTED]" in result.stderr
 
@@ -153,3 +164,24 @@ def test_notion_misordered_request_refused_without_echo() -> None:
     assert result.returncode != 0
     assert "credential value was passed as argument(s) path" in result.stderr
     assert FAKE not in result.stdout + result.stderr
+
+
+def test_trello_misordered_request_refused_without_echo() -> None:
+    """Swapping a credential into path must fail before any request, without values."""
+    code = (
+        "import trello_api as t\n"
+        "key, token = t.get_credentials()\n"
+        "t.trello_request('GET', token, key, token)\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=SKILLS_DIR / "trello" / "scripts",
+        env={**os.environ, "TRELLO_API_KEY": FAKE, "TRELLO_API_TOKEN": FAKE2},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode != 0
+    assert "credential value was passed as argument(s) path" in result.stderr
+    assert FAKE not in result.stdout + result.stderr
+    assert FAKE2 not in result.stdout + result.stderr

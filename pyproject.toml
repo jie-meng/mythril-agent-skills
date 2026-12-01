@@ -73,6 +73,7 @@ extraPaths = [
     "mythril_agent_skills/skills/github-code-review-pr/scripts",
     "mythril_agent_skills/skills/github-pr-create/scripts",
     "mythril_agent_skills/skills/jira/scripts",
+    "mythril_agent_skills/skills/trello/scripts",
     "mythril_agent_skills/skills/skill-creator/scripts",
     "mythril_agent_skills/skills/excel/scripts",
     "mythril_agent_skills/skills/pdf/scripts",
