@@ -1,0 +1,47 @@
+mythril_agent_skills/shared/plan/document-templates.md
+  s_30f1fb9f36f804::t_c7843c21772ca2 625-627,732-734,1128-1130,1196-1197
+mythril_agent_skills/shared/plan/review-formats.md
+  s_30f1fb9f36f804::t_1037eaa454342f 70-75,85-86,119
+mythril_agent_skills/skills/fullstack-apply/references/review-formats.en.md
+  s_30f1fb9f36f804::t_bead9a9074dc38 70-75,84-85
+mythril_agent_skills/skills/fullstack-apply/references/review-formats.zh.md
+  s_30f1fb9f36f804::t_ca31cfde1713c5 70-75,85
+mythril_agent_skills/skills/fullstack-apply/references/template-analysis.en.md
+  s_30f1fb9f36f804::t_96b291613d0457 115-117
+mythril_agent_skills/skills/fullstack-apply/references/template-analysis.zh.md
+  s_30f1fb9f36f804::t_63f8843b9e548c 107-109
+mythril_agent_skills/skills/fullstack-apply/references/template-review.en.md
+  s_30f1fb9f36f804::t_051537c49b4850 79-81
+mythril_agent_skills/skills/fullstack-apply/references/template-review.zh.md
+  s_30f1fb9f36f804::t_ac3af10e4551c5 79-80
+mythril_agent_skills/skills/fullstack-propose/references/review-formats.en.md
+  s_30f1fb9f36f804::t_22e8114e5d61a4 70-75,84-85
+mythril_agent_skills/skills/fullstack-propose/references/review-formats.zh.md
+  s_30f1fb9f36f804::t_da50a2761b005a 70-75,85
+mythril_agent_skills/skills/fullstack-propose/references/spike-mode.md
+  s_30f1fb9f36f804::t_7d60053dd6ae8b 86-88
+mythril_agent_skills/skills/fullstack-propose/references/template-analysis.en.md
+  s_30f1fb9f36f804::t_79c0b65ae3a14a 115-117
+mythril_agent_skills/skills/fullstack-propose/references/template-analysis.zh.md
+  s_30f1fb9f36f804::t_c60564dddcf1a2 107-109
+mythril_agent_skills/skills/fullstack-propose/references/template-review.en.md
+  s_30f1fb9f36f804::t_55b39818627a19 79-81
+mythril_agent_skills/skills/fullstack-propose/references/template-review.zh.md
+  s_30f1fb9f36f804::t_a09451aa078cf5 79-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "750c4254f4277ced80e28629df2d0ece1dd5193f",
+  "prompts": {},
+  "sessions": {
+    "s_30f1fb9f36f804": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e955b6d8-055f-4291-8b98-4a8511e9869c",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
