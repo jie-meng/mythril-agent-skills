@@ -714,6 +714,42 @@ class TestFindCustomStyleIssue:
         assert self.func('    A["style guide"] --> B', "flowchart") is None
 
 
+class TestFindRawAngleIssue:
+    """Tests for mermaid_lint.find_raw_angle_issue."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from mermaid_lint import find_raw_angle_issue
+        self.func = find_raw_angle_issue
+
+    def test_placeholder_in_label_flagged(self):
+        assert self.func('    A["git checkout <branch>"]') == "<branch>"
+
+    def test_placeholder_with_space_flagged(self):
+        assert self.func('    A["add <PR dirs>"]') == "<PR dirs>"
+
+    def test_placeholder_in_edge_label_flagged(self):
+        assert self.func('    A -->|"call <api>"| B') == "<api>"
+
+    def test_br_ok(self):
+        assert self.func('    A["line1<br/>line2"]') is None
+
+    def test_formatting_tags_ok(self):
+        assert self.func('    A["<b>bold</b> and <code>x</code>"]') is None
+
+    def test_entity_codes_ok(self):
+        assert self.func('    A["git checkout #60;branch#62;"]') is None
+
+    def test_arrow_outside_quotes_ok(self):
+        assert self.func('    A <--> B') is None
+
+    def test_class_annotation_ok(self):
+        assert self.func("    <<interface>> Shape") is None
+
+    def test_comparison_ok(self):
+        assert self.func('    A["a < b and c > d"]') is None
+
+
 class TestEscapeLabelForMermaid:
     """Tests for mermaid_lint.escape_label_for_mermaid."""
 
@@ -721,6 +757,12 @@ class TestEscapeLabelForMermaid:
     def _import(self):
         from mermaid_lint import escape_label_for_mermaid
         self.func = escape_label_for_mermaid
+
+    def test_placeholder_escaped(self):
+        assert self.func("checkout <branch>") == '"checkout #60;branch#62;"'
+
+    def test_br_kept_with_placeholder(self):
+        assert self.func("a\n<repo>") == '"a<br/>#60;repo#62;"'
 
     def test_none_returns_empty_quoted(self):
         assert self.func(None) == '""'
@@ -819,6 +861,12 @@ class TestLintBlock:
         assert issues[0].rule == "unquoted-edge-label"
         assert issues[0].file == "f.md"
         assert issues[0].line == 12  # start_line=10 + body offset 2
+
+    def test_raw_angle_tag_flagged(self):
+        block = self._block('flowchart LR\n    A["checkout <branch>"] --> B')
+        issues = self.func(block, "f.md")
+        assert [issue.rule for issue in issues] == ["raw-angle-tag"]
+        assert "#60;branch#62;" in issues[0].message
 
     def test_custom_style_flagged(self):
         block = self._block(

@@ -80,6 +80,14 @@ Rules:
            A["foo()"]:::changed            ← FAIL
            A["foo() — changed"]            ← OK
 
+    8. [raw-angle-tag]  A `<word>` placeholder inside a quoted label is
+       parsed as an HTML tag and silently dropped from the rendered
+       box. Write the brackets as entity codes `#60;` / `#62;`. Real
+       formatting tags (`<br/>`, `<b>`, `<i>`, `<code>`, …) are fine.
+
+           A["git checkout <branch>"]      ← FAIL (renders "git checkout ")
+           A["git checkout #60;branch#62;"] ← OK
+
 Usage:
     python3 mermaid_lint.py [--allow-style] FILE [FILE ...]
 
@@ -119,6 +127,16 @@ BARE_BR_RE = re.compile(r"<br(?:\s*)>", re.IGNORECASE)
 STYLE_STATEMENT_RE = re.compile(r"^\s*(classDef|class|style|linkStyle)\s+\S")
 CLASS_SHORTHAND_RE = re.compile(r":::\s*[A-Za-z_]")
 INIT_DIRECTIVE_RE = re.compile(r"%%\{\s*init\b", re.IGNORECASE)
+
+# Rule 8: `<word ...>` inside a quoted label that is not a real formatting
+# tag. Only quoted strings are scanned, so arrows (`<-->`) and class
+# annotations (`<<interface>>`) never match.
+QUOTED_LABEL_RE = re.compile(r'"([^"\n]*)"')
+ANGLE_TAG_RE = re.compile(r"<(/?)([A-Za-z][^<>\n]*)>")
+ALLOWED_HTML_TAGS = frozenset(
+    {"a", "b", "br", "code", "em", "font", "i", "s", "small", "span",
+     "strong", "sub", "sup", "u"}
+)
 
 BETA_DIAGRAM_TYPES = (
     "block-beta",
@@ -286,6 +304,32 @@ def find_custom_style_issue(raw_line: str, diagram_type: str = "") -> str | None
     return None
 
 
+def _is_allowed_tag(body: str) -> bool:
+    """True when `<body>` is a real formatting tag such as `br/` or `b`."""
+    name = re.split(r"[\s/]", body.strip(), maxsplit=1)[0].lower()
+    return name in ALLOWED_HTML_TAGS
+
+
+def find_raw_angle_issue(line: str) -> str | None:
+    """Return the first `<placeholder>` inside a quoted label (rule 8)."""
+    for quoted in QUOTED_LABEL_RE.finditer(line):
+        for tag in ANGLE_TAG_RE.finditer(quoted.group(1)):
+            if not _is_allowed_tag(tag.group(2)):
+                return tag.group(0)
+    return None
+
+
+def _escape_angle_placeholders(text: str) -> str:
+    """Rewrite `<placeholder>` as `#60;placeholder#62;`, keeping real tags."""
+
+    def _sub(match: re.Match[str]) -> str:
+        if _is_allowed_tag(match.group(2)):
+            return match.group(0)
+        return f"#60;{match.group(1)}{match.group(2)}#62;"
+
+    return ANGLE_TAG_RE.sub(_sub, text)
+
+
 def find_beta_diagram_issue(diagram_type: str) -> str | None:
     """Return the diagram type if it is a post-10.2.3 beta type."""
     if diagram_type in BETA_DIAGRAM_TYPES:
@@ -341,6 +385,22 @@ def lint_block(
                         "the renderer's default theme unless the user asked "
                         "for colors (then re-run with --allow-style). Mark a "
                         "changed node in its label text instead"
+                    ),
+                )
+            )
+
+        raw_angle = find_raw_angle_issue(line_for_lint)
+        if raw_angle is not None:
+            inner = raw_angle[1:-1]
+            issues.append(
+                Issue(
+                    file=file,
+                    line=line_no,
+                    rule="raw-angle-tag",
+                    message=(
+                        f"'{raw_angle}' inside a label is parsed as an HTML "
+                        "tag and disappears from the rendered box; write it "
+                        f"as '#60;{inner}#62;'"
                     ),
                 )
             )
@@ -448,6 +508,8 @@ def escape_label_for_mermaid(text: str) -> str:
     - Real newlines (`\n`, `\r\n`, `\r`) → `<br/>`
     - Literal backslash-n (`\\n` written by the model) → `<br/>`
     - Embedded double quotes → `&quot;` HTML entity (mermaid-supported)
+    - `<placeholder>` → `#60;placeholder#62;` (rule 8); real formatting
+      tags such as `<br/>` are kept
     - Wraps the whole result in double quotes IFF the ORIGINAL text
       contained any character from LABEL_NEEDS_QUOTING_CHARS (parens,
       brackets, braces, double quote, angle bracket, pipe) OR any
@@ -477,6 +539,7 @@ def escape_label_for_mermaid(text: str) -> str:
     )
     s = s.replace("\\n", "<br/>")
     s = s.replace("\n", "<br/>")
+    s = _escape_angle_placeholders(s)
     s = s.replace('"', "&quot;")
     if needs_quotes:
         return f'"{s}"'

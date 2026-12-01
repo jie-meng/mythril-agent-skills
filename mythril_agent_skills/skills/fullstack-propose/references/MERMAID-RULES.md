@@ -159,6 +159,23 @@ linter with `--allow-style`.
 
 Linter rule: `custom-style`.
 
+### 8. Escape `<placeholder>` text inside labels
+
+Mermaid renders labels as HTML, so `<branch>` or `<PR dirs>` inside a
+label is parsed as an unknown tag and **silently dropped** — the box
+shows `git checkout ` with the placeholder gone. Write the brackets as
+mermaid entity codes `#60;` (`<`) and `#62;` (`>`). Real formatting tags
+(`<br/>`, `<b>`, `<i>`, `<code>`, `<sub>`, `<sup>`, …) are fine.
+
+```
+A["git checkout <branch>"]          ← FAIL — renders "git checkout "
+A["git checkout #60;branch#62;"]    ← OK — renders "git checkout <branch>"
+```
+
+`escape_label_for_mermaid()` applies this automatically.
+
+Linter rule: `raw-angle-tag`.
+
 ## Quick reference — when to quote
 
 | Position | Quote when label contains |
@@ -177,6 +194,8 @@ When a skill builds mermaid from structured data, use the shared
 - Converts real newlines (`\n`, `\r\n`, `\r`) → `<br/>`
 - Converts literal backslash-n (`\\n` written by the model) → `<br/>`
 - Escapes embedded `"` → `&quot;`
+- Rewrites `<placeholder>` → `#60;placeholder#62;` (rule 8), keeping
+  real tags such as `<br/>`
 - Wraps in double quotes when the result needs quoting
 
 ```python
