@@ -1,0 +1,19 @@
+tests/skills/test_fullstack_init.py
+  s_2085b0b4e1ccf7::t_08ceaad5cf90b2 2476-2493
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d0de38225a189ddd1767f78165f83b41507c3829",
+  "prompts": {},
+  "sessions": {
+    "s_2085b0b4e1ccf7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23c9cb15-a2d3-4c62-ab3f-9f5b06edbab2",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
