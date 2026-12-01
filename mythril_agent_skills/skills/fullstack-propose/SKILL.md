@@ -7,7 +7,8 @@ description: >
   only — no code edits. Also re-reviews an existing plan; "grill me" / "拷问我"
   asks requirement questions first. Triggers: "fullstack propose", "fullstack
   plan", "全栈提案", "全栈规划", "全栈 spike", "plan this", "设计一下", "review this plan",
-  "审一下方案". A small one-repo change goes to fullstack-express.
+  "审一下方案". A lightweight change (no contract change, one review's
+  worth, any number of repos) goes to fullstack-express.
 license: Apache-2.0
 ---
 
@@ -29,8 +30,8 @@ Turn an idea into a planned work item in a workspace initialized by
 
 **Express first — not every change needs a plan.** A bug whose root
 cause is already established with evidence, or a specified small feature
-or refactor — confined to one repo, with no cross-repo contract /
-persisted-data / schema / external API change, small enough to review in
+or refactor — in one repo or several, with no cross-repo contract /
+persisted-data / schema / external API change, light enough to review in
 one sitting, and touching no code an active work item owns — goes to
 `fullstack-express`: one `record.md` (requirements, approach with a
 diagram, criteria, verification) instead of four documents and a plan

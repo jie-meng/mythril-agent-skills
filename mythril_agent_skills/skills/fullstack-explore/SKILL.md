@@ -147,7 +147,7 @@ source.
 
 | Situation | Recommend |
 |---|---|
-| A bug whose root cause is established with evidence, or a specified small feature or refactor; one repo, small, no contract / schema change, no active owner | **`fullstack-express`** — one `record.md` and one session; the smallest change that removes the symptom, broader hardening listed as optional |
+| A bug whose root cause is established with evidence, or a specified small feature or refactor; light, no contract / schema change, no active owner (any number of repos) | **`fullstack-express`** — one `record.md` and one session; the smallest change that removes the symptom, broader hardening listed as optional |
 | A change that needs design or spans repos / contracts | `fullstack-propose` with a concrete scope, e.g. `fullstack propose "Add Apple Pay to checkout"` |
 | Unknowns need validating first | `fullstack-propose` in deep (spike) mode |
 | A problem worth recording but not ready to act on | `fullstack-issue-create` |

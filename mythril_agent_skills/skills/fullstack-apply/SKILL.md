@@ -8,8 +8,9 @@ description: >
   follow-up fixes from feedback or pasted logs run the same review loop.
   Triggers: "fullstack implement", "全栈实现", "implement this plan",
   "实现这个方案", or a fix request on code an active planned item owns. A
-  small one-repo change with no plan (root-caused bug, small feature or
-  refactor) goes to fullstack-express, not this skill.
+  lightweight change with no plan (root-caused bug, small feature or
+  refactor, in one repo or several) goes to fullstack-express, not this
+  skill.
 license: Apache-2.0
 ---
 
@@ -30,8 +31,9 @@ Implement a planned work item in a workspace initialized by
 This skill does NOT plan. No work directory for the request → tell the
 user to run `fullstack-propose` first — except a small change: a bug whose
 root cause is already established, or a specified small feature or
-refactor, in one repo, small, with no contract or schema change, and code
-no active work item owns, goes to **`fullstack-express`** (its "When
+refactor, light enough for one review, with no contract or schema change,
+and code no active work item owns — in one repo or several — goes to
+**`fullstack-express`** (its "When
 Express Applies" section holds the conditions). An express item — a
 directory holding a single `record.md` — is never implemented here; its
 follow-ups belong to `fullstack-express` too.
@@ -118,9 +120,9 @@ removed. This policy goes verbatim into every developer brief.
 2. Unnamed reference → list active items under `changes/{feat,refactor,fix}/`
    and ask.
 3. A bug fix or small change with no work directory → if it meets the
-   `fullstack-express` conditions (root cause or change understood, one
-   repo, no contract / schema change, small, code not owned by an active
-   work item), hand it to `fullstack-express`. Any other new requirement →
+   `fullstack-express` conditions (root cause or change understood, no
+   contract / schema change, light, code not owned by an active work
+   item — any number of repos), hand it to `fullstack-express`. Any other new requirement →
    STOP; `fullstack-propose` first. A named item whose directory holds
    `record.md` instead of `plan.md` is an express item → `fullstack-express`.
 4. Feedback / a log / a fix on an already-implemented item → read

@@ -256,22 +256,23 @@ class TestPlanStage:
         text = PLAN_HALF_ZH.replace("｜ **仓库**：robo-app ", "") + "\n**Repo**: x\n"
         assert any("names no repo" in e for e in _errors(text, "plan"))
 
-    def test_code_map_row_in_another_repo_fails(self):
+    def test_code_map_row_in_unlisted_repo_fails(self):
         text = PLAN_HALF_ZH.replace("| robo-app |", "| robo-server |")
-        assert any("not the header's" in e for e in _errors(text, "plan"))
+        assert any("not one of the header's" in e for e in _errors(text, "plan"))
 
-    def test_scope_override_downgrades_cross_repo_to_warn(self):
-        text = PLAN_HALF_ZH.replace("| robo-app |", "| robo-server |").replace(
-            "**仓库**：robo-app ", "**仓库**：robo-app ｜ **范围例外**：用户说就这个 record 做 "
-        )
-        assert not any("not the header's" in e for e in _errors(text, "plan"))
-        assert any("scope override" in w for w in _warnings(text, "plan"))
+    def test_multi_repo_header_covers_rows(self):
+        text = PLAN_HALF_ZH.replace("**仓库**：robo-app", "**仓库**：robo-app, robo-server")
+        text = text.replace("| robo-app |", "| robo-server |", 1)
+        assert not any("header's" in e for e in _errors(text, "plan"))
 
-    def test_empty_scope_override_still_fails(self):
-        text = PLAN_HALF_ZH.replace("| robo-app |", "| robo-server |").replace(
-            "**仓库**：robo-app ", "**仓库**：robo-app ｜ **范围例外**：<原因> "
-        )
-        assert any("not the header's" in e for e in _errors(text, "plan"))
+    def test_multi_repo_header_accepts_chinese_separator(self):
+        text = PLAN_HALF_ZH.replace("**仓库**：robo-app", "**仓库**：robo-server、robo-app")
+        assert not any("header's" in e for e in _errors(text, "plan"))
+
+    def test_listed_repo_without_rows_warns(self):
+        text = PLAN_HALF_ZH.replace("**仓库**：robo-app", "**仓库**：robo-app, robo-server")
+        assert _errors(text, "plan") == []
+        assert any("'robo-server' but no Code Map row" in w for w in _warnings(text, "plan"))
 
     def test_code_map_row_without_repo_fails(self):
         text = PLAN_HALF_ZH.replace("| robo-app |", "|  |")

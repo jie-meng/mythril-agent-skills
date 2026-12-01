@@ -1,8 +1,9 @@
 ---
 name: fullstack-express
 description: >
-  Runs a small one-repo change end to end in a multi-repo fullstack
-  workspace — fix, small feature, or small refactor — with ONE record
+  Runs a lightweight change end to end in a fullstack workspace — fix,
+  small feature, or small refactor, in one repo or several — with ONE
+  record
   instead of the four planning documents: requirements, root cause or
   current state, approach with a mermaid diagram, success criteria, code
   map, verification. One confirmation (record + review before coding —
@@ -14,16 +15,19 @@ description: >
   this", "快速流程", "走快速流程", "小需求", "小修复"; inside a fullstack
   workspace (fullstack.json at the root) also "fix this", "直接修", "这里不对",
   "quick fix", "验收通过" — outside one, those are ordinary requests, not this
-  skill. Multi-repo, contract, or schema work goes to fullstack-propose.
+  skill. Contract, schema, or complex work goes to fullstack-propose.
 license: Apache-2.0
 ---
 
 # Fullstack Express
 
-A small change still deserves a record — what was asked, why, how, and
-how it was proven — but not four documents, a plan review, and a separate
-implement step. This skill takes one small change from request to a
-reviewed commit in one session, writing a single document as it goes:
+Express is the **lightweight** path. A change that is not complex still
+deserves a record — what was asked, why, how, and how it was proven — but
+not four documents, repeated plan-review and code-review rounds, and a
+separate implement step. This skill takes such a change — in one repo or
+across several — through a quick record, implementation, one review, and
+commits in one session, then hands it to archive after acceptance. It
+writes a single document as it goes:
 
 ```text
 <docs-dir>/changes/<type>/<work-name>/
@@ -72,29 +76,30 @@ the workspace `AGENTS.md` summarize them and point here.
    established. A `feat` or `refactor`: what should change is specified;
    at most one or two small design choices remain, and the confirmation
    card settles them.
-2. **One repo.**
-3. **No contract change** — no cross-repo interface, persisted data /
+2. **No contract change** — no cross-repo interface, persisted data /
    schema / migration, or API consumed outside the repo changes shape.
-   Changing behavior *behind* an existing interface is fine.
-4. **Small** — a reviewer reads the diff in one sitting. As a guide: at
-   most ~5 production files and ~150 changed production lines; tests do
-   not count.
-5. **No active owner** — the code is not owned by an active work item
+   Changing behavior *behind* an existing interface is fine — in as many
+   repos as the change needs.
+3. **Light** — one review reads the whole diff, across every repo, in one
+   sitting, and one diagram explains it. As a guide: about ~5 production
+   files and ~150 changed production lines per repo; tests do not count.
+4. **No active owner** — the code is not owned by an active work item
    (Step 1). An archived owner does not block.
+
+The number of repos is not a condition: a light change that touches two
+or three repos (a backend fix plus the matching frontend tweak, the same
+rename in several services) stays here. What sends work to
+`fullstack-propose` is complexity — a contract the repos must agree on
+and change in order, a design that needs a plan review, or a diff too
+large for one review.
 
 Any condition fails → recommend `fullstack-propose` and stop. An explicit
 user request wins either way ("走快速流程", "开个正式工作项").
 
-**Check "One repo" before anything is written** — at Step 2, from the
-files the change will touch, not at the end. If it spans more than one
-repo, the Step 3 card is replaced by a single question: switch to
-`fullstack-propose` (recommended; nothing is lost), or stay on express.
-Only the user's explicit answer to that question keeps a multi-repo change
-here; then put their words in the record header as
-`**Scope override**: <reason>` / `**范围例外**：<原因>` (a one-repo record
-has no such field). `record_lint` then reports the extra repos as WARN
-instead of ERROR. A vague "go ahead" to a different question is not an
-override. Contract changes and size remain separate conditions.
+**Several repos** — every per-repo step (git preflight, branch, tests,
+commit, push, PR) runs once per repo, in the order the record lists them
+(a callee before its caller when one depends on the other). The feature
+branch has the same name in every repo.
 
 | Type | When | Second section | The criterion it must carry |
 |------|------|----------------|-----------------------------|
@@ -163,12 +168,12 @@ Never explain *what*. Keep existing comments unless their lines go.
 
 Reuse the session. When the conversation already established the cause or
 the exact change, do not investigate again — put it on the Step 3 card.
-Otherwise investigate the minimum, inline: the repo's `AGENTS.md`, then
-`python3 SKILL_PATH/scripts/graphify_check.py <repo>` (`EXISTS` →
-`graphify query` before reading files), then the source.
+Otherwise investigate the minimum, inline, per repo involved: its
+`AGENTS.md`, then `python3 SKILL_PATH/scripts/graphify_check.py <repo>`
+(`EXISTS` → `graphify query` before reading files), then the source.
 
-List the repos the change will touch. More than one → the "One repo"
-question in *When Express Applies*, before Step 3.
+List the repos the change will touch — they become the card's `Repos:`
+line and the record header.
 
 A `fix` whose cause is still not established after a short look → the
 **debugger** subagent when the host has one; if it stays unknown, stop
@@ -183,15 +188,16 @@ archived `changes/<type>/<name>/` → add `-v2`) and the feature branch name
 (`<type>/<JIRA-KEY>/<Title-Hyphenated>` with a Jira key,
 `<type>/<Title-Hyphenated>` without).
 
-**Git preflight** — read the code repo's state before showing the card
-(read-only apart from `git fetch`):
+**Git preflight** — read each code repo's state before showing the card
+(read-only apart from `git fetch`); run it once per repo:
 
 ```bash
 python3 SKILL_PATH/scripts/git_preflight.py <repo> --target <feature-branch>
 ```
 
 - `VERDICT=BLOCKED` (a rebase / merge in progress, conflicts, detached
-  HEAD) → STOP: say which, in one line; nothing is written.
+  HEAD) in any repo → STOP: say which repo and why, in one line; nothing
+  is written.
 - `VERDICT=NO_GIT` → no branch, commit, or PR for this repo; the review
   uses the changed-file list (Step 5).
 - `DEFAULT_BRANCH` is the repo's real default branch — never assume
@@ -204,9 +210,11 @@ Then show the card:
 
 ```
 Express (<type>) — <one-line title>
-  Repo:    robo-server/          Default branch: main
-  Git:     on main, clean, 3 behind origin (pulled after you confirm)
-  Commit:  fix/Voice-Empty-Playback → PR   (or: main directly — trunk)
+  Repos:   robo-server/          Default branch: main
+           robo-app/             Default branch: develop
+  Git:     robo-server — on main, clean, 3 behind origin (pulled after you confirm)
+           robo-app — on develop, clean
+  Commit:  fix/Voice-Empty-Playback → one PR per repo   (or: default branch directly — trunk)
   Cause:   <one line with the evidence anchor>   (feat/refactor: "Now: …")
   Change:  <one or two lines — the smallest change>
   Not included: <…, or "—">
@@ -227,14 +235,16 @@ Never settle one by assumption, and never move it to "Not included" to
 avoid asking. An open decision found later — while writing the record or
 implementing — stops the run the same way, in every mode.
 
-The `Git:` line states the preflight in plain words: the current branch,
-clean or `N uncommitted files (a.py, b.py, …)` from `DIRTY_FILES`, and how
-far behind its remote it is.
+`Repos:` and `Git:` have one line per repo. The `Git:` line states the
+preflight in plain words: the current branch, clean or `N uncommitted
+files (a.py, b.py, …)` from `DIRTY_FILES`, and how far behind its remote
+it is.
 
 Then ask in ONE prompt — the host's choice prompt when it has one (e.g.
 `AskUserQuestion`, several questions in one call), the recommended option
 first; otherwise numbered lists in one text message. Always questions 1
-and 2; questions 3 and 4 only when the preflight's `ISSUES` names them:
+and 2 (question 2 answers for every repo); questions 3 and 4 only when a
+repo's preflight `ISSUES` names them, asked per repo and naming it:
 
 **1. Record and review**
 
@@ -304,8 +314,8 @@ Traceless fix → skip to Step 5.
 
 1. Read `references/template-record.<lang>.md` and
    `references/MERMAID-RULES.md`, then write `record.md` from the header
-   through the Code Map: the header with the repo (`**Repo**` /
-   `**仓库**` — the scope the user approves), requirements verbatim, root cause / current
+   through the Code Map: the header with the repos (`**Repos**` /
+   `**仓库**`, comma-separated — the scope the user approves), requirements verbatim, root cause / current
    state, approach with **Not included**, the diagram, success criteria,
    and the files you plan to touch — the card, written down.
 2. **The smallest change that meets the requirements.** For a `fix`, the
@@ -335,8 +345,8 @@ been touched yet:
 
 ```
 Plan ready for review: /abs/path/to/<docs-dir>/changes/<type>/<name>/record.md
-  Repo:     <repo>   Branch: <feature branch | <default> (trunk) | <current> (existing branch)>
-  Files:    <repo-relative path> — <one line>   (one line per Code Map row)
+  Repos:    <repo>, <repo>   Branch: <feature branch | <default> (trunk) | <current> (existing branch)>
+  Files:    <repo>/<repo-relative path> — <one line>   (one line per Code Map row)
   Approach: <one line>
   Criteria: SC1 <…>; SC2 <…>
   Not included: <…, or "—">
@@ -345,7 +355,7 @@ Plan ready for review: /abs/path/to/<docs-dir>/changes/<type>/<name>/record.md
 Read it and reply "go" / "可以，开始实现" to implement, or tell me what to change.
 ```
 
-The `Repo:` and `Files:` lines are the scope the user approves — never
+The `Repos:` and `Files:` lines are the scope the user approves — never
 leave them out; they come from the record's header and Code Map.
 
 - **Approved** → Step 5. Add nothing to the record for the approval.
@@ -358,8 +368,8 @@ leave them out; they come from the record's header and Code Map.
 
 ## Step 5 — Branch and Implement
 
-1. **Git** in the code repo, applying the Step 3 answers in this order
-   (`<default>` is the preflight's `DEFAULT_BRANCH`):
+1. **Git** in each code repo, applying the Step 3 answers in this order
+   (`<default>` is that repo's preflight `DEFAULT_BRANCH`):
    1. Uncommitted changes: stash → `git stash push -u -m
       "fullstack-express: <work-name>"`; "belong to this change" → leave
       them.
@@ -376,34 +386,37 @@ leave them out; they come from the record's header and Code Map.
 
    `ON_TARGET=true` → none of this; continue on that branch. Never branch
    the docs repo.
-2. **Inside the repo**: read its `AGENTS.md` (binding) and `README.md`;
+2. **Inside each repo**: read its `AGENTS.md` (binding) and `README.md`;
    `python3 SKILL_PATH/scripts/repo_skills.py <repo>` and read the
    `SKILL.md` of each matching repo skill; find the test command — the
    documented one, else `tests: unknown` (a test layout but no documented
    command) or `tests: none`. Never run a guessed test command.
 3. **Implement** the approach and nothing else. `fix` → add a regression
-   test that fails without the fix whenever the repo has tests; `feat` →
+   test that fails without the fix in each repo that has tests; `feat` →
    tests for the new behavior; `refactor` → do not change existing
    assertions. A test that proves a criterion exercises the real
    boundary, never a mock of it.
-4. Run lint → type-check → tests → build as the repo supports, keeping
+4. Run lint → type-check → tests → build as each repo supports, keeping
    only the summary and failures. No long-running servers or open ports.
-5. `git add` the change. Not a repo with git → stage nothing; the review
-   uses the changed-file list.
+5. `git add` the change in each repo. Not a repo with git → stage
+   nothing; the review uses the changed-file list.
 
-**Escalate mid-way.** When a condition stops holding — a second repo, a
-contract change, the diff outgrowing "small", a cause that turns out to be
-different — stop and say so in one line. Recommend `fullstack-propose`: it
+**Escalate mid-way.** When a condition stops holding — a contract change,
+the diff outgrowing "light", a cause that turns out to be different —
+stop and say so in one line. A repo the card did not list is not by
+itself a reason: show the corrected card (record mode: add it to the
+header and Code Map first) and continue once the user confirms. Recommend `fullstack-propose`: it
 folds `record.md` into the four documents in the same directory, and the
-uncommitted code stays on the branch for it (on `<default>` in trunk mode:
+uncommitted code stays on the branches for it (on `<default>` in trunk mode:
 say so — `fullstack-apply` branches with `git checkout -b`, which carries
 the uncommitted code over). A changed cause that keeps
-the change small → show the corrected card again (record mode: rewrite
+the change light → show the corrected card again (record mode: rewrite
 Root Cause and Approach and re-run the Step 4 gates first).
 
 ## Step 6 — Independent Review
 
-Delegate to a fresh **code-reviewer** subagent, mode per-repo. Its brief:
+Delegate to ONE fresh **code-reviewer** subagent — the whole change,
+every repo in one review. Its brief:
 
 - record mode: the work-dir path and "this is an express item:
   `record.md` is the plan — its Success Criteria and Approach are the
@@ -414,7 +427,9 @@ Delegate to a fresh **code-reviewer** subagent, mode per-repo. Its brief:
 - the acceptance line "the change meets every SC and nothing else changes
   behavior" (for `refactor`: "behavior is unchanged"), plus in record
   mode "and `record.md`'s Approach and diagram match the diff";
-- the repo path — it runs `git diff --cached` itself.
+- every repo path — it runs `git diff --cached` in each itself; with
+  several repos, add "check that the repos' changes agree with each
+  other — the same names, values, and assumptions on both sides".
 
 Never self-review when a subagent is available. If the host cannot load
 `code-reviewer`, use any fresh read-only subagent with the agent file as
@@ -437,10 +452,13 @@ Items 1–3 and 8 run in both modes; 4–7 are record mode. A traceless fix
 that came from an active issue closes it with `fullstack-issue-archive`,
 mode `resolved` (pointer: the commit / PR; verification: the test result).
 
-1. **Commit** the code repo in its convention. The body: what changed,
-   why (the cause, with its evidence anchor), how it was verified, and in
-   record mode the record's path. In a traceless fix this body is the
-   only record — never trim it to a subject line.
+Items 1–3 run once per repo, in the record's repo order.
+
+1. **Commit** each code repo in its convention. The body: what changed,
+   why (the cause, with its evidence anchor), how it was verified, in
+   record mode the record's path, and with several repos the other repos
+   this change spans. In a traceless fix this body is the only record —
+   never trim it to a subject line.
 2. **Push** (`git push -u origin HEAD`; skip a repo without git). Straight
    to `<default>`: rejected because the remote moved → stop and ask
    (offer `git pull --rebase` then push); never force-push.
@@ -459,9 +477,12 @@ mode `resolved` (pointer: the commit / PR; verification: the test result).
      default branch, title from the branch name, body from the repo's PR
      template filled with what you know (the record's requirement, cause,
      change, verification); leave screenshot and unknown-link
-     placeholders as they are. A failure is recorded, not fatal.
-4. **Finish `record.md`**: header commits and PR; the Code Map with the
-   paths actually changed (`git show --name-only`), one file per row;
+     placeholders as they are. With several repos, each PR body links the
+     others (edit the earlier ones once the later URLs exist). A failure
+     is recorded, not fatal.
+4. **Finish `record.md`**: header commits and PRs (`<repo>@<sha>`, one
+   PR URL per repo); the Code Map with the paths actually changed
+   (`git show --name-only` in each repo), one file per row;
    Verification — one row per criterion (`✅` with evidence, `❌`, or
    `⚠️` when only an unrun test could prove it; untested is never `✅`),
    the test line, the review rounds with verdicts, **Left open**; a dated
@@ -481,7 +502,7 @@ mode `resolved` (pointer: the commit / PR; verification: the test result).
    `<docs-dir>/issues/`): close it with `fullstack-issue-archive`, mode
    `proposed`, pointing at this work directory; the record's **Source**
    names the issue's archive path.
-8. **`graphify update`** in the repo when `graphify_check.py` reports
+8. **`graphify update`** in each repo where `graphify_check.py` reports
    `EXISTS`.
 
 ## Report — and stop for acceptance
@@ -489,8 +510,9 @@ mode `resolved` (pointer: the commit / PR; verification: the test result).
 Traceless fix:
 
 `Branch:` is the feature branch, `<default> (trunk)`, or `<current>
-(existing branch)`. A stash adds a line:
-`Stashed: "fullstack-express: <work-name>" — git stash pop to restore`.
+(existing branch)`. One `Repo:` line per repo. A stash adds a line per
+stashed repo:
+`Stashed: <repo> "fullstack-express: <work-name>" — git stash pop to restore`.
 
 ```
 Express <type> (no record): <one sentence, plain words>
@@ -527,14 +549,17 @@ several candidates → ask). Read `record.md` only.
 
 1. Smallest fix for what was reported. Still inside the conditions above?
    If not, escalate (Step 5). A new ask (a rule, a copy change) inside the
-   same repo and scope → append the next `REQ<n>` verbatim with its
-   `SC<n>`; anything else is its own item.
-2. Same branch — the record's **Branch**. First the preflight with
+   same scope → append the next `REQ<n>` verbatim with its `SC<n>` (a repo
+   not yet in the header → add it there and to the Code Map); anything
+   else is its own item.
+2. Same branch — the record's **Branch**, in each repo the round touches.
+   First the preflight with
    `--target <that branch>` (trunk: `--target <default> --pull`, so the
    round starts from the latest default branch); `BLOCKED` → stop; any
    other issue → ask the matching Step 3 git question. Then implement
    (Step 5, items 2–5) → review (Step 6, quoting the new or affected
-   criteria) → commit and push (the open PR picks it up).
+   criteria) → commit and push (the open PRs pick it up; a newly added
+   repo gets its own PR, linked to the others).
 3. Update `record.md` in the same pass: a dated Change Log entry, the new
    review round, Verification rows it changed, Code Map rows for new
    files, and Approach / diagram rewritten if they stopped being true.
@@ -549,8 +574,9 @@ straight to `fullstack-archive` — it records the acceptance itself.
 
 ## Guardrails
 
-- One repo, no contract change, small — or it is a planned work item.
-  Escalate the moment a condition breaks; never stretch express to fit.
+- Lightweight: no contract change, one review, one diagram — or it is a
+  planned work item. The number of repos alone never decides it. Escalate
+  the moment a condition breaks; never stretch express to fit.
 - Record mode is recommended and never skipped on your own: traceless
   happens only when the user picks it. Review mode is recommended too:
   going straight through happens only when the user picks it, and open

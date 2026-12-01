@@ -13,15 +13,15 @@
   门禁输出等），这些留在会话里。
 - **图要让人一眼看懂。** 一张图、不超过约 12 个节点；节点用真实的函数名 /
   文件名；用 `classDef` 把改动点标出来。画图前读 `references/MERMAID-RULES.md`。
-- 不要自行添加 `**范围例外**：<原因>`：只有用户明确选择让多仓改动留在 express 时才写（见 SKILL.md「适用条件」）。
+- **仓库**：列出本次改动涉及的所有仓库，用逗号分隔，按修改和提交顺序（被调用方在调用方之前）；代码地图的每一行都必须属于其中一个仓库。
 - 按类型写第二节的标题：`fix` → `## 根因`；`feat` / `refactor` → `## 现状`。
 
 ````markdown
 # <一句话标题，人话>
 
-**类型**：<fix | feat | refactor> ｜ **形式**：express ｜ **仓库**：<repo> ｜ **分支**：<功能分支 | <default>（trunk） | <current>（已有分支）>
+**类型**：<fix | feat | refactor> ｜ **形式**：express ｜ **仓库**：<repo>[, <repo>] ｜ **分支**：<功能分支 | <default>（trunk） | <current>（已有分支）>
 **来源**：<对话 YYYY-MM-DD | Jira KEY | issues/archive/<name>/ | 前序工作项路径>
-**创建**：<YYYY-MM-DD> ｜ **提交**：<sha，多个用逗号> ｜ **PR**：<url | —>
+**创建**：<YYYY-MM-DD> ｜ **提交**：<sha；多仓时每个写成 <repo>@<sha>，用逗号分隔> ｜ **PR**：<url，每个仓库一个 | —>
 
 ## 需求原文
 

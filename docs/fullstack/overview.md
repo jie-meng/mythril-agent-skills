@@ -70,7 +70,7 @@ field** — no text field to keep in sync, one `mv` to archive.
 
 The honest tradeoff: for a small change the four documents are ceremony,
 so a bug whose root cause is already known, or a small feature or
-refactor — one repo, small, no contract or schema change — runs as an
+refactor — light, no contract or schema change, in one repo or several — runs as an
 **express** item instead: `fullstack-express` writes one `record.md`
 (requirements, approach with a diagram, criteria, Code Map, verification),
 implements it with one independent code review, and waits for the user's

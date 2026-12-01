@@ -19,16 +19,16 @@ Writing rules:
   at most; nodes named after real functions / files; mark the changed
   nodes with a `classDef`. Read `references/MERMAID-RULES.md` before
   drawing.
-- Never add `**Scope override**: <reason>` on your own: only when the user explicitly kept a multi-repo change on express (SKILL.md, *When Express Applies*).
+- **Repos**: every repo the change touches, comma-separated, in the order they are changed and committed (a callee before its caller); every Code Map row is in one of them.
 - Title the second section by type: `fix` → `## Root Cause`;
   `feat` / `refactor` → `## Current State`.
 
 ````markdown
 # <one-line title, plain words>
 
-**Type**: <fix | feat | refactor> | **Form**: express | **Repo**: <repo> | **Branch**: <feature branch | <default> (trunk) | <current> (existing branch)>
+**Type**: <fix | feat | refactor> | **Form**: express | **Repos**: <repo>[, <repo>] | **Branch**: <feature branch | <default> (trunk) | <current> (existing branch)>
 **Source**: <conversation YYYY-MM-DD | Jira KEY | issues/archive/<name>/ | predecessor path>
-**Created**: <YYYY-MM-DD> | **Commits**: <sha, comma-separated> | **PR**: <url | —>
+**Created**: <YYYY-MM-DD> | **Commits**: <sha, or <repo>@<sha> per repo, comma-separated> | **PR**: <url, one per repo | —>
 
 ## Original Requirements
 

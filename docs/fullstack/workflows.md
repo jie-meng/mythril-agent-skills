@@ -112,13 +112,14 @@ feature, fix, or refactor.
   no separate "mode". A follow-up never re-runs the plan review; a
   requirement added mid-implementation is appended as the next `REQ` and
   covered by the code review.
-- Small one-repo changes do not come here — see Express below.
+- Lightweight changes (in one repo or several) do not come here — see Express below.
 
-## Express — a small change with one record
+## Express — a lightweight change with one record
 
 **Use when** a bug's root cause is established, or a small feature or
-refactor is specified — one repo, small, no contract / schema change, no
-active owner.
+refactor is specified — light enough for one review, no contract / schema
+change, no active owner. The number of repos does not matter: each repo
+gets its own git steps and PR on the same branch name.
 
 - One confirmation, then: `record.md` (requirements, root cause or current
   state, approach with a mermaid diagram, Success Criteria, Code Map) →
@@ -176,7 +177,7 @@ path.
 | "Review this plan" / "re-review the plan" / "审一下方案" | Propose (review-only re-entry) |
 | "This needs validation first" / "I'm not sure X is feasible" | Propose (deep mode) |
 | "Implement it" / "Continue the work" | Apply |
-| A root-caused bug, a small feature or refactor, one repo — "直接修" / "走快速流程" / "just fix it" | Express |
+| A root-caused bug, a small feature or refactor, in one repo or several — "直接修" / "走快速流程" / "just fix it" | Express |
 | Feedback on an express item under acceptance / "验收通过" | Express |
 | "It's done" / "Ship it" / "Merged" / "验收通过，归档" | Archive |
 | "Reorganize this old docs repo" | Docs migration |

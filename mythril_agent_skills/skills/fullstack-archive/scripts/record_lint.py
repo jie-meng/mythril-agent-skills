@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Lint an express work item's `record.md`, or tell a work item's kind.
 
-An express work item is a small one-repo change tracked by a single
+An express work item is a lightweight change — in one repo or several —
+tracked by a single
 document, `record.md`, instead of the four documents of a planned work
 item (`analysis.md`, `plan.md`, `progress.md`, `review.md`). Both kinds
 live under `changes/<type>/<name>/` and are archived the same way; the
@@ -20,11 +21,11 @@ directory with both means the fold did not finish.
 
 Stages (what must already be true):
 
-- `plan` — before the code is written: a header naming the one repo the
-  change touches (`**仓库**：` / `**Repo**:`), Original Requirements (REQ
+- `plan` — before the code is written: a header naming the repos the
+  change touches (`**仓库**：` / `**Repos**:`, comma-separated), Original Requirements (REQ
   ids), Root Cause / Current State, Approach with a mermaid diagram or a
   written exemption, Success Criteria (SC ids), and a Code Map with at
-  least one row, every row in that same repo.
+  least one row, every row in one of those repos.
 - `done` — after the code is committed (and again at archive time):
   everything in `plan`, plus valid Code Map rows, a Verification row for
   every criterion with no `❌`, a closing code-review verdict, a dated
@@ -114,22 +115,15 @@ PLACEHOLDER_PATH_RE = re.compile(
     r"^(?:—|-+|<[^\n>]*>|\{\{?[^\n}]*\}?\}|待定|TBD)$", re.IGNORECASE
 )
 
-# `**仓库**：robo-app` / `**Repo**: robo-app` in the header line(s) above
-# the first `##` section; the value runs to the next `｜` / `|` field
-# separator. The repo is how the user sees the change's scope.
+# `**仓库**：robo-app, robo-server` / `**Repos**: robo-app` in the header
+# line(s) above the first `##` section; the value runs to the next `｜` /
+# `|` field separator and lists one or more repos, comma-separated. The
+# repos are how the user sees the change's scope.
 REPO_FIELD_RE = re.compile(
-    r"\*\*\s*(?:仓库|Repo(?:sitory)?)\s*\*\*\s*[:：]\s*([^｜|\n]*)",
+    r"\*\*\s*(?:仓库|Repo(?:sitor(?:y|ies)|s)?)\s*\*\*\s*[:：]\s*([^｜|\n]*)",
     re.IGNORECASE,
 )
-
-# `**Scope override**: <reason>` / `**范围例外**：<原因>` in the header: the
-# user explicitly chose to keep a multi-repo change on the express form
-# after being told it exceeds the one-repo rule. It downgrades the
-# cross-repo finding to a WARN; an empty or placeholder value does not count.
-SCOPE_OVERRIDE_RE = re.compile(
-    r"\*\*\s*(?:范围例外|Scope\s+override)\s*\*\*\s*[:：]\s*([^｜|\n]*)",
-    re.IGNORECASE,
-)
+REPO_SPLIT_RE = re.compile(r"[,，、;；]")
 
 STAGES = ("plan", "done")
 
@@ -245,7 +239,7 @@ def normalize_repo(value: str) -> str:
 
 
 def parse_header_repo(text: str) -> str | None:
-    """Return the header's repo value (possibly empty), or None when absent.
+    """Return the header's raw repo value (possibly empty), or None when absent.
 
     Only the header — the text above the first `##` section — is searched,
     so a "Repo:" mention in the body never counts.
@@ -258,49 +252,49 @@ def parse_header_repo(text: str) -> str | None:
     return normalize_repo(field.group(1))
 
 
-def parse_scope_override(text: str) -> str | None:
-    """Return the header's scope-override reason, or None when absent/empty."""
-    match = HEADING_RE.search(text)
-    header = text[: match.start()] if match else text
-    field = SCOPE_OVERRIDE_RE.search(header)
-    if field is None:
+def parse_header_repos(text: str) -> list[str] | None:
+    """Return the header's repos in order, or None when the field is absent."""
+    raw = parse_header_repo(text)
+    if raw is None:
         return None
-    reason = field.group(1).strip()
-    if not reason or reason.startswith("<") or PLACEHOLDER_PATH_RE.match(reason):
-        return None
-    return reason
+    repos = [normalize_repo(part) for part in REPO_SPLIT_RE.split(raw)]
+    return [repo for repo in repos if repo]
 
 
 def _check_repo_scope(text: str, rows: list[dict[str, str]] | None) -> list[Finding]:
-    """The header names one repo, and every Code Map row stays inside it."""
+    """The header names the repos, and every Code Map row is in one of them."""
     findings: list[Finding] = []
-    repo = parse_header_repo(text)
-    if repo is None:
+    repos = parse_header_repos(text)
+    if repos is None:
         findings.append(
             Finding(
                 "ERROR",
-                "the header names no repo — add '**仓库**：<repo>' / "
-                "'**Repo**: <repo>' to the line under the title; it is how "
-                "the user sees the change's scope",
+                "the header names no repo — add '**仓库**：<repo>[, <repo>]' / "
+                "'**Repos**: <repo>[, <repo>]' to the line under the title; it "
+                "is how the user sees the change's scope",
             )
         )
-    elif repo.startswith("<"):
+        return findings
+    if any(repo.startswith("<") for repo in repos):
         findings.append(
             Finding(
                 "WARN",
-                f"the header's repo still holds a template placeholder: {repo}",
+                "the header's repos still hold a template placeholder: "
+                + ", ".join(repos),
             )
         )
-    elif not repo or PLACEHOLDER_PATH_RE.match(repo):
+        return findings
+    if not repos or all(PLACEHOLDER_PATH_RE.match(repo) for repo in repos):
         findings.append(
             Finding(
                 "ERROR",
-                f"the header's repo is empty or a placeholder ({repo or 'empty'}) "
-                "— name the repo the change touches",
+                f"the header's repo is empty or a placeholder "
+                f"({', '.join(repos) or 'empty'}) — name the repos the change "
+                "touches",
             )
         )
-        repo = None
-    override = parse_scope_override(text)
+        return findings
+    used: set[str] = set()
     for row in rows or []:
         row_repo = normalize_repo(row["repository"])
         if not row_repo or row_repo in ("—", "-"):
@@ -311,25 +305,25 @@ def _check_repo_scope(text: str, rows: list[dict[str, str]] | None) -> list[Find
                     "repository column",
                 )
             )
-        elif repo and not repo.startswith("<") and row_repo != repo:
-            if override:
+        elif row_repo not in repos:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"Code Map row '{row['path']}' is in repo '{row_repo}', "
+                    f"not one of the header's ({', '.join(repos)}) — add it to "
+                    "the header's repos so the user sees the full scope",
+                )
+            )
+        else:
+            used.add(row_repo)
+    if rows:
+        for repo in repos:
+            if repo not in used:
                 findings.append(
                     Finding(
                         "WARN",
-                        f"Code Map row '{row['path']}' is in repo '{row_repo}', "
-                        f"not the header's '{repo}' — kept on the express form "
-                        f"by the user's scope override: {override}",
-                    )
-                )
-            else:
-                findings.append(
-                    Finding(
-                        "ERROR",
-                        f"Code Map row '{row['path']}' is in repo '{row_repo}', "
-                        f"not the header's '{repo}' — an express item touches "
-                        "one repo; a second one means fullstack-propose (or, "
-                        "if the user explicitly chose express anyway, record "
-                        "'**Scope override**: <their words>' in the header)",
+                        f"the header lists repo '{repo}' but no Code Map row "
+                        "is in it — drop it from the header or add its files",
                     )
                 )
     return findings
