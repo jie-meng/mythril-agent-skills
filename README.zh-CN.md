@@ -83,6 +83,8 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 - **示例：** 帮我在移动端测试一下 http://localhost:3000
 - **依赖：** `node` >= 18、`npm`（用于内置 Playwright 工具箱）
 
+</details>
+
 <details>
 <summary><b>Git & GitHub</b></summary>
 <br>
@@ -350,14 +352,14 @@ init 还会建立 `.claude/skills` → `.agents/skills` 链接。它只管理自
 
 **[Fullstack Apply](./mythril_agent_skills/skills/fullstack-apply/)**
 
-在多仓库全栈工作区中实现已规划的工作项。按依赖顺序逐仓库实现，委派给工作区 Agent，对照方案的 Success Criteria 审查，创建 PR，并收尾工作跟踪文档。每一轮改动代码——包括实现完成后追加的修复——都会更新 Code Map，并就四份文档各自的结论作出声明。只涉及一个仓库的小改动交给 `fullstack-express`。
+在多仓库全栈工作区中实现已规划的工作项。按依赖顺序逐仓库实现，委派给工作区 Agent，对照方案的 Success Criteria 审查，创建 PR，并收尾工作跟踪文档。每一轮改动代码——包括实现完成后追加的修复——都会更新 Code Map，并就四份文档各自的结论作出声明。轻量改动——已理解清楚、规模小、不改契约，涉及一个或多个仓库都可以——交给 `fullstack-express`。
 
 - **示例：** 帮我在工作区里做这个 Jira 卡
 - **依赖：** 工作区需先通过 `fullstack-init` 初始化；先由 `fullstack-propose` 规划
 
 **[Fullstack Express](./mythril_agent_skills/skills/fullstack-express/)**
 
-一个 skill 跑完只涉及一个仓库的小改动——根因已查清的 fix、小功能或小重构——不写四份规划文档、不做方案审查，但仍然留下记录。确认一次后，它在 `changes/<type>/<name>/` 下写一份 `record.md`（需求原文、根因或现状、带 mermaid 图的方案、成功标准、代码地图），实现、做一次独立代码审查、提交并开 PR，再把验证结果补进记录。之后工作项停在「待验收」：测试中发现的问题在同一流程里修；你验收通过后，由 `fullstack-archive` 像其他工作项一样归档。确认时会让你选择留记录（推荐）还是无痕修复——无痕修复只留提交信息，相当于原来的 quick fix。跨仓库、改契约或 schema 的改动升级到 `fullstack-propose`，它会把 record 并入四份文档。
+一个 skill 跑完一次轻量改动——根因已查清的 fix、小功能或小重构，涉及一个或多个仓库都可以——不写四份规划文档，也不做多轮方案审查和代码审查，但仍然留下记录。确认一次后，它在 `changes/<type>/<name>/` 下写一份 `record.md`（需求原文、根因或现状、带 mermaid 图的方案、成功标准、代码地图）。默认随后停下，给出 record 的本地文件路径供你审阅，你同意后才开始写代码；也可以选择一口气做完。无论哪种方式，需求里没定下来的决定都会停下来问你，绝不自行假设。接着它实现改动、做一次独立代码审查、提交并开 PR，再把验证结果补进记录。之后工作项停在「待验收」：测试中发现的问题在同一流程里修；你验收通过后，由 `fullstack-archive` 像其他工作项一样归档。确认时会让你选择留记录（推荐）还是无痕修复——无痕修复只留提交信息，相当于原来的 quick fix。同一次确认还会问提交到哪里：开功能分支并提 PR，或者直接提交到默认分支（适合 trunk-based 团队）；推荐项来自工作区根目录 `fullstack.json` 的 `express_commit_target`（`branch` 或 `trunk`）。仓库数量不影响走哪条路：跨多个仓库的改动会在每个仓库用同一个分支名执行各自的 git 步骤，每个仓库开一个互相链接的 PR，并由一次审查覆盖所有仓库。需要升级到 `fullstack-propose` 的是复杂度——改契约或 schema，或者改动大到一次审查读不完——propose 会把 record 并入四份文档。
 
 - **示例：** 根因已经清楚了，直接修；走快速流程：设置页默认字号改成 16
 - **依赖：** 工作区需先通过 `fullstack-init` 初始化
@@ -516,7 +518,7 @@ skills-clean-cache --repos  # 交互式：选择要删除的仓库
 | `fullstack-issue-archive` | 把 issue 移入 issues/archive/ 关闭——proposed / resolved / wontfix / merged |
 | `fullstack-propose` | 规划工作项 + Success Criteria；先验证未知项（spike）；交付前经独立方案审查 |
 | `fullstack-apply` | 在全栈工作区中实现已规划的工作项 |
-| `fullstack-express` | 一份 record.md 跑完单仓库小改动（fix / feat / refactor），再等用户验收 |
+| `fullstack-express` | 一份 record.md 跑完轻量改动（fix / feat / refactor，可跨仓库），再等用户验收 |
 | `fullstack-archive` | 把已完成工作项归档到 changes/archive/ |
 | `fullstack-docs-migration` | 把旧版文档仓库迁移到 changes/ 结构 |
 
@@ -786,7 +788,7 @@ mythril-agent-skills/
 │       ├── fullstack-issue-archive/ # 关闭 issue（issues/archive/）
 │       ├── fullstack-propose/   # 规划工作项 + 验证未知项
 │       ├── fullstack-apply/     # 实现已规划的工作项
-│       ├── fullstack-express/   # 单仓库小改动，一份记录跑完
+│       ├── fullstack-express/   # 轻量改动，一份记录跑完
 │       ├── fullstack-archive/   # 归档已完成工作项
 │       └── fullstack-docs-migration/ # 迁移旧版文档仓库
 ├── plugins/                     # 单技能插件包装器（symlink 指向 skills/）
