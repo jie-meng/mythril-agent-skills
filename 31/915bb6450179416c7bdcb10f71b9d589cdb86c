@@ -1,0 +1,65 @@
+mythril_agent_skills/shared/mermaid/MERMAID-RULES.md
+  s_e837b6ccf9f417::t_d98f8b71d7b060 179-216,263,267-269,271-272
+mythril_agent_skills/shared/mermaid/mermaid_lint.py
+  s_e837b6ccf9f417::t_3813bf9399b345 91-108,117-118,121-122,175-193,228-232,235-238,387-575,608-634,844-845,849
+mythril_agent_skills/shared/plan/document-templates.md
+  s_e837b6ccf9f417::t_e44b1ae6c3fa87 551,630,670,740
+mythril_agent_skills/skills/fullstack-apply/references/MERMAID-RULES.md
+  s_e837b6ccf9f417::t_e980c5a6d6e0a4 179-216,263,267-269,271-272
+mythril_agent_skills/skills/fullstack-apply/references/template-analysis.en.md
+  s_e837b6ccf9f417::t_5d6687618209d3 25,104
+mythril_agent_skills/skills/fullstack-apply/references/template-analysis.zh.md
+  s_e837b6ccf9f417::t_a1d569270fea2e 26,96
+mythril_agent_skills/skills/fullstack-apply/scripts/mermaid_lint.py
+  s_e837b6ccf9f417::t_968114df70cdb6 91-108,117-118,121-122,175-193,228-232,235-238,387-575,608-634,844-845,849
+mythril_agent_skills/skills/fullstack-brief/SKILL.md
+  s_e837b6ccf9f417::t_620ee4764bae20 238
+mythril_agent_skills/skills/fullstack-brief/references/MERMAID-RULES.md
+  s_e837b6ccf9f417::t_63c55531349b89 179-216,263,267-269,271-272
+mythril_agent_skills/skills/fullstack-brief/scripts/mermaid_lint.py
+  s_e837b6ccf9f417::t_549a9bbc4cdda0 91-108,117-118,121-122,175-193,228-232,235-238,387-575,608-634,844-845,849
+mythril_agent_skills/skills/fullstack-express/SKILL.md
+  s_e837b6ccf9f417::t_1aa867a66ab35a 331-334
+mythril_agent_skills/skills/fullstack-express/references/MERMAID-RULES.md
+  s_e837b6ccf9f417::t_6b6b5c60c4b241 179-216,263,267-269,271-272
+mythril_agent_skills/skills/fullstack-express/references/template-record.en.md
+  s_e837b6ccf9f417::t_98a00a5267600e 60
+mythril_agent_skills/skills/fullstack-express/references/template-record.zh.md
+  s_e837b6ccf9f417::t_e981cb1fef5e24 51
+mythril_agent_skills/skills/fullstack-express/scripts/mermaid_lint.py
+  s_e837b6ccf9f417::t_c3a4343b3a3c96 91-108,117-118,121-122,175-193,228-232,235-238,387-575,608-634,844-845,849
+mythril_agent_skills/skills/fullstack-propose/references/MERMAID-RULES.md
+  s_e837b6ccf9f417::t_6e22f0b6566240 179-216,263,267-269,271-272
+mythril_agent_skills/skills/fullstack-propose/references/spike-mode.md
+  s_e837b6ccf9f417::t_cb416b013901b5 23,97
+mythril_agent_skills/skills/fullstack-propose/references/template-analysis.en.md
+  s_e837b6ccf9f417::t_4363c26ade68c6 25,104
+mythril_agent_skills/skills/fullstack-propose/references/template-analysis.zh.md
+  s_e837b6ccf9f417::t_7ab31fc9e4eaac 26,96
+mythril_agent_skills/skills/fullstack-propose/scripts/mermaid_lint.py
+  s_e837b6ccf9f417::t_564c012e87fe20 91-108,117-118,121-122,175-193,228-232,235-238,387-575,608-634,844-845,849
+mythril_agent_skills/skills/user-journey/SKILL.md
+  s_e837b6ccf9f417::t_5e04872e31243d 138
+mythril_agent_skills/skills/user-journey/references/MERMAID-RULES.md
+  s_e837b6ccf9f417::t_27e57a323b27bd 179-216,263,267-269,271-272
+mythril_agent_skills/skills/user-journey/scripts/mermaid_lint.py
+  s_e837b6ccf9f417::t_90ed29c4b12ab9 91-108,117-118,121-122,175-193,228-232,235-238,387-575,608-634,844-845,849
+tests/skills/test_fullstack_apply.py
+  s_e837b6ccf9f417::t_efa7fb24aafbae 753-863,976-986,1262-1272
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "31915bb6450179416c7bdcb10f71b9d589cdb86c",
+  "prompts": {},
+  "sessions": {
+    "s_e837b6ccf9f417": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c4ae19f4-bed0-492b-8f90-0db6484f61bf",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
