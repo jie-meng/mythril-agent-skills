@@ -1,6 +1,7 @@
 """Cross-file consistency of the fullstack family's routing rules.
 
-The express conditions (a small one-repo change with one record.md) and the
+The express conditions (a light change, in one repo or several, with one
+record.md) and the
 lean-tier conditions are stated in several places — the canonical source
 plus short summaries in other skills and in the generated workspace
 AGENTS.md. Prose duplication drifts silently; these
@@ -51,6 +52,28 @@ class TestExpressConditions:
         text = _workspace_agents_md()
         missing = [term for term in EXPRESS_TERMS if term not in text]
         assert not missing, f"workspace AGENTS.md omits express terms: {missing}"
+
+    def test_repo_count_is_not_an_express_condition(self):
+        """Generated workspace docs must not reintroduce a one-repo limit."""
+        from workspace_init import (
+            _generate_readme_en,
+            _generate_readme_zh,
+            generate_docs_agents_md,
+        )
+
+        assert "number of repos is not a condition" in _read(EXPRESS_CANONICAL)
+        generated = {
+            "workspace AGENTS.md": _workspace_agents_md(),
+            "README (en)": _generate_readme_en("proj", "docs").lower(),
+            "docs AGENTS.md": generate_docs_agents_md("docs").lower(),
+        }
+        for name, text in generated.items():
+            assert "one repo or several" in text, name
+            assert "one-repo" not in text, name
+            assert "; one repo;" not in text, name
+        zh = _generate_readme_zh("proj", "docs")
+        assert "单仓多仓都行" in zh
+        assert "只涉及一个仓库" not in zh
 
     def test_active_owner_blocks_express_everywhere(self):
         for relative in (EXPRESS_CANONICAL, "fullstack-propose/SKILL.md"):

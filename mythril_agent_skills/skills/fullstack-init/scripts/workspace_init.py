@@ -637,7 +637,8 @@ Each work directory contains:
 └── review.md          # Review findings, Evidence table, verdict
 ```
 
-A small one-repo change runs as an **express** item (`fullstack-express`)
+A light change with no contract change — in one repo or several — runs as
+an **express** item (`fullstack-express`)
 instead: the same directory holds a single `record.md` — requirements,
 approach with a diagram, Success Criteria, Code Map, verification, and the
 user's acceptance.
@@ -683,7 +684,7 @@ which path the change takes.
    |---|---|
    | An active work item owns the code — a planned one (its directory holds `plan.md`) | Follow-up on that item (`fullstack-apply`): update the documents the change invalidates (table below) and record a code-review round with a one-line `**文档同步**` / `**Document Sync**` attestation |
    | An active express item owns the code (its directory holds only `record.md`) | Follow-up on that item (`fullstack-express`): one independent code review, then update `record.md` in the same pass (below) |
-   | No active owner (none, or only an archived one) and the change qualifies for **express** — a bug whose root cause is established with evidence, or a specified small feature or refactor; one repo; no cross-repo contract, persisted data / schema, or external API change; small | Express (`fullstack-express`): one `record.md` under `changes/<type>/<name>/` — requirements, approach with a diagram, criteria, Code Map, verification; by default the plan half of `record.md` is shown for review (its file path) before any code — the user may choose to go straight through; open decisions always stop and ask; a regression test where the repo has tests, one independent code review; archived by `fullstack-archive` once the user accepts. The user may choose a traceless fix instead (record recommended): no work item, the commit message carries what changed, why, and how it was verified |
+   | No active owner (none, or only an archived one) and the change qualifies for **express** — a bug whose root cause is established with evidence, or a specified small feature or refactor; in one repo or several; no cross-repo contract, persisted data / schema, or external API change; light enough for one review of the whole diff | Express (`fullstack-express`): one `record.md` under `changes/<type>/<name>/` — requirements, approach with a diagram, criteria, Code Map, verification; by default the plan half of `record.md` is shown for review (its file path) before any code — the user may choose to go straight through; open decisions always stop and ask; a regression test where the repo has tests, one independent code review; archived by `fullstack-archive` once the user accepts. The user may choose a traceless fix instead (record recommended): no work item, the commit message carries what changed, why, and how it was verified |
    | Anything else | Ask whether to open a work item (`fullstack-propose`); never edit silently because "no doc applies". An archived item is never reopened — new work on its scope is a new item |
 
 3. **Keep an active item's documents in step**, in the same pass as the
@@ -1424,8 +1425,8 @@ The skill will:
 ### Small changes — express
 
 A bug whose root cause is already known, or a small feature or refactor —
-one repo, small, no contract or schema change — does not need a plan. Use
-`fullstack-express`:
+in one repo or several, small, no contract or schema change — does not
+need a plan. Use `fullstack-express`:
 
 ```
 > The root cause is clear, just fix it
@@ -1561,7 +1562,8 @@ Every cross-repo work item gets its own directory under
 └── review.md          # Review findings, Evidence table, verdict
 ```
 
-A small one-repo change runs as an **express** item (`fullstack-express`)
+A light change with no contract change — in one repo or several — runs as
+an **express** item (`fullstack-express`)
 instead: the same directory holds a single `record.md` — requirements,
 approach with a diagram, Success Criteria, Code Map, verification, and the
 user's acceptance.
@@ -1659,7 +1661,7 @@ propose 会在 `{docs_dir}/changes/` 下创建工作计划。如果有未知项�
 
 ### 小改动——express 快速流程
 
-根因已经查清的 bug，或者小功能、小重构——只涉及一个仓库、改动小、不改契约和
+根因已经查清的 bug，或者小功能、小重构——单仓多仓都行、改动小、不改契约和
 schema——不需要先出方案，用 `fullstack-express`：
 
 ```
@@ -1782,7 +1784,7 @@ init 只报告，不会覆盖。
 └── review.md          # 审查发现、证据核验表、结论
 ```
 
-只涉及一个仓库的小改动走 **express** 快速流程（`fullstack-express`）：同样的目录里只有
+不改契约的小改动（单仓多仓都行）走 **express** 快速流程（`fullstack-express`）：同样的目录里只有
 一份 `record.md`——需求原文、带图的方案、成功标准、代码地图、验证结果和用户验收。
 
 已完成的工作归档到 `{docs_dir}/changes/archive/YYYY-MM-DD-<type>-<name>/`。
@@ -1869,7 +1871,8 @@ Each work item gets its own subdirectory:
 └── review.md     # Review findings, Evidence table, verdict (append-only)
 ```
 
-A small one-repo change runs as an **express** item (`fullstack-express`)
+A light change with no contract change — in one repo or several — runs as
+an **express** item (`fullstack-express`)
 instead: the same directory holds a single `record.md` — requirements,
 approach with a diagram, Success Criteria, Code Map, verification, and the
 user's acceptance.
