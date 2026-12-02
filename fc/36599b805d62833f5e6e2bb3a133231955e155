@@ -1,0 +1,21 @@
+mythril_agent_skills/skills/fullstack-init/scripts/workspace_init.py
+  s_1bdbc40bf6831a::t_040e2def07dfca 640-641,687,1428-1429,1565-1566,1664,1787,1874-1875
+tests/test_fullstack_rule_consistency.py
+  s_1bdbc40bf6831a::t_9b73deb2b8bb68 3-4,56-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fc36599b805d62833f5e6e2bb3a133231955e155",
+  "prompts": {},
+  "sessions": {
+    "s_1bdbc40bf6831a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "752b9399-dd25-49ce-83c5-8dff6f323adb",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
