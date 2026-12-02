@@ -156,6 +156,11 @@ class TestLeanTierConditions:
         assert not missing, f"{relative} omits lean-tier terms: {missing}"
         assert "external" in text and "api" in text, relative
 
+    def test_propose_never_lowers_the_tier_for_speed(self):
+        text = _read("fullstack-propose/SKILL.md")
+        assert "never lower the tier to answer a wish for speed" in text
+        assert "that choice is theirs, never your\nrecommendation" in text
+
 
 class TestContextBudgetRules:
     """Round 4 rules that keep agent contexts short; pinned against drift."""

@@ -63,6 +63,16 @@ changes who writes and how many review rounds run — never whether checks
 run. If a condition cannot be confirmed, use full. An explicit user request
 for either tier wins.
 
+**Never lower the tier to answer a wish for speed.** The tier follows the
+conditions, not how fast the user wants it: a change that fails a lean
+condition is full, also when the user asks "can it go faster" or "能不能
+快点". Recommend full, name the lean conditions it fails, and say the user
+can still ask for lean explicitly — that choice is theirs, never your
+recommendation. Likewise, never offer to shrink the requirements to fit
+express unless the user asks; when they do, verify that the reduced change
+really meets every express condition (the existing interface accepts the
+values it will be sent) before offering it.
+
 **Modes.** *Standard* when requirements are clear. *Deep (spike)* when
 unknowns need validating first — read `references/spike-mode.md`. Deep mode
 is always full tier and its output IS the final work directory.
