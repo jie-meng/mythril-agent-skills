@@ -176,6 +176,44 @@ A["git checkout #60;branch#62;"]    ← OK — renders "git checkout <branch>"
 
 Linter rule: `raw-angle-tag`.
 
+### 9. Flow top-to-bottom unless the chain is short
+
+Pick the direction from the **longest chain** of nodes (A → B → C … counted
+along the arrows), not from habit:
+
+- **At most 4 nodes in a row** — `flowchart LR` is fine.
+- **5 or more** — use `flowchart TB`. An LR diagram is scaled down to the
+  page width as a whole, so a long horizontal chain shrinks every box
+  until its text cannot be read. TB grows downward instead, and the page
+  scrolls.
+
+When unsure, write `TB`. Branching (`{"condition"}` with two exits) also
+reads better top-to-bottom.
+
+```
+flowchart LR
+    A --> B --> C --> D --> E --> F    ← WARN — 6 boxes squeezed into one row
+flowchart TB
+    A --> B --> C --> D --> E --> F    ← OK
+flowchart LR
+    A --> B --> C                      ← OK — short chain
+```
+
+**Subgraphs.** `direction LR` inside a `subgraph` takes effect only while
+none of the subgraph's nodes is linked to a node outside it. Link one
+(`X --> A` where `A` is inside) and mermaid ignores the subgraph's
+`direction` — it inherits the parent's. To keep a subgraph's own
+direction, link the subgraph id instead (`X --> S`). The same 4-node
+limit applies to any subgraph whose `LR` takes effect.
+
+**This is a warning, not a gate.** The linter prints `WARN: … [wide-lr]`
+but keeps `STATUS=PASS`, so a complex diagram is never blocked. When you
+see it, change only the direction (`LR` → `TB`) and keep the diagram —
+never drop or shrink a diagram to silence it. Keep `LR` only when `TB`
+would plainly read worse, e.g. a deliberate side-by-side comparison.
+
+Linter rule: `wide-lr` (warning).
+
 ## Quick reference — when to quote
 
 | Position | Quote when label contains |
@@ -222,12 +260,16 @@ Output:
 STATUS=PASS|FAIL
 BLOCKS_CHECKED=<N>
 ERROR: <file>:<line>: [<rule>] <message>
+WARN: <file>:<line>: [<rule>] <message>
 ...
 ```
 
+Only `ERROR` lines set `STATUS=FAIL`. `WARN` lines (rule 9) are advice:
+act on them, but they never block.
+
 Exit codes:
-- `0` — all blocks pass
-- `1` — at least one issue detected
+- `0` — no errors (warnings allowed)
+- `1` — at least one error detected
 - `2` — invocation error (no files, missing file)
 
 The gate is mandatory after writing any mermaid-bearing doc. Skipping

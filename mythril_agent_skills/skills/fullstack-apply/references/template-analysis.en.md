@@ -22,7 +22,7 @@ decisions were made. Unlike `plan.md` (an execution checklist),
 ### Architecture (as-is)
 
 ```mermaid
-flowchart LR
+flowchart TB
     A[Component A] --> B[Component B]
     B --> C[Component C]
 ```
@@ -101,7 +101,7 @@ sequenceDiagram
 ## Target Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     A[Component A] --> B[Component B]
     B --> D[New Component D]
     D --> C[Component C]

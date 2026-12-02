@@ -328,9 +328,10 @@ Traceless fix → skip to Step 5.
 3. **The diagram is mandatory** unless the change is pure copy / a
    constant / config, and then the exemption line says why. One diagram,
    ~12 nodes at most, real function and file names, changed nodes marked
-   in their label text when unchanged ones are shown too. No colors or
-   styling unless the user asks (MERMAID-RULES rule 7). More than that
-   does not fit → this is not an express change.
+   in their label text when unchanged ones are shown too. More than that
+   does not fit → this is not an express change. `flowchart TB` unless
+   the longest chain is 4 nodes or fewer (MERMAID-RULES rule 9); no
+   colors or styling unless the user asks (rule 7).
 4. Gates — both must pass before any code is written:
 
    ```bash

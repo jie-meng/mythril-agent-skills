@@ -135,7 +135,7 @@ Co-author with the user:
 2. **Stage list** — 3–7 stages at most for one journey. More than 7 stages indicates two journeys; split them.
 3. **Scope statement** — "From X to Y" — one sentence.
 
-Write Pass A into `JOURNEY.md` (prose + mermaid `flowchart LR` of stages) AND `journey.json` (stages with empty steps). Tell the user: "Skeleton is ready. Open `index.html` — you'll see the seed screens on the canvas. Let's design the real screens next."
+Write Pass A into `JOURNEY.md` (prose + mermaid flowchart of stages — `LR` for up to 4 stages, `TB` for 5 or more) AND `journey.json` (stages with empty steps). Tell the user: "Skeleton is ready. Open `index.html` — you'll see the seed screens on the canvas. Let's design the real screens next."
 
 ### Pass B — Per-Stage Detail
 

@@ -235,7 +235,7 @@ Use this template. Section sizes adapt to depth; keep heading numbering.
 What the product/system does, users, and the problem space. 2-4 paragraphs.
 
 ## 2. Architecture Overview
-Prose + ONE mermaid `graph TD/LR` of major components and boundaries
+Prose + ONE mermaid `graph TD` (LR only for chains of 4 or fewer) of major components and boundaries
 (frontend/api/db/queue/external services). Annotate tech per node.
 
 ## 3. Repositories & Responsibilities

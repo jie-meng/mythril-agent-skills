@@ -20,7 +20,7 @@ Requirements; do not start a second `# Analysis` header):
 <Existing system behavior / architecture / limitations>
 ### Architecture (as-is)
 ```mermaid
-flowchart LR
+flowchart TB
     A[Component A] --> B[Component B]
 ```
 
@@ -94,7 +94,7 @@ summarizing whether the approach works and what was learned.
 
 ## Target Architecture
 ```mermaid
-flowchart LR
+flowchart TB
     A[Component A] --> B[Component B]
 ```
 

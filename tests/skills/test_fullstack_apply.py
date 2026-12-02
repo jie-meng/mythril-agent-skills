@@ -750,6 +750,117 @@ class TestFindRawAngleIssue:
         assert self.func('    A["a < b and c > d"]') is None
 
 
+class TestWideLrChains:
+    """Tests for mermaid_lint.wide_lr_chains and its edge parser."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from mermaid_lint import flowchart_edges, longest_chain, wide_lr_chains
+        self.func = lambda text: wide_lr_chains(text.splitlines())
+        self.edges = flowchart_edges
+        self.chain = longest_chain
+
+    def test_long_lr_chain_flagged_at_header(self):
+        assert self.func("flowchart LR\n    A --> B --> C --> D --> E") == [
+            (0, 5, "")
+        ]
+
+    def test_four_node_lr_chain_ok(self):
+        assert self.func("flowchart LR\n    A --> B --> C --> D") == []
+
+    def test_long_tb_chain_ok(self):
+        assert self.func("flowchart TB\n    A --> B --> C --> D --> E --> F") == []
+
+    def test_rl_and_graph_keyword_flagged(self):
+        assert self.func("graph RL\n    A-->B-->C-->D-->E") == [(0, 5, "")]
+
+    def test_header_without_direction_ok(self):
+        assert self.func("graph\n    A --> B --> C --> D --> E") == []
+
+    def test_not_a_flowchart(self):
+        assert self.func("sequenceDiagram\n    A->>B: hi") == []
+
+    def test_labels_and_shapes_stripped(self):
+        body = [
+            "flowchart LR",
+            '    A["调用方 foo()"] --> B{"条件 (x)"}',
+            '    B -->|"异常 (err)"| C["bar() --> baz"]',
+            "    C -- note --> D((done)):::cls",
+            "    D -.-> E[(db)]",
+        ]
+        assert self.edges(body) == [
+            ("A", "B"), ("B", "C"), ("C", "D"), ("D", "E"),
+        ]
+
+    def test_ampersand_fans_out(self):
+        assert self.edges(["flowchart LR", "    A & B --> C"]) == [
+            ("A", "C"), ("B", "C"),
+        ]
+
+    def test_branching_counts_longest_path(self):
+        body = ["flowchart LR", "    A --> B", "    A --> C --> D --> E"]
+        assert self.chain(self.edges(body)) == 4
+
+    def test_cycle_does_not_recurse_forever(self):
+        assert self.chain([("A", "B"), ("B", "C"), ("C", "A")]) == 3
+
+    def test_isolated_lr_subgraph_in_tb_flagged(self):
+        text = (
+            "flowchart TB\n"
+            '    subgraph S["Group"]\n'
+            "        direction LR\n"
+            "        A --> B --> C --> D --> E\n"
+            "    end\n"
+            "    X --> S"
+        )
+        assert self.func(text) == [(2, 5, "S")]
+
+    def test_linked_lr_subgraph_inherits_tb(self):
+        text = (
+            "flowchart TB\n"
+            "    subgraph S\n"
+            "        direction LR\n"
+            "        A --> B --> C --> D --> E\n"
+            "    end\n"
+            "    X --> A"
+        )
+        assert self.func(text) == []
+
+    def test_isolated_tb_subgraph_in_lr_not_counted(self):
+        text = (
+            "flowchart LR\n"
+            "    subgraph S\n"
+            "        direction TB\n"
+            "        A --> B --> C --> D --> E\n"
+            "    end\n"
+            "    X --> S"
+        )
+        assert self.func(text) == []
+
+    def test_linked_tb_subgraph_in_lr_inherits_lr(self):
+        text = (
+            "flowchart LR\n"
+            "    subgraph S\n"
+            "        direction TB\n"
+            "        A --> B --> C --> D\n"
+            "    end\n"
+            "    X --> A"
+        )
+        assert self.func(text) == [(0, 5, "")]
+
+    def test_nested_subgraph_direction(self):
+        text = (
+            "flowchart TB\n"
+            "    subgraph Outer\n"
+            "        subgraph Inner\n"
+            "            direction LR\n"
+            "            A --> B --> C --> D --> E\n"
+            "        end\n"
+            "    end"
+        )
+        assert self.func(text) == [(3, 5, "Inner")]
+
+
 class TestEscapeLabelForMermaid:
     """Tests for mermaid_lint.escape_label_for_mermaid."""
 
@@ -861,6 +972,17 @@ class TestLintBlock:
         assert issues[0].rule == "unquoted-edge-label"
         assert issues[0].file == "f.md"
         assert issues[0].line == 12  # start_line=10 + body offset 2
+
+    def test_wide_lr_is_a_warning_on_header_line(self):
+        block = self._block(
+            "flowchart LR\n    A --> B --> C --> D --> E", start=30
+        )
+        issues = self.func(block, "f.md")
+        assert [issue.rule for issue in issues] == ["wide-lr"]
+        assert issues[0].line == 31
+        assert issues[0].severity == "WARN"
+        assert not issues[0].is_error
+        assert issues[0].format().startswith("WARN: f.md:31: [wide-lr]")
 
     def test_raw_angle_tag_flagged(self):
         block = self._block('flowchart LR\n    A["checkout <branch>"] --> B')
@@ -1136,6 +1258,17 @@ class TestMermaidValidateMain:
         assert rc == 1
         assert "STATUS=FAIL" in out
         assert "ERROR:" in out
+
+    def test_wide_lr_warning_does_not_fail(self, tmp_path: Path, capsys):
+        path = tmp_path / "wide.md"
+        path.write_text(
+            "```mermaid\nflowchart LR\n  A --> B --> C --> D --> E\n```\n"
+        )
+        rc = self.func([str(path)])
+        out = capsys.readouterr().out
+        assert rc == 0
+        assert "STATUS=PASS" in out
+        assert "WARN:" in out and "[wide-lr]" in out
 
     def test_multiple_files(self, tmp_path: Path, capsys):
         ok = tmp_path / "ok.md"

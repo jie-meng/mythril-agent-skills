@@ -88,6 +88,24 @@ Rules:
            A["git checkout <branch>"]      ← FAIL (renders "git checkout ")
            A["git checkout #60;branch#62;"] ← OK
 
+    9. [wide-lr]  WARNING, not a failure: it never changes STATUS or
+       the exit code, so a complex diagram is never blocked. A chain of
+       more than MAX_LR_CHAIN (4) nodes that actually renders left to
+       right — under a `flowchart LR` / `RL` header, or inside a
+       `subgraph` whose own `direction LR` / `RL` takes effect. The
+       renderer shrinks the whole diagram to the page width, so every
+       box becomes too small to read. Switch that direction to `TB`.
+
+       A subgraph's `direction` takes effect only when none of its nodes
+       is linked to a node outside it; otherwise mermaid ignores it and
+       the subgraph inherits its parent's direction. The check follows
+       the same rule, so an ignored `direction LR` is never reported.
+
+           flowchart LR
+               A --> B --> C --> D --> E    ← WARN (5 nodes in a row)
+           flowchart TB
+               A --> B --> C --> D --> E    ← OK
+
 Usage:
     python3 mermaid_lint.py [--allow-style] FILE [FILE ...]
 
@@ -96,10 +114,12 @@ Output (machine + human readable):
     BLOCKS_CHECKED=<N>
     Followed by one line per finding:
         ERROR: <file>:<line>: [<rule>] <message>
+        WARN: <file>:<line>: [<rule>] <message>
+    Only ERROR lines make STATUS=FAIL; WARN lines are advice.
 
 Exit codes:
-    0 — all blocks pass
-    1 — at least one issue detected
+    0 — no errors (warnings allowed)
+    1 — at least one error detected
     2 — invocation error (no files, missing file)
 """
 
@@ -152,6 +172,25 @@ BETA_DIAGRAM_TYPES = (
 
 FLOWCHART_PREFIXES = ("flowchart", "graph")
 
+# Rule 9: the longest chain a left-to-right flowchart may hold before it
+# must switch to top-to-bottom.
+MAX_LR_CHAIN = 4
+HORIZONTAL_DIRECTIONS = frozenset({"LR", "RL"})
+# Statements that carry no edges.
+NON_EDGE_STATEMENT_RE = re.compile(
+    r"^\s*(subgraph|end|direction|classDef|class|style|linkStyle|click)\b"
+)
+# Inline edge text: `A -- text --> B`, `A == text ==> B`, `A -. text .-> B`.
+INLINE_EDGE_TEXT_RE = re.compile(
+    r"(--|==|-\.)\s+[^\s>][^>]*?\s*(-{2,}>|={2,}>|\.-+>|-{3,}|={3,})"
+)
+# Innermost node-shape bracket group, removed repeatedly.
+NODE_SHAPE_RE = re.compile(r"[\[\(\{>][^\[\]\(\)\{\}]*[\]\)\}]")
+ARROW_RE = re.compile(
+    r"\s*(?:<?(?:-{2,}|={2,}|-\.+-)(?:>|[ox](?=\s))?|~~~)\s*"
+)
+NODE_ID_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.\-]*")
+
 EDGE_LABEL_BAD_CHARS = "()[]{}"
 
 # Characters that REQUIRE a quoted label in flowchart-family diagrams.
@@ -186,9 +225,17 @@ class Issue:
     line: int
     rule: str
     message: str
+    severity: str = "ERROR"
+
+    @property
+    def is_error(self) -> bool:
+        return self.severity == "ERROR"
 
     def format(self) -> str:
-        return f"ERROR: {self.file}:{self.line}: [{self.rule}] {self.message}"
+        return (
+            f"{self.severity}: {self.file}:{self.line}: [{self.rule}] "
+            f"{self.message}"
+        )
 
 
 def extract_mermaid_blocks(text: str) -> list[MermaidBlock]:
@@ -337,6 +384,195 @@ def find_beta_diagram_issue(diagram_type: str) -> str | None:
     return None
 
 
+def _statement_node_groups(statement: str) -> list[list[str]]:
+    """Split one flowchart statement into its chain of node-id groups.
+
+    `A & B --> C --> D` → [["A", "B"], ["C"], ["D"]]. Labels, shapes,
+    edge text, and `:::class` suffixes are stripped first.
+    """
+    text = re.sub(r'"[^"\n]*"', "", statement)
+    text = EDGE_LABEL_RE.sub("", text)
+    text = INLINE_EDGE_TEXT_RE.sub(lambda m: m.group(2), text)
+    text = re.sub(r":::\s*[A-Za-z_][\w-]*", "", text)
+    previous = None
+    while previous != text:
+        previous = text
+        text = NODE_SHAPE_RE.sub("", text)
+    groups: list[list[str]] = []
+    for segment in ARROW_RE.split(text):
+        ids = []
+        for part in segment.split("&"):
+            match = NODE_ID_RE.match(part.strip())
+            if match:
+                ids.append(match.group(0))
+        if ids:
+            groups.append(ids)
+    return groups
+
+
+def flowchart_edges(block_body: list[str]) -> list[tuple[str, str]]:
+    """Return every (source, target) edge declared in a flowchart body."""
+    edges: list[tuple[str, str]] = []
+    seen_header = False
+    for raw_line in block_body:
+        line = _strip_line_comment(raw_line).strip()
+        if not line:
+            continue
+        if not seen_header:
+            seen_header = True
+            continue
+        for statement in line.split(";"):
+            if not statement.strip() or NON_EDGE_STATEMENT_RE.match(statement):
+                continue
+            groups = _statement_node_groups(statement)
+            for left, right in zip(groups, groups[1:]):
+                edges.extend((a, b) for a in left for b in right)
+    return edges
+
+
+def longest_chain(edges: list[tuple[str, str]]) -> int:
+    """Return the node count of the longest path, ignoring back edges."""
+    graph: dict[str, list[str]] = {}
+    for source, target in edges:
+        graph.setdefault(source, []).append(target)
+        graph.setdefault(target, [])
+    memo: dict[str, int] = {}
+    visiting: set[str] = set()
+
+    def depth(node: str) -> int:
+        if node in memo:
+            return memo[node]
+        visiting.add(node)
+        best = 1
+        for nxt in graph[node]:
+            if nxt in visiting:
+                continue
+            best = max(best, 1 + depth(nxt))
+        visiting.discard(node)
+        memo[node] = best
+        return best
+
+    return max((depth(node) for node in graph), default=0)
+
+
+@dataclass
+class _Scope:
+    """The top-level graph (index 0) or one subgraph of a flowchart."""
+
+    name: str
+    parent: int | None
+    direction: str
+    line_index: int
+    members: set[str]
+
+
+def _subgraph_name(rest: str) -> str:
+    """Return the id of a `subgraph` statement (its title when unnamed)."""
+    rest = rest.strip()
+    if rest.startswith('"'):
+        return rest.strip('"')
+    match = NODE_ID_RE.match(rest)
+    return match.group(0) if match else rest
+
+
+def _ancestors(scopes: list[_Scope], index: int) -> list[int]:
+    """Return `index` followed by each enclosing scope up to the root."""
+    chain = [index]
+    while scopes[chain[-1]].parent is not None:
+        chain.append(scopes[chain[-1]].parent)  # type: ignore[arg-type]
+    return chain
+
+
+def wide_lr_chains(block_body: list[str]) -> list[tuple[int, int, str]]:
+    """Return (body_index, chain, scope_name) for each too-wide LR region.
+
+    Each edge is laid out by the direction in effect at the innermost
+    scope holding both of its ends. A subgraph's declared direction is in
+    effect only when no member is linked to a node outside it — mermaid
+    otherwise ignores it and the subgraph inherits its parent's. Edges
+    are grouped by the scope whose declaration is in effect, and every
+    left-to-right group whose longest chain exceeds MAX_LR_CHAIN is
+    reported at that declaration's line.
+    """
+    scopes: list[_Scope] = []
+    stack: list[int] = []
+    node_scope: dict[str, int] = {}
+    scoped_edges: list[tuple[str, str]] = []
+    for index, raw_line in enumerate(block_body):
+        line = _strip_line_comment(raw_line).strip()
+        if not line:
+            continue
+        if not scopes:
+            parts = line.split()
+            if parts[0] not in FLOWCHART_PREFIXES:
+                return []
+            header = parts[1].rstrip(";").upper() if len(parts) > 1 else "TB"
+            scopes.append(_Scope("", None, header, index, set()))
+            stack.append(0)
+            continue
+        for statement in line.split(";"):
+            words = statement.split()
+            if not words:
+                continue
+            keyword = words[0]
+            if keyword == "subgraph":
+                rest = statement.strip()[len("subgraph"):]
+                scopes.append(
+                    _Scope(_subgraph_name(rest), stack[-1], "", index, set())
+                )
+                stack.append(len(scopes) - 1)
+                continue
+            if keyword == "end":
+                if len(stack) > 1:
+                    stack.pop()
+                continue
+            if keyword == "direction" and len(words) > 1:
+                scopes[stack[-1]].direction = words[1].upper()
+                scopes[stack[-1]].line_index = index
+                continue
+            if NON_EDGE_STATEMENT_RE.match(statement):
+                continue
+            groups = _statement_node_groups(statement)
+            for node in (n for group in groups for n in group):
+                if stack[-1] != 0 or node not in node_scope:
+                    node_scope[node] = stack[-1]
+                for scope_index in stack[1:]:
+                    scopes[scope_index].members.add(node)
+            for left, right in zip(groups, groups[1:]):
+                scoped_edges.extend((a, b) for a in left for b in right)
+    if not scopes:
+        return []
+
+    def crosses(scope: _Scope) -> bool:
+        return any(
+            (a in scope.members) != (b in scope.members) for a, b in scoped_edges
+        )
+
+    source: list[int] = []
+    for index, scope in enumerate(scopes):
+        if index == 0 or (scope.direction and not crosses(scope)):
+            source.append(index)
+        else:
+            source.append(source[scope.parent])  # type: ignore[index]
+
+    groups_by_source: dict[int, list[tuple[str, str]]] = {}
+    for a, b in scoped_edges:
+        a_chain = _ancestors(scopes, node_scope.get(a, 0))
+        b_scopes = set(_ancestors(scopes, node_scope.get(b, 0)))
+        common = next(i for i in a_chain if i in b_scopes)
+        groups_by_source.setdefault(source[common], []).append((a, b))
+
+    findings: list[tuple[int, int, str]] = []
+    for scope_index, edges in sorted(groups_by_source.items()):
+        scope = scopes[scope_index]
+        if scope.direction not in HORIZONTAL_DIRECTIONS:
+            continue
+        chain = longest_chain(edges)
+        if chain > MAX_LR_CHAIN:
+            findings.append((scope.line_index, chain, scope.name))
+    return findings
+
+
 def lint_block(
     block: MermaidBlock, file: str, allow_style: bool = False
 ) -> list[Issue]:
@@ -368,6 +604,33 @@ def lint_block(
     is_flowchart = any(
         diagram_type.startswith(prefix) for prefix in FLOWCHART_PREFIXES
     )
+
+    wide_findings = wide_lr_chains(block.body) if is_flowchart else []
+    for body_index, chain, scope_name in wide_findings:
+        where = (
+            f"subgraph '{scope_name}' runs left to right"
+            if scope_name
+            else "left-to-right flowchart"
+        )
+        fix = (
+            "change its 'direction' to TB"
+            if scope_name
+            else "switch the header to 'flowchart TB'"
+        )
+        issues.append(
+            Issue(
+                file=file,
+                line=block.start_line + body_index + 1,
+                rule="wide-lr",
+                severity="WARN",
+                message=(
+                    f"{where} with a chain of {chain} nodes (max "
+                    f"{MAX_LR_CHAIN}); the renderer shrinks it to the page "
+                    f"width and the boxes become hard to read — {fix}. "
+                    "Change only the direction; keep the diagram"
+                ),
+            )
+        )
 
     for offset, raw_line in enumerate(block.body, start=1):
         line_no = block.start_line + offset
@@ -578,12 +841,12 @@ def main(argv: list[str] | None = None) -> int:
         total_blocks += blocks
         total_issues.extend(issues)
 
-    status = "FAIL" if total_issues else "PASS"
-    print(f"STATUS={status}")
+    has_error = any(issue.is_error for issue in total_issues)
+    print(f"STATUS={'FAIL' if has_error else 'PASS'}")
     print(f"BLOCKS_CHECKED={total_blocks}")
     for issue in total_issues:
         print(issue.format())
-    return 1 if total_issues else 0
+    return 1 if has_error else 0
 
 
 if __name__ == "__main__":

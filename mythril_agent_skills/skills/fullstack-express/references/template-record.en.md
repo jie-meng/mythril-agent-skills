@@ -57,7 +57,7 @@ or structure, and what is wrong with it.>
 **Not included**: <hardening / refactors / related problems deliberately left out — or "—">
 
 ```mermaid
-flowchart LR
+flowchart TB
     A["caller foo()"] --> B{"condition"}
     B -->|"failing branch"| C["bar() — changed"]
     B -->|"normal"| D["existing path"]

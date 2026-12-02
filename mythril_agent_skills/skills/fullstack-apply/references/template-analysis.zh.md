@@ -23,7 +23,7 @@ decisions were made. Unlike `plan.md` (an execution checklist),
 ### 现有架构
 
 ```mermaid
-flowchart LR
+flowchart TB
     A[组件 A] --> B[组件 B]
     B --> C[组件 C]
 ```
@@ -93,7 +93,7 @@ sequenceDiagram
 ## 目标架构
 
 ```mermaid
-flowchart LR
+flowchart TB
     A[组件 A] --> B[组件 B]
     B --> D[新组件 D]
     D --> C[组件 C]
