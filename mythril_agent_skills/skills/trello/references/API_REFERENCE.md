@@ -49,7 +49,7 @@ The script's `extract_id()` accepts a bare 24-hex ID, a bare shortLink, or a ful
 | `search` | `GET /search` | `cards`, `boards`, `members` arrays; params `query`, `types`, `limit` |
 | `create-label` | `POST /boards/{id}/labels` | body `name`, `color` (or `null`) |
 | `create-card` | `POST /cards` | body `idList`, `name`, `desc`, `start`, `due`, `dueReminder`, `pos`, `idLabels` (comma-separated), `idMembers` (comma-separated); label names / usernames are resolved via `GET /lists/{id}?fields=idBoard` + board labels/members |
-| `update-card` | `PUT /cards/{id}` | any of `name`, `desc`, `start`, `due` (`null` clears), `dueReminder` (minutes, `-1` = none), `dueComplete`, `pos`, `closed` |
+| `update-card` | `PUT /cards/{id}` | any of `name`, `desc`, `start`, `due` (`null` clears), `dueReminder` (minutes, `-1` = none), `dueComplete` (`--complete`: the card's "mark complete" circle, independent of a due date), `pos`, `closed` |
 | `update-card --add-labels` / `--remove-labels` | `POST /cards/{id}/idLabels?value=<labelId>` / `DELETE /cards/{id}/idLabels/{labelId}` | |
 | `update-card --add-members` / `--remove-members` | `POST /cards/{id}/idMembers?value=<memberId>` / `DELETE /cards/{id}/idMembers/{memberId}` | |
 | `move-card` | `PUT /cards/{id}/idList` | `value=<targetListId>` |

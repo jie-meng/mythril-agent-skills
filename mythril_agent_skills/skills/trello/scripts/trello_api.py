@@ -706,8 +706,9 @@ def format_cards(cards: list[dict]) -> str:
     for card in cards:
         labels = ", ".join(l.get("name", "") for l in card.get("labels", []) if isinstance(l, dict))
         due = card.get("due") or "-"
+        mark = "[x] " if card.get("dueComplete") else ""
         lines.append(
-            f"- **{_cell(card.get('name', '(unnamed)'))}** — ID: {card.get('id', '')} | "
+            f"- {mark}**{_cell(card.get('name', '(unnamed)'))}** — ID: {card.get('id', '')} | "
             f"shortLink: {card.get('shortLink', '')} | due: {due} | labels: {_cell(labels) or '-'}"
         )
     if not cards:
@@ -736,8 +737,10 @@ def format_card(card: dict) -> str:
             lines.append(f"- **{label}**: {card[key]}")
     if card.get("start"):
         lines.append(f"- **Start**: {card['start']}")
+    if "dueComplete" in card:
+        lines.append(f"- **Complete**: {bool(card.get('dueComplete'))}")
     if card.get("due"):
-        lines.append(f"- **Due**: {card['due']} (complete: {card.get('dueComplete', False)})")
+        lines.append(f"- **Due**: {card['due']}")
         if "dueReminder" in card:
             lines.append(f"- **Reminder**: {format_reminder(card.get('dueReminder'))}")
     lines.append(f"- **Closed**: {card.get('closed', False)}")
@@ -1438,7 +1441,10 @@ def main() -> None:
     p.add_argument("--start", help="New start date")
     p.add_argument("--clear-start", dest="clear_start", action="store_true", help="Remove the start date")
     p.add_argument("--due-reminder", dest="due_reminder", help="Reminder in minutes before due, or 'none'")
-    p.add_argument("--due-complete", dest="due_complete", choices=("true", "false"), help="Mark due complete/incomplete")
+    p.add_argument(
+        "--complete", "--due-complete", dest="due_complete", choices=("true", "false"),
+        help="Mark the card complete (true) or not complete (false) — the circle on the card; works without a due date",
+    )
     p.add_argument("--pos", help="New position: top, bottom, or a number")
     p.add_argument("--closed", choices=("true", "false"), help="Archive (true) or unarchive (false)")
     p.add_argument("--add-labels", dest="add_labels", help="Comma-separated label IDs or names to add")

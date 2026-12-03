@@ -9,7 +9,7 @@ description: >
   read or add comments; resolve a person's name to a board member's @username.
   Use when the user mentions a Trello board/card, a Kanban board, or pastes a
   Trello URL — e.g. "trello board", "move this trello card", "check off the
-  checklist", "看看卡片上的截图", "add a comment on trello", "@ someone on
+  checklist", "mark card complete", "看看卡片上的截图", "add a comment on trello", "@ someone on
   trello", "看 trello 看板", "查 trello 卡片", "勾掉 checklist", "给某人留言",
   "trello 卡片".
 license: Apache-2.0
@@ -20,7 +20,7 @@ license: Apache-2.0
 - A user pastes a Trello URL (`https://trello.com/c/<shortLink>/...`) and wants to view or edit the card
 - Board operations: list boards, lists, labels, members, and resolve a person's name to their board member (`@username`)
 - Card operations: view, search, create, update, move, delete, comment
-- Card details: start/due dates and reminders, adding/removing labels and members
+- Card details: mark complete / not complete, start/due dates and reminders, adding/removing labels and members
 - Checklists: list, create (with items), add items, check/uncheck, rename, delete
 - Attachments: list, attach a link, upload a local file, **download images / videos / PDFs to look at them**, delete
 - Any request mentioning Trello boards, cards, lists, Kanban, or 看板
@@ -117,7 +117,10 @@ python3 SKILL_PATH/scripts/trello_api.py create-card LIST_ID --name "Fix login t
   --desc "Details" --due "2026-12-31" --labels LABEL_ID --members MEMBER_ID --pos top
 
 # Update fields
-python3 SKILL_PATH/scripts/trello_api.py update-card CARD_ID --name "New title" --due-complete true
+python3 SKILL_PATH/scripts/trello_api.py update-card CARD_ID --name "New title"
+
+# Mark complete — the circle next to the card title (no due date needed); false = reopen
+python3 SKILL_PATH/scripts/trello_api.py update-card CARD_ID --complete true
 python3 SKILL_PATH/scripts/trello_api.py move-card CARD_ID TARGET_LIST_ID
 
 # Dates: start, due, reminder (minutes before due, or 'none'); clear with --clear-due / --clear-start

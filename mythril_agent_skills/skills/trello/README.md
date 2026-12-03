@@ -103,7 +103,7 @@ python3 SKILL_PATH/scripts/trello_api.py <subcommand> [args]
 | `search QUERY [--types cards,boards] [--limit N]` | Search cards/boards/members |
 | `create-label BOARD_ID --name NAME [--color]` | Create a label |
 | `create-card LIST_ID --name NAME [--desc] [--start] [--due] [--due-reminder] [--labels] [--members] [--pos]` | Create a card (labels by name or ID, members by ID or username) |
-| `update-card CARD_ID [--name] [--desc] [--start\|--clear-start] [--due\|--clear-due] [--due-reminder] [--due-complete] [--pos] [--closed] [--add-labels] [--remove-labels] [--add-members] [--remove-members]` | Update card fields, dates, labels and members |
+| `update-card CARD_ID [--name] [--desc] [--start\|--clear-start] [--due\|--clear-due] [--due-reminder] [--complete] [--pos] [--closed] [--add-labels] [--remove-labels] [--add-members] [--remove-members]` | Update card fields, completion (`--complete true\|false`), dates, labels and members |
 | `move-card CARD_ID LIST_ID` | Move a card to another list |
 | `delete-card CARD_ID --yes` | Delete a card (requires `--yes`) |
 | `comments CARD_ID` | List comments on a card |

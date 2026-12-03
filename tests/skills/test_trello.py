@@ -679,3 +679,19 @@ class TestCardDetailFormatting:
         assert format_reminder(0) == "at due time"
         assert format_reminder(120) == "2 hour(s) before"
         assert format_reminder(15) == "15 min before"
+
+
+class TestCardComplete:
+    def test_card_shows_complete_without_due(self):
+        from trello_api import format_card
+
+        out = format_card({"name": "Done", "dueComplete": True})
+        assert "**Complete**: True" in out
+        assert "**Due**" not in out
+
+    def test_cards_list_marks_complete(self):
+        from trello_api import format_cards
+
+        out = format_cards([{"name": "A", "dueComplete": True}, {"name": "B", "dueComplete": False}])
+        assert "- [x] **A**" in out
+        assert "- **B**" in out
