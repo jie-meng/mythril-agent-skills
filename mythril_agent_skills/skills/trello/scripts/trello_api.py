@@ -26,7 +26,7 @@ import urllib.request
 import uuid
 from difflib import SequenceMatcher
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import unquote, urlencode, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from secret_guard import guard_args, install as install_secret_guard  # noqa: E402
@@ -470,6 +470,12 @@ def select_attachments(
     return uploads
 
 
+def attachment_filename(attachment: dict) -> str:
+    """Local file name for an attachment: Trello's fileName is URL-encoded."""
+    raw = unquote(attachment.get("fileName") or "") or attachment.get("name") or ""
+    return safe_filename(raw, f"attachment-{attachment.get('id', '')}")
+
+
 def unique_path(directory: Path, name: str, taken: set[str]) -> Path:
     """Return DIRECTORY/NAME, suffixing -2, -3... if NAME is already in TAKEN."""
     stem, dot, ext = name.rpartition(".")
@@ -782,7 +788,7 @@ def format_labels(labels: list[dict]) -> str:
     """Render board labels."""
     lines = [f"## Labels ({len(labels)})", ""]
     for label in labels:
-        lines.append(f"- **{_cell(label.get('name', '(unnamed)'))}** — ID: {label.get('id', '')} | color: {label.get('color', '')}")
+        lines.append(f"- **{_cell(label.get('name') or '(no name)')}** — ID: {label.get('id', '')} | color: {label.get('color') or 'none'}")
     if not labels:
         lines.append("(none)")
     return "\n".join(lines)
@@ -1015,10 +1021,11 @@ def cmd_update_card(args: argparse.Namespace) -> None:
     ):
         if value is not None:
             body[key] = value
+    # Trello ignores JSON null for dates; an empty string clears them.
     if args.clear_due:
-        body["due"] = None
+        body["due"] = ""
     if args.clear_start:
-        body["start"] = None
+        body["start"] = ""
     reminder = _parse_reminder(args.due_reminder)
     if reminder is not None:
         body["dueReminder"] = reminder
@@ -1202,11 +1209,17 @@ def cmd_add_checklist(args: argparse.Namespace) -> None:
     api_key, api_token = get_credentials()
     card_id = parse_id(args.card)
     items = read_items(args.item, _read_text_file(args.items_file))
-    body: dict = {"idCard": card_id, "name": args.name}
+    body: dict = {"name": args.name}
     if args.pos:
         body["pos"] = args.pos
-    checklist = trello_request("POST", "/checklists", api_key, api_token, data=body) or {}
+    # The card-scoped route accepts a shortLink; POST /checklists needs idCard
+    # as a 24-hex ID, which a pasted card URL does not give us.
+    checklist = trello_request(
+        "POST", f"/cards/{card_id}/checklists", api_key, api_token, data=body
+    ) or {}
     checklist_id = checklist.get("id", "")
+    if not checklist_id:
+        _fail("Trello did not return the new checklist's ID; no items were added.")
     _add_items(checklist_id, items, False, api_key, api_token)
     print(f"Created checklist: {checklist_id} ({args.name}) with {len(items)} item(s) on card {card_id}")
 
@@ -1351,7 +1364,7 @@ def cmd_download_attachment(args: argparse.Namespace) -> None:
     taken = {p.name.lower() for p in out_dir.iterdir()} if args.no_overwrite else set()
     lines = [f"## Downloaded ({len(picked)}) to {out_dir}", ""]
     for a in picked:
-        name = safe_filename(a.get("fileName") or a.get("name") or "", f"attachment-{a.get('id', '')}")
+        name = attachment_filename(a)
         dest = unique_path(out_dir, name, taken)
         try:
             size = trello_download(a.get("url", ""), dest, api_key, api_token)

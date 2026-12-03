@@ -695,3 +695,18 @@ class TestCardComplete:
         out = format_cards([{"name": "A", "dueComplete": True}, {"name": "B", "dueComplete": False}])
         assert "- [x] **A**" in out
         assert "- **B**" in out
+
+
+class TestAttachmentFilename:
+    def test_decodes_trello_file_name(self):
+        from trello_api import attachment_filename
+
+        a = {"id": "x", "name": "截图 test.png", "fileName": "%E6%88%AA%E5%9B%BE_test.png"}
+        assert attachment_filename(a) == "截图_test.png"
+
+    def test_falls_back_to_name_then_id(self):
+        from trello_api import attachment_filename
+
+        assert attachment_filename({"id": "x", "name": "a/b.png"}) == "b.png"
+        assert attachment_filename({"id": "x1"}) == "attachment-x1"
+        assert attachment_filename({"id": "x", "fileName": "..%2F..%2Fevil.sh"}) == "evil.sh"

@@ -57,7 +57,7 @@ The script's `extract_id()` accepts a bare 24-hex ID, a bare shortLink, or a ful
 | `comments` | `GET /cards/{id}/actions?filter=commentCard` | action objects: `id`, `date`, `idMemberCreator`, `data.text` |
 | `comment` | `POST /cards/{id}/actions/comments` | body `text`; max length 16384 |
 | `checklists` | `GET /cards/{id}/checklists` | `id`, `name`, `pos`, `checkItems[]` (`id`, `name`, `state` = `complete`/`incomplete`, `pos`, `due`) |
-| `add-checklist` | `POST /checklists` then `POST /checklists/{id}/checkItems` per item | body `idCard`, `name`, `pos`; item body `name`, `pos`, `checked` |
+| `add-checklist` | `POST /cards/{id}/checklists` then `POST /checklists/{id}/checkItems` per item | body `name`, `pos`; item body `name`, `pos`, `checked` (the card route accepts a shortLink; `POST /checklists` needs a 24-hex `idCard`) |
 | `add-checkitem` | `POST /checklists/{id}/checkItems` | body `name`, `pos`, `checked` |
 | `check-item` / `uncheck-item` / `rename-checkitem` | `PUT /cards/{cardId}/checkItem/{itemId}` | body `state` or `name` |
 | `delete-checkitem` | `DELETE /checklists/{id}/checkItems/{itemId}` | destructive |
