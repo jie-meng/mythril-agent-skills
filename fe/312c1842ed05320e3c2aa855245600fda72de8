@@ -1,0 +1,21 @@
+mythril_agent_skills/skills/trello/SKILL.md
+  s_44e573ff199e68::t_a6264ce1a8c1f2 141
+mythril_agent_skills/skills/trello/scripts/trello_api.py
+  s_44e573ff199e68::t_ce628cdd0386da 1494
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fe312c1842ed05320e3c2aa855245600fda72de8",
+  "prompts": {},
+  "sessions": {
+    "s_44e573ff199e68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "669d566a-1cb4-47c6-8ed2-95def0e44a9f",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
