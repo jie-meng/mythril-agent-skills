@@ -2,13 +2,15 @@
 name: trello
 description: >
   Reads and manages Trello boards, lists and cards through a bundled REST API
-  script: verify credentials, list boards, lists, labels and members, view and
-  search cards, create, update, move and delete cards, read or add comments,
-  and resolve a person's name to a board member's @username for mentions.
+  script: list boards, lists, labels and members; view, search, create,
+  update, move and delete cards; set dates, labels and members; manage
+  checklists (add, check off, rename, delete items); list, attach, upload and
+  download attachments so images, videos and PDFs on a card can be viewed;
+  read or add comments; resolve a person's name to a board member's @username.
   Use when the user mentions a Trello board/card, a Kanban board, or pastes a
-  Trello URL — e.g. "trello board", "list trello cards", "move this trello
-  card", "add a comment on trello", "@ someone on trello", "看 trello 看板",
-  "查 trello 卡片", "给某人留言",
+  Trello URL — e.g. "trello board", "move this trello card", "check off the
+  checklist", "看看卡片上的截图", "add a comment on trello", "@ someone on
+  trello", "看 trello 看板", "查 trello 卡片", "勾掉 checklist", "给某人留言",
   "trello 卡片".
 license: Apache-2.0
 ---
@@ -18,6 +20,9 @@ license: Apache-2.0
 - A user pastes a Trello URL (`https://trello.com/c/<shortLink>/...`) and wants to view or edit the card
 - Board operations: list boards, lists, labels, members, and resolve a person's name to their board member (`@username`)
 - Card operations: view, search, create, update, move, delete, comment
+- Card details: start/due dates and reminders, adding/removing labels and members
+- Checklists: list, create (with items), add items, check/uncheck, rename, delete
+- Attachments: list, attach a link, upload a local file, **download images / videos / PDFs to look at them**, delete
 - Any request mentioning Trello boards, cards, lists, Kanban, or 看板
 
 # Prerequisites
@@ -62,7 +67,8 @@ export TRELLO_API_TOKEN="your-user-token"
 2. Run the appropriate script command
 3. Read the output and present it to the user
 4. For write operations, confirm success and show the card URL
-5. If credentials are missing or return 401, the script prints the setup link: https://trello.com/app-key
+5. When the question depends on what a card's images or videos show, download them and look (see Attachments) instead of guessing from the file name
+6. If credentials are missing or return 401, the script prints the setup link: https://trello.com/app-key
 
 # Running the Script
 
@@ -87,6 +93,7 @@ python3 SKILL_PATH/scripts/trello_api.py boards --filter all
 python3 SKILL_PATH/scripts/trello_api.py board BOARD_ID
 python3 SKILL_PATH/scripts/trello_api.py lists BOARD_ID
 python3 SKILL_PATH/scripts/trello_api.py labels BOARD_ID
+python3 SKILL_PATH/scripts/trello_api.py create-label BOARD_ID --name "Blocked" --color red
 python3 SKILL_PATH/scripts/trello_api.py members BOARD_ID
 python3 SKILL_PATH/scripts/trello_api.py find-member "https://trello.com/c/AbCdEfGh/..." "Edgar"
 python3 SKILL_PATH/scripts/trello_api.py find-member CARD_ID "Edgar" --card
@@ -98,7 +105,7 @@ python3 SKILL_PATH/scripts/trello_api.py find-member BOARD_ID "Edgar Lee"
 ```bash
 python3 SKILL_PATH/scripts/trello_api.py cards LIST_ID
 python3 SKILL_PATH/scripts/trello_api.py cards BOARD_ID --board --limit 10
-python3 SKILL_PATH/scripts/trello_api.py card "https://trello.com/c/AbCdEfGh/123-title"
+python3 SKILL_PATH/scripts/trello_api.py card "https://trello.com/c/AbCdEfGh/123-title"   # incl. checklists + attachments
 python3 SKILL_PATH/scripts/trello_api.py search "keyword" --types cards,boards --limit 10
 ```
 
@@ -113,6 +120,13 @@ python3 SKILL_PATH/scripts/trello_api.py create-card LIST_ID --name "Fix login t
 python3 SKILL_PATH/scripts/trello_api.py update-card CARD_ID --name "New title" --due-complete true
 python3 SKILL_PATH/scripts/trello_api.py move-card CARD_ID TARGET_LIST_ID
 
+# Dates: start, due, reminder (minutes before due, or 'none'); clear with --clear-due / --clear-start
+python3 SKILL_PATH/scripts/trello_api.py update-card CARD_ID --start 2026-12-01 --due 2026-12-15T10:00:00Z --due-reminder 1440
+
+# Labels and members on an existing card (labels by name or ID; members by ID or @username)
+python3 SKILL_PATH/scripts/trello_api.py update-card CARD_ID --add-labels "Bug,Urgent" --remove-labels Feature
+python3 SKILL_PATH/scripts/trello_api.py update-card CARD_ID --add-members @edgar57193889 --remove-members MEMBER_ID
+
 # Delete requires explicit confirmation
 python3 SKILL_PATH/scripts/trello_api.py delete-card CARD_ID --yes
 
@@ -122,9 +136,46 @@ python3 SKILL_PATH/scripts/trello_api.py comment CARD_ID "Looks good, ship it."
 python3 SKILL_PATH/scripts/trello_api.py comment CARD_ID --text-file "$CACHE_DIR/comment.md"
 ```
 
-`--labels` / `--members` take comma-separated IDs (resolve a person's member ID with `find-member`, see below). Multi-line comment text must come from `--text-file` (a literal `\n` inside `"..."` is not a newline in the shell). Write the file into the unified cache dir: `<user-cache-root>/mythril-skills-cache/trello/`.
+`--labels` / `--add-labels` / `--remove-labels` take comma-separated label IDs or **names** (an unnamed label can be given by its color); an unknown or duplicate name fails and lists the board's labels — ask the user or offer `create-label`. `--members` / `--add-members` / `--remove-members` take member IDs or exact usernames; a person's **name** must go through `find-member` first (see below). Adding a label/member already on the card, or removing one that is not, is skipped. Multi-line comment text must come from `--text-file` (a literal `\n` inside `"..."` is not a newline in the shell). Write the file into the unified cache dir: `<user-cache-root>/mythril-skills-cache/trello/`.
 
 For destructive actions (delete, overwriting content), confirm intent with the user before executing.
+
+### Checklists
+
+```bash
+python3 SKILL_PATH/scripts/trello_api.py checklists CARD_ID
+python3 SKILL_PATH/scripts/trello_api.py add-checklist CARD_ID --name "Release" --item "Write changelog" --item "Tag release"
+python3 SKILL_PATH/scripts/trello_api.py add-checklist CARD_ID --name "QA" --items-file "$CACHE_DIR/items.txt"   # one item per line
+python3 SKILL_PATH/scripts/trello_api.py add-checkitem CARD_ID --checklist "Release" --item "Publish"
+python3 SKILL_PATH/scripts/trello_api.py check-item CARD_ID "changelog"
+python3 SKILL_PATH/scripts/trello_api.py uncheck-item CARD_ID "Tag release" --checklist Release
+python3 SKILL_PATH/scripts/trello_api.py rename-checkitem CARD_ID "Publish" --name "Publish to PyPI"
+python3 SKILL_PATH/scripts/trello_api.py delete-checkitem CARD_ID ITEM_ID --yes
+python3 SKILL_PATH/scripts/trello_api.py delete-checklist CARD_ID "QA" --yes
+```
+
+Items are addressed by item ID or by text: an exact (case-insensitive) match wins, otherwise a unique substring. When the text matches several items the command fails and lists them — pass the item ID or `--checklist` instead of guessing. `--checklist` may be omitted when the card has only one checklist.
+
+### Attachments — viewing images, videos and files
+
+```bash
+python3 SKILL_PATH/scripts/trello_api.py attachments CARD_ID
+python3 SKILL_PATH/scripts/trello_api.py download-attachment CARD_ID                     # all uploads
+python3 SKILL_PATH/scripts/trello_api.py download-attachment CARD_ID --kind image,video
+python3 SKILL_PATH/scripts/trello_api.py download-attachment CARD_ID "screenshot.png" ATTACHMENT_ID
+python3 SKILL_PATH/scripts/trello_api.py attach CARD_ID --file ./screenshot.png [--set-cover]
+python3 SKILL_PATH/scripts/trello_api.py attach CARD_ID --url "https://github.com/org/repo/pull/12" --name "PR #12"
+python3 SKILL_PATH/scripts/trello_api.py delete-attachment CARD_ID ATTACHMENT_ID --yes
+```
+
+Each attachment is tagged `image`, `video`, `audio`, `pdf`, `other` (uploads) or `link`. `download-attachment` saves uploads into the unified cache, `<user-cache-root>/mythril-skills-cache/trello/attachments/<card>/`, and prints each saved path. Then look at the content:
+
+- **image** → open the printed path with your image-reading tool (e.g. Read). If the user asked about a card "with a screenshot", always download and look before answering.
+- **video** → you cannot watch a video directly. Extract frames with ffmpeg (the `ffmpeg` skill if installed), e.g. one frame every 2 seconds, capped at about 20 frames, into the same cache folder, then view the frames in order; `ffprobe` gives the duration. Say that your understanding comes from sampled frames.
+- **pdf** → read it with the `pdf` skill if installed; **audio** → describe metadata via `ffprobe` unless a transcription tool is available.
+- **link** attachments are external URLs — they are never downloaded with Trello credentials; open them with a web tool if needed.
+
+Downloads send the credentials in an `Authorization` header (Trello requires it for files); the script refuses any non-`https://trello.com` URL and drops the header on a redirect to another host. Never try to fetch an attachment URL yourself with curl or a web tool.
 
 ### Addressing a person — MANDATORY @mention resolution
 
@@ -166,6 +217,7 @@ For every task, provide:
 - **404 Not Found**: verify the ID. The card URL shortLink and the 24-hex ID are different identifiers; the script accepts both.
 - **429 Too Many Requests**: Trello rate limit hit — respect `Retry-After` and retry.
 - **400 Bad Request**: check required fields and date/ID formats.
+- **413 Payload Too Large**: the upload exceeds the board's attachment limit (10 MB on free workspaces, 250 MB on paid).
 - **SSL: CERTIFICATE_VERIFY_FAILED**: enterprise TLS inspection proxy. Set `SSL_CERT_FILE` / `CURL_CA_BUNDLE` / `REQUESTS_CA_BUNDLE` to your CA bundle, or `SSL_NO_VERIFY=1` as a last resort.
 
 # Notes
@@ -174,4 +226,5 @@ For every task, provide:
 - Both credentials travel as query parameters on every request; the script never prints the full URL, and redacts both values from all output.
 - @mentions use the member's `username`, not the display name; `find-member` resolves one from the board members.
 - Comments are `commentCard` actions: listing uses `GET /cards/{id}/actions?filter=commentCard`, adding uses `POST /cards/{id}/actions/comments`.
+- Custom fields are not supported (they need the Custom Fields Power-Up and per-type value shapes); tell the user if they ask.
 - For advanced endpoints not covered here, see `SKILL_PATH/references/API_REFERENCE.md`.

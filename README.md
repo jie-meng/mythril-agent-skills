@@ -139,7 +139,7 @@ Use the Notion REST API (via bundled Python script) to read/write pages as markd
 
 **[Trello](./mythril_agent_skills/skills/trello/)**
 
-Use the Trello REST API (via bundled Python script) to list boards, lists, labels and members, view and search cards, create, update, move and delete cards, and manage comments. Setup (API key + user token) is documented in the skill README.
+Use the Trello REST API (via bundled Python script) to list boards, lists, labels and members, view and search cards, create, update, move and delete cards, set dates, labels and members, manage checklists, upload and download attachments (so images, videos and PDFs on a card can be viewed), and manage comments. Setup (API key + user token) is documented in the skill README.
 
 - **Try:** Find the Trello card about the login timeout and show me its details
 - **Deps:** `TRELLO_API_KEY`, `TRELLO_API_TOKEN`

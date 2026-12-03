@@ -395,3 +395,287 @@ class TestSkillsCheckTrello:
         assert "https://trello.com/app-key" in out
         assert "Token" in out
         assert len(prompts) == 2
+
+
+LABELS = [
+    {"id": "a" * 24, "name": "Bug", "color": "red"},
+    {"id": "b" * 24, "name": "bug", "color": "orange"},
+    {"id": "c" * 24, "name": "Feature", "color": "green"},
+    {"id": "d" * 24, "name": "", "color": "blue"},
+]
+
+
+class TestResolveLabels:
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from trello_api import resolve_labels
+
+        self.func = resolve_labels
+
+    def test_hex_id_passthrough(self):
+        assert self.func([HEX_ID], LABELS) == [HEX_ID]
+
+    def test_name_case_insensitive(self):
+        assert self.func(["feature"], LABELS) == ["c" * 24]
+
+    def test_unnamed_label_by_color(self):
+        assert self.func(["Blue"], LABELS) == ["d" * 24]
+
+    def test_ambiguous_name(self):
+        with pytest.raises(ValueError, match="several"):
+            self.func(["BUG"], LABELS)
+
+    def test_unknown_lists_board_labels(self):
+        with pytest.raises(ValueError, match="Feature \\[green\\]"):
+            self.func(["Urgent"], LABELS)
+
+
+class TestResolveMemberRefs:
+    MEMBERS = [{"id": "e" * 24, "username": "edgar57193889", "fullName": "Edgar Lee"}]
+
+    def test_username_and_at(self):
+        from trello_api import resolve_member_refs
+
+        assert resolve_member_refs(["@Edgar57193889", HEX_ID], self.MEMBERS) == ["e" * 24, HEX_ID]
+
+    def test_display_name_refused(self):
+        from trello_api import resolve_member_refs
+
+        with pytest.raises(ValueError, match="find-member"):
+            resolve_member_refs(["Edgar"], self.MEMBERS)
+
+
+CHECKLISTS = [
+    {
+        "id": "1" * 24,
+        "name": "Release",
+        "pos": 2,
+        "checkItems": [
+            {"id": "11" * 12, "name": "Write changelog", "state": "complete", "pos": 1},
+            {"id": "12" * 12, "name": "Tag release", "state": "incomplete", "pos": 2},
+        ],
+    },
+    {
+        "id": "2" * 24,
+        "name": "QA",
+        "pos": 1,
+        "checkItems": [
+            {"id": "21" * 12, "name": "Tag release notes reviewed", "state": "incomplete", "pos": 1},
+        ],
+    },
+]
+
+
+class TestChecklists:
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        import trello_api
+
+        self.m = trello_api
+
+    def test_progress(self):
+        assert self.m.checklist_progress(CHECKLISTS[0]) == (1, 2)
+        assert self.m.checklist_progress({"checkItems": []}) == (0, 0)
+
+    def test_resolve_checklist_by_name_and_id(self):
+        assert self.m.resolve_checklist(CHECKLISTS, "qa")["id"] == "2" * 24
+        assert self.m.resolve_checklist(CHECKLISTS, "1" * 24)["name"] == "Release"
+
+    def test_resolve_checklist_none_needs_single(self):
+        with pytest.raises(ValueError, match="pass --checklist"):
+            self.m.resolve_checklist(CHECKLISTS, None)
+        assert self.m.resolve_checklist(CHECKLISTS[:1], None)["name"] == "Release"
+
+    def test_item_exact_beats_substring(self):
+        cl, item = self.m.resolve_check_item(CHECKLISTS, "tag release")
+        assert item["id"] == "12" * 12 and cl["name"] == "Release"
+
+    def test_item_unique_substring(self):
+        _, item = self.m.resolve_check_item(CHECKLISTS, "changelog")
+        assert item["id"] == "11" * 12
+
+    def test_item_ambiguous_substring(self):
+        with pytest.raises(ValueError, match="several items"):
+            self.m.resolve_check_item(CHECKLISTS, "tag")
+
+    def test_item_scoped_to_checklist(self):
+        _, item = self.m.resolve_check_item(CHECKLISTS, "tag", "QA")
+        assert item["id"] == "21" * 12
+
+    def test_item_by_id_and_missing(self):
+        _, item = self.m.resolve_check_item(CHECKLISTS, "21" * 12)
+        assert item["name"].startswith("Tag release notes")
+        with pytest.raises(ValueError, match="no check item"):
+            self.m.resolve_check_item(CHECKLISTS, "deploy")
+
+    def test_read_items(self):
+        assert self.m.read_items([" a ", ""], "b\n\n c \n") == ["a", "b", "c"]
+        assert self.m.read_items(None, None) == []
+
+    def test_format_checklists_sorted_with_marks(self):
+        out = self.m.format_checklists(CHECKLISTS)
+        assert out.index("QA (0/1)") < out.index("Release (1/2)")
+        assert "- [x] Write changelog" in out
+        assert "- [ ] Tag release —" in out
+        assert "(none)" in self.m.format_checklists([])
+
+
+ATTACHMENTS = [
+    {"id": "f1" * 12, "name": "shot.png", "isUpload": True, "mimeType": "image/png", "bytes": 2048,
+     "url": "https://trello.com/1/cards/x/attachments/y/download/shot.png"},
+    {"id": "f2" * 12, "name": "demo.mp4", "isUpload": True, "mimeType": "", "fileName": "demo.mp4",
+     "bytes": 5 * 1024 * 1024, "url": "https://trello.com/1/cards/x/attachments/z/download/demo.mp4"},
+    {"id": "f3" * 12, "name": "Spec", "isUpload": False, "url": "https://example.com/spec"},
+]
+
+
+class TestAttachments:
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        import trello_api
+
+        self.m = trello_api
+
+    def test_kind(self):
+        kinds = [self.m.attachment_kind(a) for a in ATTACHMENTS]
+        assert kinds == ["image", "video", "link"]
+        assert self.m.attachment_kind({"isUpload": True, "mimeType": "application/pdf"}) == "pdf"
+        assert self.m.attachment_kind({"isUpload": True, "name": "x.bin"}) == "other"
+
+    def test_select_default_uploads_only(self):
+        assert [a["name"] for a in self.m.select_attachments(ATTACHMENTS, [], None)] == ["shot.png", "demo.mp4"]
+
+    def test_select_by_kind(self):
+        assert [a["name"] for a in self.m.select_attachments(ATTACHMENTS, [], {"video"})] == ["demo.mp4"]
+
+    def test_select_by_id_or_name(self):
+        picked = self.m.select_attachments(ATTACHMENTS, ["SHOT.PNG", "f2" * 12], None)
+        assert [a["name"] for a in picked] == ["shot.png", "demo.mp4"]
+
+    def test_select_link_refused(self):
+        with pytest.raises(ValueError, match="link attachment"):
+            self.m.select_attachments(ATTACHMENTS, ["Spec"], None)
+        with pytest.raises(ValueError, match="no attachment"):
+            self.m.select_attachments(ATTACHMENTS, ["nope"], None)
+
+    def test_format_attachments(self):
+        out = self.m.format_attachments(ATTACHMENTS)
+        assert "Attachments (3)" in out
+        assert "image | image/png | 2.0 KB" in out
+        assert "video" in out and "5.0 MB" in out
+        assert "link | https://example.com/spec" in out
+
+    def test_format_bytes(self):
+        assert self.m.format_bytes(512) == "512 B"
+        assert self.m.format_bytes(1536) == "1.5 KB"
+        assert self.m.format_bytes(None) == "-"
+
+
+class TestDownloadSafety:
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        import trello_api
+
+        self.m = trello_api
+
+    def test_trello_host(self):
+        assert self.m.is_trello_host("trello.com")
+        assert self.m.is_trello_host("API.Trello.com.")
+        assert not self.m.is_trello_host("trello.com.evil.io")
+        assert not self.m.is_trello_host("eviltrello.com")
+
+    def test_check_download_url_accepts_attachment(self):
+        self.m.check_download_url(ATTACHMENTS[0]["url"])
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://trello.com/1/cards/x/attachments/y/download/a.png",
+            "https://example.com/1/cards/x/attachments/y/download/a.png",
+            "https://trello.com/1/members/me",
+        ],
+    )
+    def test_check_download_url_refuses(self, url):
+        with pytest.raises(ValueError, match="refusing download"):
+            self.m.check_download_url(url)
+
+    def test_oauth_header_shape(self):
+        assert self.m.build_oauth_header("k", "t") == 'OAuth oauth_consumer_key="k", oauth_token="t"'
+
+    def test_safe_filename(self):
+        assert self.m.safe_filename("../../etc/passwd") == "passwd"
+        assert self.m.safe_filename("a\\b\\c?.png") == "c_.png"
+        assert self.m.safe_filename("..") == "attachment"
+        assert self.m.safe_filename("", "fallback") == "fallback"
+        assert self.m.safe_filename("截图 1.png") == "截图 1.png"
+
+    def test_unique_path(self, tmp_path):
+        taken: set[str] = set()
+        assert self.m.unique_path(tmp_path, "a.png", taken).name == "a.png"
+        assert self.m.unique_path(tmp_path, "A.png", taken).name == "A-2.png"
+        assert self.m.unique_path(tmp_path, "README", taken).name == "README"
+        assert self.m.unique_path(tmp_path, "README", taken).name == "README-2"
+
+    def test_redirect_strips_auth_off_trello(self):
+        import urllib.request
+
+        handler = self.m._StripAuthOnForeignRedirect()
+        for target, kept in (
+            ("https://trello-attachments.s3.amazonaws.com/a.png", False),
+            ("https://api.trello.com/1/x/download/a.png", True),
+            ("http://trello.com/x", False),
+        ):
+            req = urllib.request.Request("https://trello.com/1/cards/x/attachments/y/download/a.png")
+            req.add_header("Authorization", "OAuth secret")
+            new = handler.redirect_request(req, None, 302, "Found", {}, target)
+            assert new.has_header("Authorization") is kept, target
+
+
+class TestMultipart:
+    def test_body_layout(self):
+        from trello_api import build_multipart
+
+        body = build_multipart({"name": "Shot"}, "file", 'a"b.png', b"\x89PNG", "image/png", "BND")
+        assert body.startswith(b"--BND\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nShot\r\n")
+        assert b'name="file"; filename="a%22b.png"' in body
+        assert b"Content-Type: image/png\r\n\r\n\x89PNG\r\n--BND--\r\n" in body
+
+    def test_guess_mime(self):
+        from trello_api import guess_mime_type
+
+        assert guess_mime_type("x.png") == "image/png"
+        assert guess_mime_type("x.unknownext") == "application/octet-stream"
+
+
+class TestCardDetailFormatting:
+    def test_full_card(self):
+        from trello_api import format_card
+
+        out = format_card(
+            {
+                "name": "Card",
+                "start": "2026-12-01",
+                "due": "2026-12-31",
+                "dueReminder": 1440,
+                "labels": [{"name": "Bug", "color": "red"}, {"name": "", "color": "blue"}],
+                "members": [{"fullName": "Edgar Lee", "username": "edgar1"}],
+                "idMembers": ["m" * 24],
+                "checklists": CHECKLISTS,
+                "attachments": ATTACHMENTS,
+            }
+        )
+        assert "**Start**: 2026-12-01" in out
+        assert "1 day(s) before" in out
+        assert "Bug [red], (no name) [blue]" in out
+        assert "Edgar Lee (@edgar1)" in out
+        assert "m" * 24 not in out
+        assert "### Checklists (2)" in out
+        assert "### Attachments (3)" in out
+
+    def test_reminder(self):
+        from trello_api import format_reminder
+
+        assert format_reminder(-1) == "none"
+        assert format_reminder(0) == "at due time"
+        assert format_reminder(120) == "2 hour(s) before"
+        assert format_reminder(15) == "15 min before"

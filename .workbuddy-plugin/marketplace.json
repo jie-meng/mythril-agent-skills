@@ -245,7 +245,7 @@
     {
       "name": "trello",
       "source": "./plugins/trello",
-      "description": "Trello REST API integration — list boards, lists, labels and members, view and search cards, create, update, move and delete cards, and manage comments",
+      "description": "Trello REST API integration — list boards, lists, labels and members, view and search cards, create, update, move and delete cards, set dates, labels and members, manage checklists and attachments, and manage comments",
       "version": "0.3.4",
       "author": {
         "name": "Jie Meng"

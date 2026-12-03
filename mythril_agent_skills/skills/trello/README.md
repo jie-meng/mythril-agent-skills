@@ -101,18 +101,29 @@ python3 SKILL_PATH/scripts/trello_api.py <subcommand> [args]
 | `cards TARGET [--board] [--limit N]` | List cards in a list (or board with `--board`) |
 | `card CARD_ID` | Show full card detail |
 | `search QUERY [--types cards,boards] [--limit N]` | Search cards/boards/members |
-| `create-card LIST_ID --name NAME [--desc] [--due] [--labels] [--members] [--pos]` | Create a card |
-| `update-card CARD_ID [--name] [--desc] [--due] [--due-complete] [--pos] [--closed]` | Update card fields |
+| `create-label BOARD_ID --name NAME [--color]` | Create a label |
+| `create-card LIST_ID --name NAME [--desc] [--start] [--due] [--due-reminder] [--labels] [--members] [--pos]` | Create a card (labels by name or ID, members by ID or username) |
+| `update-card CARD_ID [--name] [--desc] [--start\|--clear-start] [--due\|--clear-due] [--due-reminder] [--due-complete] [--pos] [--closed] [--add-labels] [--remove-labels] [--add-members] [--remove-members]` | Update card fields, dates, labels and members |
 | `move-card CARD_ID LIST_ID` | Move a card to another list |
 | `delete-card CARD_ID --yes` | Delete a card (requires `--yes`) |
 | `comments CARD_ID` | List comments on a card |
 | `comment CARD_ID [TEXT] [--text-file PATH]` | Add a comment |
+| `checklists CARD_ID` | List checklists with progress and items |
+| `add-checklist CARD_ID --name NAME [--item TEXT]... [--items-file PATH]` | Create a checklist, optionally with items |
+| `add-checkitem CARD_ID [--checklist NAME_OR_ID] --item TEXT... [--checked]` | Add items to a checklist |
+| `check-item` / `uncheck-item CARD_ID ITEM [--checklist]` | Tick / untick an item (by ID or text) |
+| `rename-checkitem CARD_ID ITEM --name TEXT` | Rename an item |
+| `delete-checkitem CARD_ID ITEM --yes` / `delete-checklist CARD_ID CHECKLIST --yes` | Delete an item / a whole checklist |
+| `attachments CARD_ID` | List attachments (kind: image, video, audio, pdf, other, link) |
+| `attach CARD_ID (--url URL \| --file PATH) [--name] [--set-cover]` | Attach a link or upload a file |
+| `download-attachment CARD_ID [ATTACHMENT...] [--kind image,video] [--out DIR]` | Download uploads into the cache so images/videos/PDFs can be viewed |
+| `delete-attachment CARD_ID ATTACHMENT_ID --yes` | Delete an attachment |
 
 IDs can be a 24-hex ID, an 8-character shortLink, or a `trello.com/c/...` / `trello.com/b/...` URL.
 
 ## Cache
 
-Temporary artifacts (e.g. a multi-line comment body) go under the unified cache directory:
+Temporary artifacts (e.g. a multi-line comment body) and downloaded attachments (`attachments/<card>/`) go under the unified cache directory:
 
 ```
 <user-cache-root>/mythril-skills-cache/trello/
@@ -125,4 +136,6 @@ On macOS that is `~/Library/Caches/mythril-skills-cache/trello/`.
 - Standard library only — no `pip install` needed.
 - Credentials are sent as query parameters (`?key=...&token=...`) on every request. Script errors print only the HTTP method and path, never the full URL, and both values are redacted as `[REDACTED]` in all output.
 - Comments are `commentCard` actions in Trello's API: listing uses `GET /cards/{id}/actions?filter=commentCard`, adding uses `POST /cards/{id}/actions/comments`.
+- Attachment downloads use an `Authorization: OAuth ...` header (Trello rejects query-string credentials for files). The script only downloads `https://trello.com` attachment URLs and strips the header if a redirect leaves Trello.
+- Custom fields are not supported.
 - See `references/API_REFERENCE.md` for endpoints, fields, limits and error codes.
