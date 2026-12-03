@@ -253,6 +253,115 @@ class TestFormatters:
         assert "https://x" in out
 
 
+EDGAR = {"id": "1" * 24, "username": "edgar57193889", "fullName": "Edgar"}
+EDWARD = {"id": "2" * 24, "username": "edwardtan", "fullName": "Edward Tan"}
+JIE = {"id": "3" * 24, "username": "jiemeng", "fullName": "Jie Meng"}
+JOSE = {"id": "4" * 24, "username": "jose12", "fullName": "José García"}
+WANG = {"id": "5" * 24, "username": "wangxm", "fullName": "王小明"}
+BOARD = [EDGAR, EDWARD, JIE, JOSE, WANG]
+
+
+class TestIsCardUrl:
+    def test_card_url(self):
+        from trello_api import is_card_url
+
+        assert is_card_url(f"https://trello.com/c/{SHORT_LINK}/12-title")
+
+    def test_board_url_and_bare_id(self):
+        from trello_api import is_card_url
+
+        assert not is_card_url(f"https://trello.com/b/{SHORT_LINK}/board")
+        assert not is_card_url(SHORT_LINK)
+
+
+class TestMemberMatching:
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from trello_api import classify_matches, match_members, name_tokens, score_member
+
+        self.match = match_members
+        self.classify = classify_matches
+        self.score = score_member
+        self.tokens = name_tokens
+
+    def top(self, query: str) -> tuple[str, str]:
+        matches = self.match(query, BOARD)
+        name = matches[0][1]["username"] if matches else ""
+        return name, self.classify(matches)
+
+    def test_name_tokens_strip_accents_keep_cjk(self):
+        assert self.tokens("José  García-Ruiz") == ["jose", "garcia", "ruiz"]
+        assert self.tokens("王小明") == ["王小明"]
+
+    def test_display_name_resolves_to_generated_username(self):
+        assert self.top("Edgar") == ("edgar57193889", "unique")
+        assert self.top("edgar") == ("edgar57193889", "unique")
+
+    def test_exact_username(self):
+        assert self.top("edgar57193889") == ("edgar57193889", "unique")
+
+    def test_first_or_last_name_and_reordered_full_name(self):
+        assert self.top("Jie") == ("jiemeng", "unique")
+        assert self.top("Meng Jie") == ("jiemeng", "unique")
+
+    def test_accent_insensitive(self):
+        assert self.top("jose") == ("jose12", "unique")
+        assert self.top("Garcia") == ("jose12", "unique")
+
+    def test_cjk_full_name(self):
+        assert self.top("王小明") == ("wangxm", "unique")
+
+    def test_shared_prefix_is_ambiguous(self):
+        matches = self.match("Ed", BOARD)
+        assert {m["username"] for _, m in matches} == {"edgar57193889", "edwardtan"}
+        assert self.classify(matches) == "ambiguous"
+
+    def test_typo_is_only_a_weak_candidate(self):
+        name, verdict = self.top("Edgr")
+        assert name == "edgar57193889"
+        assert verdict == "ambiguous"
+
+    def test_unknown_name_has_no_match(self):
+        assert self.match("Bob", BOARD) == []
+        assert self.classify([]) == "none"
+
+    def test_empty_query_scores_zero(self):
+        assert self.score("  ", EDGAR) == 0
+
+    def test_same_first_name_is_ambiguous(self):
+        board = [
+            {"id": "a", "username": "edgarlee", "fullName": "Edgar Lee"},
+            {"id": "b", "username": "edgarwong", "fullName": "Edgar Wong"},
+        ]
+        assert self.classify(self.match("Edgar", board)) == "ambiguous"
+        assert self.match("Edgar Wong", board)[0][1]["username"] == "edgarwong"
+        assert self.classify(self.match("Edgar Wong", board)) == "unique"
+
+
+class TestFormatMemberMatches:
+    def test_unique_prints_mention(self):
+        from trello_api import format_member_matches, match_members
+
+        out = format_member_matches("Edgar", match_members("Edgar", BOARD), len(BOARD))
+        assert "@edgar57193889" in out
+        assert "Verdict: UNIQUE" in out
+        assert "1 of 5" in out
+
+    def test_ambiguous_tells_agent_to_ask(self):
+        from trello_api import format_member_matches, match_members
+
+        out = format_member_matches("Ed", match_members("Ed", BOARD), len(BOARD))
+        assert "Verdict: AMBIGUOUS" in out
+        assert "ask the user" in out
+
+    def test_no_match(self):
+        from trello_api import format_member_matches
+
+        out = format_member_matches("Bob", [], len(BOARD))
+        assert "(none)" in out
+        assert "Verdict: NO MATCH" in out
+
+
 class TestSkillsCheckTrello:
     def test_registered_and_both_set_branch(self, monkeypatch, capsys):
         monkeypatch.setenv("TRELLO_API_KEY", "placeholder-key-1234")

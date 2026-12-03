@@ -97,6 +97,7 @@ python3 SKILL_PATH/scripts/trello_api.py <subcommand> [args]
 | `lists BOARD_ID` | List lists on a board |
 | `labels BOARD_ID` | List labels on a board |
 | `members BOARD_ID` | List members of a board |
+| `find-member BOARD_OR_CARD NAME [--card]` | Fuzzy-match a person's name to a board member and print the `@username` to mention (verdict: unique / ambiguous / no match) |
 | `cards TARGET [--board] [--limit N]` | List cards in a list (or board with `--board`) |
 | `card CARD_ID` | Show full card detail |
 | `search QUERY [--types cards,boards] [--limit N]` | Search cards/boards/members |

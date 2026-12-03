@@ -3,10 +3,12 @@ name: trello
 description: >
   Reads and manages Trello boards, lists and cards through a bundled REST API
   script: verify credentials, list boards, lists, labels and members, view and
-  search cards, create, update, move and delete cards, and read or add comments.
+  search cards, create, update, move and delete cards, read or add comments,
+  and resolve a person's name to a board member's @username for mentions.
   Use when the user mentions a Trello board/card, a Kanban board, or pastes a
   Trello URL — e.g. "trello board", "list trello cards", "move this trello
-  card", "add a comment on trello", "看 trello 看板", "查 trello 卡片",
+  card", "add a comment on trello", "@ someone on trello", "看 trello 看板",
+  "查 trello 卡片", "给某人留言",
   "trello 卡片".
 license: Apache-2.0
 ---
@@ -14,7 +16,7 @@ license: Apache-2.0
 # When to Use This Skill
 
 - A user pastes a Trello URL (`https://trello.com/c/<shortLink>/...`) and wants to view or edit the card
-- Board operations: list boards, lists, labels, members
+- Board operations: list boards, lists, labels, members, and resolve a person's name to their board member (`@username`)
 - Card operations: view, search, create, update, move, delete, comment
 - Any request mentioning Trello boards, cards, lists, Kanban, or 看板
 
@@ -86,6 +88,9 @@ python3 SKILL_PATH/scripts/trello_api.py board BOARD_ID
 python3 SKILL_PATH/scripts/trello_api.py lists BOARD_ID
 python3 SKILL_PATH/scripts/trello_api.py labels BOARD_ID
 python3 SKILL_PATH/scripts/trello_api.py members BOARD_ID
+python3 SKILL_PATH/scripts/trello_api.py find-member "https://trello.com/c/AbCdEfGh/..." "Edgar"
+python3 SKILL_PATH/scripts/trello_api.py find-member CARD_ID "Edgar" --card
+python3 SKILL_PATH/scripts/trello_api.py find-member BOARD_ID "Edgar Lee"
 ```
 
 ### Cards
@@ -117,9 +122,26 @@ python3 SKILL_PATH/scripts/trello_api.py comment CARD_ID "Looks good, ship it."
 python3 SKILL_PATH/scripts/trello_api.py comment CARD_ID --text-file "$CACHE_DIR/comment.md"
 ```
 
-`--labels` / `--members` take comma-separated IDs. Multi-line comment text must come from `--text-file` (a literal `\n` inside `"..."` is not a newline in the shell). Write the file into the unified cache dir: `<user-cache-root>/mythril-skills-cache/trello/`.
+`--labels` / `--members` take comma-separated IDs (resolve a person's member ID with `find-member`, see below). Multi-line comment text must come from `--text-file` (a literal `\n` inside `"..."` is not a newline in the shell). Write the file into the unified cache dir: `<user-cache-root>/mythril-skills-cache/trello/`.
 
 For destructive actions (delete, overwriting content), confirm intent with the user before executing.
+
+### Addressing a person — MANDATORY @mention resolution
+
+Trello only notifies someone when the comment contains `@<username>`, and usernames often differ from display names (display name "Edgar", username `edgar57193889`). Writing a plain "Edgar, ..." reaches nobody. So whenever the user asks to leave a comment **for / to / @ / 给 / 提醒 / 告诉** someone, or to assign someone to a card:
+
+1. Run `find-member` with the card URL (or board) and the name **exactly as the user wrote it**:
+   ```bash
+   python3 SKILL_PATH/scripts/trello_api.py find-member "<card URL>" "Edgar"
+   ```
+   It fuzzy-matches the name against the board's members (full name, first/last name, username, accents, typos) and ends with a verdict line.
+2. Act on the verdict:
+   - **`UNIQUE`** — use the printed `@username` in the comment (or the printed ID for `--members`). Mention who you resolved the name to in your reply (e.g. "Edgar → @edgar57193889").
+   - **`AMBIGUOUS`** — STOP. Show the candidates (full name + `@username`) and ask the user which one they mean. Do not post anything until they answer.
+   - **`NO MATCH`** — STOP. Tell the user nobody on the board matches, offer the `members` list, and ask who they mean (they may give a username directly). Never fall back to the plain name.
+3. Put the mention where the person will see it, usually at the start: `@edgar57193889 could you review the API change?`. Multiple people → one `@username` each.
+
+Skip `find-member` only when the user already gave an exact `@username` (e.g. "@edgar57193889"); use it as is.
 
 ## Using the Output
 
@@ -150,5 +172,6 @@ For every task, provide:
 
 - The script uses only the Python standard library — no `pip install` needed.
 - Both credentials travel as query parameters on every request; the script never prints the full URL, and redacts both values from all output.
+- @mentions use the member's `username`, not the display name; `find-member` resolves one from the board members.
 - Comments are `commentCard` actions: listing uses `GET /cards/{id}/actions?filter=commentCard`, adding uses `POST /cards/{id}/actions/comments`.
 - For advanced endpoints not covered here, see `SKILL_PATH/references/API_REFERENCE.md`.

@@ -18,8 +18,10 @@ import os
 import re
 import ssl
 import sys
+import unicodedata
 import urllib.error
 import urllib.request
+from difflib import SequenceMatcher
 from urllib.parse import urlencode, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,6 +41,14 @@ Then set: export {KEY_ENV}=... and export {TOKEN_ENV}=..."""
 _ID24_RE = re.compile(r"^[0-9a-fA-F]{24}$")
 _SHORT_RE = re.compile(r"^[0-9A-Za-z]{8}$")
 _URL_SHORT_RE = re.compile(r"/(?:c|b)/([0-9A-Za-z]{8})(?:/|$)")
+_CARD_URL_RE = re.compile(r"/c/[0-9A-Za-z]{8}(?:/|$)")
+_NAME_TOKEN_RE = re.compile(r"[^\W_]+")
+
+# A top score at or above this, with a clear lead over the runner-up, counts
+# as one confident match; anything weaker must be confirmed with the user.
+MATCH_CONFIDENT = 70
+MATCH_MIN = 40
+MATCH_LEAD = 15
 
 
 # ---------------------------------------------------------------------------
@@ -159,6 +169,104 @@ def parse_csv(value: str | None) -> list[str]:
     if not value:
         return []
     return [part.strip() for part in value.split(",") if part.strip()]
+
+
+def is_card_url(value: str) -> bool:
+    """Return True when VALUE is a trello.com/c/... card URL."""
+    v = value.strip()
+    return "://" in v and bool(_CARD_URL_RE.search(urlsplit(v).path))
+
+
+def name_tokens(value: str) -> list[str]:
+    """Split a name into lowercase, accent-free word tokens (keeps CJK)."""
+    decomposed = unicodedata.normalize("NFKD", value or "")
+    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return [t.lower() for t in _NAME_TOKEN_RE.findall(stripped)]
+
+
+def _username_core(username: str) -> str:
+    """Drop the digits Trello appends to auto-generated usernames."""
+    return re.sub(r"\d+$", "", username.lower()) or username.lower()
+
+
+def score_member(query: str, member: dict) -> int:
+    """Score how well QUERY (a name the user typed) identifies a board member.
+
+    100 = exact full name/username; 90 = all query words are whole words of the
+    full name; 80 = username equals the query (ignoring trailing digits) or
+    starts with it; 70 = every query word starts a full-name word; 60 = the
+    query is a substring of the name or username; below that, fuzzy similarity
+    (typos, e.g. "Edgr"). 0 = no plausible match.
+    """
+    q_tokens = name_tokens(query)
+    if not q_tokens:
+        return 0
+    q_joined = "".join(q_tokens)
+    full = member.get("fullName") or ""
+    username = (member.get("username") or "").lower()
+    f_tokens = name_tokens(full)
+    f_joined = "".join(f_tokens)
+    core = _username_core(username)
+
+    if q_joined in (f_joined, username) and q_joined:
+        return 100
+    if f_tokens and all(t in f_tokens for t in q_tokens):
+        return 90
+    if username and (core == q_joined or username.startswith(q_joined)):
+        return 80
+    if f_tokens and all(any(f.startswith(t) for f in f_tokens) for t in q_tokens):
+        return 70
+    if (f_joined and q_joined in f_joined) or (username and q_joined in username):
+        return 60
+
+    candidates = f_tokens + [f_joined, core]
+    best = 0.0
+    for t in q_tokens + [q_joined]:
+        for c in candidates:
+            if c:
+                best = max(best, SequenceMatcher(None, t, c).ratio())
+    return int(best * 60) if best >= 0.75 else 0
+
+
+def match_members(query: str, members: list[dict]) -> list[tuple[int, dict]]:
+    """Return (score, member) pairs worth showing, best first."""
+    scored = [(score_member(query, m), m) for m in members]
+    hits = [(s, m) for s, m in scored if s >= MATCH_MIN]
+    hits.sort(key=lambda sm: (-sm[0], (sm[1].get("fullName") or "").lower()))
+    return hits
+
+
+def classify_matches(matches: list[tuple[int, dict]]) -> str:
+    """Classify ranked matches as 'unique', 'ambiguous' or 'none'."""
+    if not matches:
+        return "none"
+    top = matches[0][0]
+    runner_up = matches[1][0] if len(matches) > 1 else 0
+    if top >= MATCH_CONFIDENT and top - runner_up >= MATCH_LEAD:
+        return "unique"
+    return "ambiguous"
+
+
+def format_member_matches(query: str, matches: list[tuple[int, dict]], total: int) -> str:
+    """Render ranked member matches plus a verdict the agent acts on."""
+    verdict = classify_matches(matches)
+    lines = [f"## Member matches for \"{_cell(query)}\" ({len(matches)} of {total} board members)", ""]
+    for score, member in matches:
+        name = member.get("fullName") or member.get("username") or "(unnamed)"
+        lines.append(
+            f"- **{_cell(name)}** — mention: @{member.get('username', '')} | "
+            f"ID: {member.get('id', '')} | score: {score}"
+        )
+    if not matches:
+        lines.append("(none)")
+    lines.append("")
+    if verdict == "unique":
+        lines.append(f"Verdict: UNIQUE — use @{matches[0][1].get('username', '')}")
+    elif verdict == "ambiguous":
+        lines.append("Verdict: AMBIGUOUS — ask the user which person they mean before writing")
+    else:
+        lines.append("Verdict: NO MATCH — ask the user who they mean (run `members` to list everyone)")
+    return "\n".join(lines)
 
 
 def _cell(value: object) -> str:
@@ -470,6 +578,25 @@ def cmd_members(args: argparse.Namespace) -> None:
     print(format_members(members if isinstance(members, list) else []))
 
 
+def cmd_find_member(args: argparse.Namespace) -> None:
+    api_key, api_token = get_credentials()
+    target = parse_id(args.target)
+    if args.card or is_card_url(args.target):
+        card = trello_request(
+            "GET", f"/cards/{target}", api_key, api_token, params={"fields": "idBoard"}
+        ) or {}
+        board_id = card.get("idBoard", "")
+        if not board_id:
+            print(f"ERROR: could not resolve the board of card {target}.", file=sys.stderr)
+            sys.exit(1)
+    else:
+        board_id = target
+    params = {"fields": "id,username,fullName"}
+    members = trello_request("GET", f"/boards/{board_id}/members", api_key, api_token, params=params)
+    members = members if isinstance(members, list) else []
+    print(format_member_matches(args.name, match_members(args.name, members), len(members)))
+
+
 def cmd_labels(args: argparse.Namespace) -> None:
     api_key, api_token = get_credentials()
     board_id = parse_id(args.board)
@@ -567,6 +694,15 @@ def main() -> None:
     p = sub.add_parser("members", help="List members of a board")
     p.add_argument("board", help="Board ID, shortLink, or URL")
     p.set_defaults(func=cmd_members)
+
+    p = sub.add_parser(
+        "find-member",
+        help="Find the board member a name refers to (for @mentions and --members)",
+    )
+    p.add_argument("target", help="Board ID/URL, or a card URL (or card ID with --card)")
+    p.add_argument("name", help="Name as the user wrote it, e.g. 'Edgar' or 'Edgar Lee'")
+    p.add_argument("--card", action="store_true", help="Treat TARGET as a card ID and use its board")
+    p.set_defaults(func=cmd_find_member)
 
     p = sub.add_parser("labels", help="List labels on a board")
     p.add_argument("board", help="Board ID, shortLink, or URL")

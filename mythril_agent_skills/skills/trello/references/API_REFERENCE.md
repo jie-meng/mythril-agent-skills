@@ -42,6 +42,7 @@ The script's `extract_id()` accepts a bare 24-hex ID, a bare shortLink, or a ful
 | `lists` | `GET /boards/{id}/lists` | `id`, `name`, `closed` |
 | `labels` | `GET /boards/{id}/labels` | `id`, `name`, `color` |
 | `members` | `GET /boards/{id}/members` | `id`, `username`, `fullName` |
+| `find-member` | `GET /cards/{id}?fields=idBoard` (card target only), then `GET /boards/{id}/members` | matched `username` (for `@username` mentions), `id` (for `idMembers`) |
 | `cards --board` | `GET /boards/{id}/cards` | `id`, `name`, `shortLink`, `due`, `labels`, `idMembers` |
 | `cards` | `GET /lists/{id}/cards` | same as board cards |
 | `card` | `GET /cards/{id}` | full card: `idBoard`, `idList`, `desc`, `due`, `dueComplete`, `labels`, `idMembers`, `url` |
