@@ -93,7 +93,6 @@ python3 SKILL_PATH/scripts/trello_api.py boards --filter all
 python3 SKILL_PATH/scripts/trello_api.py board BOARD_ID
 python3 SKILL_PATH/scripts/trello_api.py lists BOARD_ID
 python3 SKILL_PATH/scripts/trello_api.py labels BOARD_ID
-python3 SKILL_PATH/scripts/trello_api.py create-label BOARD_ID --name "Blocked" --color red
 python3 SKILL_PATH/scripts/trello_api.py members BOARD_ID
 python3 SKILL_PATH/scripts/trello_api.py find-member "https://trello.com/c/AbCdEfGh/..." "Edgar"
 python3 SKILL_PATH/scripts/trello_api.py find-member CARD_ID "Edgar" --card
@@ -139,7 +138,7 @@ python3 SKILL_PATH/scripts/trello_api.py comment CARD_ID "Looks good, ship it."
 python3 SKILL_PATH/scripts/trello_api.py comment CARD_ID --text-file "$CACHE_DIR/comment.md"
 ```
 
-`--labels` / `--add-labels` / `--remove-labels` take comma-separated label IDs or **names** (an unnamed label can be given by its color); an unknown or duplicate name fails and lists the board's labels — ask the user or offer `create-label`. `--members` / `--add-members` / `--remove-members` take member IDs or exact usernames; a person's **name** must go through `find-member` first (see below). Adding a label/member already on the card, or removing one that is not, is skipped. Multi-line comment text must come from `--text-file` (a literal `\n` inside `"..."` is not a newline in the shell). Write the file into the unified cache dir: `<user-cache-root>/mythril-skills-cache/trello/`.
+`--labels` / `--add-labels` / `--remove-labels` take comma-separated label IDs or **names** (an unnamed label can be given by its color); an unknown or duplicate name fails and lists the board's labels — ask the user which one they mean. The card's current labels are on the `Labels:` line of `card`. The skill only adds and removes existing labels; it does not create or delete board labels (create those in Trello). `--members` / `--add-members` / `--remove-members` take member IDs or exact usernames; a person's **name** must go through `find-member` first (see below). Adding a label/member already on the card, or removing one that is not, is skipped. Multi-line comment text must come from `--text-file` (a literal `\n` inside `"..."` is not a newline in the shell). Write the file into the unified cache dir: `<user-cache-root>/mythril-skills-cache/trello/`.
 
 For destructive actions (delete, overwriting content), confirm intent with the user before executing.
 

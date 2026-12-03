@@ -1169,14 +1169,6 @@ def cmd_labels(args: argparse.Namespace) -> None:
     print(format_labels(labels if isinstance(labels, list) else []))
 
 
-def cmd_create_label(args: argparse.Namespace) -> None:
-    api_key, api_token = get_credentials()
-    board_id = parse_id(args.board)
-    body: dict = {"name": args.name, "color": None if args.color == "none" else args.color}
-    label = trello_request("POST", f"/boards/{board_id}/labels", api_key, api_token, data=body) or {}
-    print(f"Created label: {label.get('id', '')} ({label.get('name', '')} [{label.get('color') or 'no color'}])")
-
-
 def _card_checklists(card_id: str, key: str, token: str) -> list[dict]:
     data = trello_request("GET", f"/cards/{card_id}/checklists", key, token) or []
     return data if isinstance(data, list) else []
@@ -1499,15 +1491,9 @@ def main() -> None:
     p.add_argument("--card", action="store_true", help="Treat TARGET as a card ID and use its board")
     p.set_defaults(func=cmd_find_member)
 
-    p = sub.add_parser("labels", help="List labels on a board")
+    p = sub.add_parser("labels", help="List a board's labels (the ones you can add to its cards)")
     p.add_argument("board", help="Board ID, shortLink, or URL")
     p.set_defaults(func=cmd_labels)
-
-    p = sub.add_parser("create-label", help="Create a label on a board")
-    p.add_argument("board", help="Board ID, shortLink, or URL")
-    p.add_argument("--name", required=True, help="Label name")
-    p.add_argument("--color", default="none", help="green, yellow, orange, red, purple, blue, sky, lime, pink, black (or *_light/*_dark), or none")
-    p.set_defaults(func=cmd_create_label)
 
     # Checklists
     item_help = "Check item ID, or its text (exact, else a unique substring)"

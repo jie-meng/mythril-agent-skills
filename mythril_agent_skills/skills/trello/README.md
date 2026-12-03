@@ -101,7 +101,6 @@ python3 SKILL_PATH/scripts/trello_api.py <subcommand> [args]
 | `cards TARGET [--board] [--limit N]` | List cards in a list (or board with `--board`) |
 | `card CARD_ID` | Show full card detail |
 | `search QUERY [--types cards,boards] [--limit N]` | Search cards/boards/members |
-| `create-label BOARD_ID --name NAME [--color]` | Create a label |
 | `create-card LIST_ID --name NAME [--desc] [--start] [--due] [--due-reminder] [--labels] [--members] [--pos]` | Create a card (labels by name or ID, members by ID or username) |
 | `update-card CARD_ID [--name] [--desc] [--start\|--clear-start] [--due\|--clear-due] [--due-reminder] [--complete] [--pos] [--closed] [--add-labels] [--remove-labels] [--add-members] [--remove-members]` | Update card fields, completion (`--complete true\|false`), dates, labels and members |
 | `move-card CARD_ID LIST_ID` | Move a card to another list |
