@@ -26,8 +26,8 @@ it generates now.
 
 | Unit | How it is refreshed |
 |------|---------------------|
-| `AGENTS.md` H2 sections | Three-way per section. Skill-owned sections (*Directory Structure*, *Docs-Code Lockstep*, *Documentation Diagrams*) always take the template |
-| *Workspace Conventions* bullets | Three-way per bullet; shipped bullets (*Repo Skills* with its skill index, *Team Skills*, *Knowledge Graph*) always take the template; your own bullets are never touched |
+| `AGENTS.md` H2 sections | Three-way per section. Skill-owned sections (*Docs-Code Lockstep*, *Documentation Diagrams*) always take the template; the retired *Directory Structure* section is removed |
+| *Workspace Conventions* bullets | Three-way per bullet; shipped bullets (*Repo Skills* with its skill index, *Team Skills*, *Knowledge Graph*) always take the template; a bullet the template dropped is removed only if you never edited it; your own bullets are never touched |
 | *Repositories* table | Row by row: rows follow the current repo set, an untouched row refreshes its detected role / stack / description, an edited row keeps your cells, notes around the table stay |
 | `.agents/agents/*.md` | Three-way per file |
 | `README.md` | Three-way as a whole file; language saved in `fullstack.json`. With no baseline an existing README is kept and the template parked (`Review once`) |

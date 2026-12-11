@@ -465,13 +465,11 @@ class TestGenerateAgentsMd:
         result = self.func("proj", "| t |", "central-docs")
         assert "feat/XYZ-706" in result
 
-    def test_five_agents_in_structure(self):
+    def test_no_directory_structure_section(self):
+        # Retired: it repeated the repo table and Work Tracking, and an
+        # agent can list the workspace itself.
         result = self.func("proj", "| t |", "central-docs")
-        assert "planner.md" in result
-        assert "plan-reviewer.md" in result
-        assert "developer.md" in result
-        assert "code-reviewer.md" in result
-        assert "debugger.md" in result
+        assert "## Directory Structure" not in result
 
     def test_docs_is_independent_repo(self):
         result = self.func("proj", "| t |", "central-docs")
@@ -513,14 +511,13 @@ class TestGenerateAgentsMd:
     def test_mermaid_section_covers_edge_label_quoting(self):
         """Edge labels with parens are the most common 10.2.3 failure."""
         result = self.func("proj", "| t |", "central-docs")
-        assert "Edge label" in result
-        assert "edge labels" in result.lower()
+        assert "edge label" in result.lower()
         assert "double quotes" in result.lower()
+        assert 'A -->|"step (x)"| B' in result
 
     def test_mermaid_section_covers_subgraph_quoting(self):
         result = self.func("proj", "| t |", "central-docs")
-        assert "subgraph" in result.lower()
-        assert "Subgraph title" in result
+        assert "subgraph title" in result.lower()
 
     def test_mermaid_section_recommends_validator(self):
         result = self.func("proj", "| t |", "central-docs")
@@ -529,7 +526,7 @@ class TestGenerateAgentsMd:
     def test_mermaid_section_distinguishes_label_positions(self):
         """The refined rules must clarify edge labels vs node labels vs aliases."""
         result = self.func("proj", "| t |", "central-docs")
-        for token in ("edge label", "node label", "Subgraph title"):
+        for token in ("edge label", "node label", "subgraph title"):
             assert token.lower() in result.lower(), (
                 f"missing label-position discriminator: {token}"
             )
@@ -804,9 +801,9 @@ class TestGenerateDocsAgentsMd:
         from workspace_init import generate_docs_agents_md
         self.func = generate_docs_agents_md
 
-    def test_contains_docs_dir_name(self):
+    def test_title_from_underscored_dir_name(self):
         result = self.func("project_documents")
-        assert "project_documents" in result
+        assert "# Project Documents" in result
 
     def test_title_is_humanized(self):
         result = self.func("central-docs")
@@ -1701,6 +1698,51 @@ class TestMergeRefreshesShippedRules:
         assert "Hand-written." in merged
 
 
+class TestMergeDropsRetiredTemplateText:
+    """Text the template stopped shipping leaves workspaces that never edited it."""
+
+    GENERATED = (
+        "# ws\n\n## Workspace Conventions\n\n"
+        "- **Scripts**: in scripts/.\n\n"
+        "## Work Tracking\n\nNew.\n"
+    )
+    BASELINE = (
+        "# ws\n\n## Workspace Conventions\n\n"
+        "- **Cross-repo changes**: commit each repo.\n"
+        "- **Scripts**: in scripts/.\n\n"
+        "## Work Tracking\n\nNew.\n\n"
+        "## Directory Structure\n\nold tree\n"
+    )
+
+    def test_retired_skill_owned_section_goes_without_a_baseline(self):
+        from workspace_init import merge_agents_md_report
+
+        existing = self.BASELINE.replace("old tree", "a tree I edited")
+        merged, report = merge_agents_md_report(existing, self.GENERATED, None)
+        assert "## Directory Structure" not in merged
+        assert "removed Directory Structure" in report["updated"]
+
+    def test_dropped_bullet_the_user_never_edited_is_removed(self):
+        from workspace_init import merge_agents_md
+
+        merged = merge_agents_md(self.BASELINE, self.GENERATED, self.BASELINE)
+        assert "Cross-repo changes" not in merged
+        assert "- **Scripts**: in scripts/." in merged
+
+    def test_dropped_bullet_the_user_edited_stays(self):
+        from workspace_init import merge_agents_md
+
+        existing = self.BASELINE.replace("commit each repo.", "our team rule.")
+        merged = merge_agents_md(existing, self.GENERATED, self.BASELINE)
+        assert "- **Cross-repo changes**: our team rule." in merged
+
+    def test_dropped_bullet_stays_without_a_baseline(self):
+        from workspace_init import merge_agents_md
+
+        merged = merge_agents_md(self.BASELINE, self.GENERATED, None)
+        assert "Cross-repo changes" in merged
+
+
 # ---------------------------------------------------------------------------
 # Three-way refresh: template updates land, user edits survive
 # ---------------------------------------------------------------------------
@@ -1899,11 +1941,11 @@ class TestBootstrapThreeWay:
         current = agents_md.read_text()
         baseline = self.load(tmp_path)
         baseline["AGENTS.md"] = current.replace(
-            "Work directories are **never deleted**", "OLD TEMPLATE TEXT"
+            "Work directories are never deleted", "OLD TEMPLATE TEXT"
         )
         self.save(tmp_path, baseline)
         agents_md.write_text(
-            current.replace("Work directories are **never deleted**", "MY EDIT")
+            current.replace("Work directories are never deleted", "MY EDIT")
         )
 
         report = self.run(tmp_path)

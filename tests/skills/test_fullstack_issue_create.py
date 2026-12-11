@@ -139,27 +139,18 @@ class TestWorkspaceAgentsMdIssues:
         return next(body for title, body in sections if title == "## Work Tracking")
 
     def test_work_tracking_section_documents_issues(self):
+        # Only the routing facts: where issues live and which skills own
+        # them. The record's shape (log/, naming) belongs to the skills.
         section = self._work_tracking_section()
-        assert "issues/" in section
-        assert "sibling of `changes/`" in section
-        assert "YYYY-MM-DD-<name>" in section
-        assert "date = the record day" in section
-        assert "log/" in section
+        assert "central-docs/issues/YYYY-MM-DD-<name>/" in section
         assert "issues/archive/" in section
         assert "fullstack-issue-create" in section
         assert "fullstack-issue-archive" in section
 
     def test_work_tracking_states_close_semantics(self):
         section = self._work_tracking_section()
-        assert "name unchanged" in section
+        assert "fix is verified or the user accepts" in section
         assert "never deleted" in section
-
-    def test_directory_structure_tree_lists_issues(self):
-        result = self.func("proj", "| t |", "central-docs")
-        # The workspace AGENTS.md tree carries no per-line comments, so
-        # assert the two new lines adjacent — a bare "archive/" substring
-        # would also match the changes/ archive line and prove nothing.
-        assert "│   ├── issues/\n│   │   └── archive/" in result
 
 
 # ---------------------------------------------------------------------------
@@ -181,19 +172,10 @@ class TestDocsAgentsMdIssues:
 
     def test_work_tracking_explains_issue_shape_and_close_move(self):
         result = self.func("central-docs")
-        assert "fullstack-issue-create" in result
-        assert "fullstack-issue-archive" in result
         assert "YYYY-MM-DD-<name>" in result
-        assert "log/" in result
         assert "issues/archive/" in result
         assert "name unchanged" in result
-
-    def test_structure_tree_lists_issues(self):
-        result = self.func("central-docs")
-        # Assert the new lines WITH their comment suffixes — a bare
-        # "archive/" substring would also match the changes/ archive line.
-        assert "├── issues/            # Issue records (pre-work-item)" in result
-        assert "│   └── archive/       #   Closed issues (name unchanged)" in result
+        assert "never deleted" in result
 
 
 # ---------------------------------------------------------------------------

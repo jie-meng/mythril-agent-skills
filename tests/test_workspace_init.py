@@ -94,7 +94,7 @@ def test_old_workspace_gets_the_bullet_on_merge(init_module, tmp_path: Path):
         "~/.agents/skills/fullstack-init/scripts/graphify_check.py <repo-path>"
         in merged
     )
-    assert merged.count("**Check for graphify-out/**") == 1
+    assert "**Check for graphify-out/**" not in merged
 
 
 def test_shipped_bullet_is_refreshed_when_the_template_changes(
