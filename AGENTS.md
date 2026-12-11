@@ -26,7 +26,9 @@ mythril-agent-skills/
 │   ├── cli/                     # CLI entry points
 │   │   ├── skills_setup.py      # Interactive installer
 │   │   ├── skills_cleanup.py    # Interactive remover
-│   │   └── skills_check.py      # Dependency checker & configurator
+│   │   ├── skills_check.py      # Dependency checker & configurator
+│   │   └── skills_clean_cache.py # Cache directory cleaner
+│   ├── shared/                  # Canonical shared assets (see "Shared assets")
 │   └── skills/                  # Bundled skill definitions
 ├── plugins/                     # Per-skill plugin wrappers (symlinks into skills/)
 │   ├── figma/skills/figma       # → mythril_agent_skills/skills/figma
@@ -34,8 +36,15 @@ mythril-agent-skills/
 │   └── .../                     # One wrapper per skill
 ├── tests/                       # Unit tests
 │   ├── conftest.py              # Shared fixtures (sys.path setup)
-│   └── skills/                  # One test file per skill
-├── scripts/                     # Backward-compatible wrappers (for dev use)
+│   ├── skills/                  # One test file per skill
+│   └── test_*.py                # Cross-skill and repo-level checks
+├── scripts/                     # Maintainer tools
+│   ├── skills-*.py              # CLI wrappers for running without pip install
+│   ├── sync-shared-assets.py    # Regenerate bundled copies of shared assets
+│   ├── sync-marketplaces.py     # Regenerate .workbuddy-plugin/ catalog
+│   ├── validate-skill-descriptions.py # 1024-char description check
+│   ├── bump-version.py          # Bump the unified version everywhere
+│   ├── publish.py               # Consistency checks + PyPI upload
 │   ├── sync-upstream.py         # Fork upstream sync tool
 │   └── init-fork.py             # One-time fork initializer (detach + git re-init)
 ├── .sync-upstream.json           # Upstream sync config (for forks)
@@ -186,7 +195,7 @@ catalog by hand, `.workbuddy-plugin/marketplace.json` is **generated**:
 
 - `scripts/sync-marketplaces.py` copies the canonical catalog verbatim and drops the Claude-only `$schema` key
 - `scripts/sync-marketplaces.py --check` verifies it has not drifted (exit 1 on drift)
-- `tests/test_marketplace_sync.py` fails CI on drift
+- `tests/test_marketplace_sync.py` fails `pytest` on drift
 - `scripts/bump-version.py` and `scripts/publish.py` run the sync/check automatically
 
 **Never hand-edit `.workbuddy-plugin/marketplace.json`** — edit `.claude-plugin/marketplace.json` (the canonical source) and run the sync script.
@@ -303,18 +312,20 @@ Skills appear in multiple listings: the README "Available Skills" table, the `sk
 
 **Category order** (groups, top to bottom):
 
-| # | Category | Description | Example skills |
+| # | Category | Description | Skills (in README order) |
 |---|---|---|---|
 | 1 | **Meta** | Tools for creating/managing skills themselves | skill-creator |
 | 2 | **Code Review** | Code review workflows (local and remote) | code-review-staged, branch-diff-review, github-code-review-pr |
 | 3 | **Testing** | Black-box GUI testing of web apps in a real browser | web-tester |
-| 4 | **Git & GitHub** | Git operations and GitHub platform integration | git-repo-reader, gh-operations |
-| 5 | **API Integrations** | Third-party API clients requiring credentials | jira, confluence, figma, glean, glm-vision-fallback |
-| 6 | **Data Processing** | Python-based file processing tools | excel, pdf |
+| 4 | **Git & GitHub** | Git operations and GitHub platform integration | git-repo-reader, gh-operations, github-pr-create |
+| 5 | **API Integrations** | Third-party API clients requiring credentials | jira, confluence, notion, trello, jenkins, figma, glean, glm-vision-fallback |
+| 6 | **Data Processing** | Python-based file processing tools | excel, pdf, word, md-to-pdf, qrcode |
 | 7 | **Media Processing** | Standalone CLI tools for media files | imagemagick, ffmpeg |
-| 8 | **Content** | Content creation and writing tools | blog-writer |
-| 9 | **Project Planning** | Estimation, scoping, and planning tools | story-point-estimate |
-| 10 | **Fullstack Workspace** | Multi-repo workspace scaffolding, lifecycle, and cross-repo implementation | fullstack-init, fullstack-explore, fullstack-brief, fullstack-issue-create, fullstack-issue-archive, fullstack-propose, fullstack-apply, fullstack-express, fullstack-archive, fullstack-docs-migration |
+| 8 | **Device Automation** | Reading connected phone, tablet, or simulator screens | android-screen-reader, ios-screen-reader |
+| 9 | **Content** | Content creation and writing tools | blog-writer, image-reference |
+| 10 | **Project Planning** | Estimation, scoping, and planning tools | story-point-estimate |
+| 11 | **Product / UX** | Journey maps and wireframes for product work | user-journey |
+| 12 | **Fullstack Workspace** | Multi-repo workspace scaffolding, lifecycle, and cross-repo implementation | fullstack-init, fullstack-explore, fullstack-brief, fullstack-issue-create, fullstack-issue-archive, fullstack-propose, fullstack-apply, fullstack-express, fullstack-archive, fullstack-docs-migration |
 
 **Within each category**, order by dependency complexity — no deps first, then CLI deps, then API credential deps:
 - No external dependencies → CLI tool dependency (`git`) → Platform CLI dependency (`gh`) → API token dependency
@@ -326,7 +337,7 @@ Skills appear in multiple listings: the README "Available Skills" table, the `sk
 4. Python packages (openpyxl, pypdf, pdfplumber) — pip-installable
 5. Standalone media tools (ImageMagick, FFmpeg) — independent binaries
 
-When adding a new skill, place it in the appropriate category. If it doesn't fit any existing category, add a new category row and insert it at a logical position in the table.
+When adding a new skill, place it in the appropriate category and add it to this table and the README together. If it doesn't fit any existing category, add a new category row and insert it at a logical position in the table.
 
 ---
 
@@ -494,14 +505,16 @@ python3 SKILL_PATH/scripts/mermaid_lint.py "<workspace>/JOURNEY.md"
 1. Edit the canonical file under `mythril_agent_skills/shared/`.
 2. If you added a new asset or a new consumer, update `specs()` in `scripts/sync-shared-assets.py`.
 3. Run `python3 scripts/sync-shared-assets.py` to materialize bundled copies.
-4. Commit BOTH the canonical source and the bundled copies in the same commit (they are inseparable). The drift test will fail CI if they get out of step.
+4. Commit BOTH the canonical source and the bundled copies in the same commit (they are inseparable). The drift test will fail `pytest` if they get out of step.
 
-NEVER hand-edit a bundled copy directly — your changes will be lost on the next sync, and the drift test will fail the build in the meantime.
+NEVER hand-edit a bundled copy directly — your changes will be lost on the next sync, and the drift test fails `pytest` in the meantime.
 
-### CI guard
+### Drift guard
+
+There is no CI — these guards run with the local `pytest` suite:
 
 - `tests/test_shared_assets_sync.py` (always runs in `pytest`) compares every bundled copy to its canonical source byte-by-byte. If anyone hand-edits a bundled copy, the test fails with a "run sync-shared-assets.py" message.
-- `python3 scripts/sync-shared-assets.py --check` is a standalone CI-friendly mode that prints `PASS`/`FAIL` without modifying any files.
+- `python3 scripts/sync-shared-assets.py --check` is a standalone check that prints `PASS`/`FAIL` without modifying any files.
 
 ### Currently shared
 
@@ -553,7 +566,7 @@ pytest -k "parse_url"                      # filter by keyword
 
 ### Rules for skill scripts and tests
 
-1. **Every skill that has a `scripts/` directory MUST have a corresponding test file** at `tests/skills/test_<skill_name>.py` (hyphens → underscores).
+1. **Every skill that has a `scripts/` directory MUST have a corresponding test file** at `tests/skills/test_<skill_name>.py` (hyphens → underscores) — unless its `scripts/` holds only bundled shared assets (e.g. `fullstack-propose`, `fullstack-archive`), which are tested once against the canonical copy.
 2. **Test pure functions only** — functions that take data in and return data out, with no network calls, subprocess invocations, or filesystem side effects. Typical candidates:
    - URL/input parsing (`parse_repo_url`, `parse_issue_input`, `parse_figma_url`)
    - Data formatting (`format_issue_markdown`, `rgba_to_hex`, `_strip_html`)
