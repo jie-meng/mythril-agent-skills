@@ -1,0 +1,26 @@
+mythril_agent_skills/skills/fullstack-init/agents/code-reviewer.md
+  s_15e3ee8df3d02e::t_93f34b25871909 3,24-25
+mythril_agent_skills/skills/fullstack-init/agents/developer.md
+  s_15e3ee8df3d02e::t_9bf5f402b2ef58 3,34-37
+  s_15e3ee8df3d02e::t_93f34b25871909 74-76,89
+mythril_agent_skills/skills/fullstack-init/agents/planner.md
+  s_15e3ee8df3d02e::t_93f34b25871909 3
+mythril_agent_skills/skills/fullstack-init/agents/debugger.md
+  s_15e3ee8df3d02e::t_93f34b25871909 96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "eb0695656c990d35f82773f040c218d5eab10464",
+  "prompts": {},
+  "sessions": {
+    "s_15e3ee8df3d02e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3ceb37c8-27bc-41c4-b766-6b6f82ae91a3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
