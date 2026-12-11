@@ -1,0 +1,20 @@
+AGENTS.md
+  s_15e3ee8df3d02e::t_5fff25cd0dfeb4 29-31,39-47,198,315,320-322,324-328,340,508,512-514,517,569
+  s_15e3ee8df3d02e::t_8708efd0d16e4f 510
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "96ca60ee0269e828d431b28753cbbe484f1f21e4",
+  "prompts": {},
+  "sessions": {
+    "s_15e3ee8df3d02e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3ceb37c8-27bc-41c4-b766-6b6f82ae91a3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
