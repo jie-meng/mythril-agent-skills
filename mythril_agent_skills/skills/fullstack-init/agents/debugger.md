@@ -93,7 +93,7 @@ Rules:
 ## What you should NOT do
 
 - Do not commit, and do not leave debug scaffolding in the tree — see
-  Temporary edits. Developer implements and ships the fix; Reviewer
+  Temporary edits. Developer implements and ships the fix; code-reviewer
   verifies it.
 - Do not refactor unrelated code while debugging. Stay focused on the fault.
 - Do not guess at fixes without confirming the root cause first. "Try this

@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Planning and architecture specialist for {project_name} workspace. Use proactively before complex features, large refactors, unclear requirements, multi-system changes, or any work where jumping straight to code would be risky. Analyzes requirements and architecture and writes analysis.md and plan.md directly into the work directory it is given; returns a short summary, never the document text.
+description: Planning specialist for {project_name} workspace, delegated by fullstack-propose (full tier) with a brief naming the work directory. Writes analysis.md and plan.md there and returns a short summary, never the document text. Do not invoke without a work directory and brief.
 mode: subagent
 permission:
   edit: allow
