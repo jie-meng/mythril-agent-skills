@@ -54,97 +54,16 @@ mythril-agent-skills/
 
 ## CLI Commands
 
-Installed via `pip install mythril-agent-skills` (or `pip install -e .` for development):
+Installed via `pip install mythril-agent-skills` (or `pip install -e .` for development). All use Python `curses` for interactive multi-select UIs on macOS, Linux, and Windows (`windows-curses` auto-installed on Windows). User-facing usage lives in the README.
 
-| Command | Entry point | Description |
+| Command | Entry point | What it does |
 |---|---|---|
-| `skills-setup` | `mythril_agent_skills.cli.skills_setup:main` | Interactive installer |
-| `skills-cleanup` | `mythril_agent_skills.cli.skills_cleanup:main` | Interactive remover |
-| `skills-check` | `mythril_agent_skills.cli.skills_check:main` | Dependency checker |
-| `skills-clean-cache` | `mythril_agent_skills.cli.skills_clean_cache:main` | Cache directory cleaner |
+| `skills-setup [.tool]` | `mythril_agent_skills.cli.skills_setup:main` | Copy selected skills into each tool's skills dir. Also offers **local skills** (subdirectories of the cwd with a `SKILL.md`); a local skill with a builtin's name is installed last, so it wins. Runs `skills-check` for builtin skills only |
+| `skills-cleanup` | `mythril_agent_skills.cli.skills_cleanup:main` | Remove installed skills per tool |
+| `skills-check <skill>...` | `mythril_agent_skills.cli.skills_check:main` | Install missing CLIs, prompt for missing tokens, verify auth |
+| `skills-clean-cache [--force\|--repos]` | `mythril_agent_skills.cli.skills_clean_cache:main` | Clean the skill cache: ephemeral temp files and/or long-lived repo clones |
 
-All CLI scripts use Python `curses` for interactive multi-select UIs. They support macOS, Linux, and Windows (auto-install `windows-curses` on Windows if needed).
-
-### Setup: `skills-setup`
-
-Syncs selected skills from the installed package to your AI assistant's user-level configuration directory. Also discovers **local skills** in the current working directory.
-
-```bash
-skills-setup              # Interactive: select tools, then skills
-skills-setup .cursor      # Direct target: skip tool selection
-```
-
-Interactive mode launches two multi-select screens:
-1. **Select AI tools** — choose which tools to install skills to
-2. **Select skills** — choose which skills to install
-
-The skill selection screen is divided into two sections:
-- **Builtin Skills** — skills bundled with the `mythril-agent-skills` package
-- **Local Skills** — skills discovered in the current working directory (immediate non-hidden subdirectories containing a `SKILL.md` file)
-
-If a local skill has the same name as a builtin skill, it is highlighted in magenta with an `(overrides builtin)` note. When both are selected, builtin skills are installed first and the local version is installed last, so the local version takes precedence.
-
-`skills-check` only runs for **builtin** skills after installation. Local skills are excluded — their dependency management is the user's responsibility.
-
-Controls: Up/Down move, Space toggle, `a` all/none, Enter confirm, `q` quit.
-
-### Cleanup: `skills-cleanup`
-
-Scans AI tool config directories for installed skills and lets you selectively remove them.
-
-```bash
-skills-cleanup
-```
-
-Launches two screens:
-1. **Select AI tools** — choose which tool directories to scan (defaults to all detected)
-2. **Select skills to remove** — tree view showing each tool and its installed skills (defaults to none selected)
-
-### Check: `skills-check`
-
-Checks and configures external dependencies (CLI tools, API tokens) for selected skills.
-
-```bash
-skills-check gh-operations jira figma
-```
-
-Features:
-- Auto-installs missing CLI tools (e.g. `gh`) with user confirmation
-- Prompts for missing API keys and saves them to the shell config file
-- Verifies authentication status
-
-### Clean Cache: `skills-clean-cache`
-
-Removes cached files created by skills at runtime. The cache contains two categories: **temp files** (images, exports — ephemeral) and **repo cache** (shared git clones — long-lived, reusable). The interactive mode lets users choose to clean one or both categories.
-
-```bash
-skills-clean-cache          # Interactive: list cache contents, choose what to delete
-skills-clean-cache --force  # Delete everything without confirmation
-skills-clean-cache --repos  # Interactive: select repos to delete
-```
-
-### Backward-compatible wrappers
-
-The `scripts/` directory contains thin wrappers for running without `pip install`:
-
-```bash
-python3 scripts/skills-setup.py
-python3 scripts/skills-cleanup.py
-python3 scripts/skills-check.py gh-operations jira figma
-python3 scripts/skills-clean-cache.py
-```
-
-### Fork upstream sync
-
-For users who fork this repository to maintain private skills, a sync script keeps the fork up to date with upstream:
-
-```bash
-python3 scripts/sync-upstream.py              # Interactive sync
-python3 scripts/sync-upstream.py --dry-run     # Preview only
-python3 scripts/sync-upstream.py --force        # No confirmation
-```
-
-Configuration is in `.sync-upstream.json` (repo root). The `exclude_skills` list prevents specific skills from being overwritten during sync. See [docs/FORK-SYNC.md](./docs/FORK-SYNC.md) for details.
+`scripts/skills-*.py` run the same commands without `pip install`. Forks sync from upstream with `python3 scripts/sync-upstream.py [--dry-run|--force]`; `.sync-upstream.json` → `exclude_skills` protects skills from being overwritten (see [docs/FORK-SYNC.md](./docs/FORK-SYNC.md)).
 
 ### Supported tools
 
@@ -244,43 +163,14 @@ mythril_agent_skills/skills/skill-name/
 
 ### Writing a High-Quality SKILL.md
 
-`SKILL.md` must begin with YAML frontmatter:
+`SKILL.md` begins with YAML frontmatter, then the instructions.
 
-```yaml
----
-name: skill-name
-description: |
-  Multi-line description explaining when to use this skill.
-  Include trigger keywords and use cases.
-  Be specific — mention concrete contexts and phrases that should activate the skill.
-license: Apache-2.0
----
-
-# Skill Name
-
-Detailed instructions, examples, and workflows...
-```
-
-**Required fields**:
-- `name`: Skill identifier (matches directory name)
-- `description`: When and why to trigger — this is the AI's activation signal. Be precise and "pushy": list specific contexts, keywords, and phrases.
-
-**Optional fields**:
-- `license`: Skill license (e.g., `Apache-2.0`, `MIT`). Defaults to Apache-2.0 if not specified.
-- `allowed-tools`: List of tools the skill may use
-- `compatibility`: Tool/platform requirements
-
-**Character limit**:
-- **The `description` field MUST be at most 1024 characters.** Multiple AI tools enforce this limit at load time — skills with longer descriptions will fail to load silently. Always verify length after editing a description:
+- **Required**: `name` (matches the directory name) and `description` — the activation signal: say when to trigger, with concrete contexts and example user phrases (English and Chinese where the skill serves both).
+- **Optional**: `license` (defaults to Apache-2.0), `allowed-tools`, `compatibility`.
+- **The `description` field MUST be at most 1024 characters.** Several AI tools enforce this at load time and silently drop a skill that exceeds it. Verify after every edit:
   ```bash
   python3 scripts/validate-skill-descriptions.py
   ```
-
-**Tips for a good description**:
-- State explicitly *when* to invoke the skill (trigger conditions)
-- List example user phrases that should activate it
-- Mention what the skill does, not just what it is
-- Avoid vague descriptions — specificity improves triggering accuracy
 
 ### Security Rules for Skills Using API Tokens or Credentials
 
@@ -351,85 +241,19 @@ Skills that need to download files, clone repos, or create temp artifacts at run
 <user-cache-root>/mythril-skills-cache/<skill-name>/
 ```
 
-### Shared git repo cache
+Per-user cache root (copy-ready Bash / PowerShell / Python snippets are in [docs/CACHE.md](./docs/CACHE.md)):
 
-The shared repo cache lives at `mythril-skills-cache/git-repo-cache/` and is managed by `repo_manager.py` — a shared asset (canonical `shared/git/repo_manager.py`) bundled into both `git-repo-reader` and `github-code-review-pr`.
-
-```bash
-# git-repo-reader: clone or reuse a cached repo
-python3 scripts/repo_manager.py clone "<repo-url>"
-
-# github-code-review-pr (via review_runner.py): clone/refresh + clean default branch
-python3 scripts/repo_manager.py sync "<repo-url>"
-```
-
-Cached repos live under `mythril-skills-cache/git-repo-cache/repos/<host>/<owner>/<repo>/`. They are **long-lived** — do NOT delete them after use. The `skills-clean-cache` command lets users selectively clean repo cache vs ephemeral temp files.
-
-**Design principle**: Only `repo_manager.py` writes the cache layout and `repo_map.json` (clone, refresh, sync, remove), so every writer shares the same URL validation and path guards. `git-repo-reader` clones and refreshes; `github-code-review-pr` runs `sync`, checks out the PR head detached for the review, and resets the repo to its default branch at cleanup. Path selection (`path_select.py`) only reads `repo_map.json`. A network failure never deletes a cached repo — the stale copy is used with a warning.
-
-### Cross-platform cache directory creation
-
-Skills run on macOS, Linux, and Windows. Use the appropriate syntax for the user's platform.
-
-**IMPORTANT**: Do NOT use temp roots such as `$TMPDIR`, `/tmp`, or `%TEMP%` for skill cache. Different tools may set different temp environments, causing non-unique cache paths. Always use per-user OS cache roots below.
-
-**Bash (macOS / Linux):**
-```bash
-if [[ "$(uname -s)" == "Darwin" ]]; then
-  CACHE_ROOT="$HOME/Library/Caches/mythril-skills-cache"
-else
-  CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/mythril-skills-cache"
-fi
-CACHE_DIR="$CACHE_ROOT/<skill-name>"
-mkdir -p "$CACHE_DIR"
-RUN_DIR=$(mktemp -d "$CACHE_DIR/XXXXXXXX")
-```
-
-**PowerShell (Windows):**
-```powershell
-$CACHE_ROOT = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "mythril-skills-cache"
-$CACHE_DIR = Join-Path $CACHE_ROOT "<skill-name>"
-New-Item -ItemType Directory -Force -Path $CACHE_DIR | Out-Null
-$RUN_DIR = Join-Path $CACHE_DIR ([System.IO.Path]::GetRandomFileName())
-New-Item -ItemType Directory -Force -Path $RUN_DIR | Out-Null
-```
-
-**Python:**
-```python
-from pathlib import Path
-import os
-import platform
-
-home = Path.home()
-if platform.system() == "Darwin":
-    cache_root = home / "Library" / "Caches" / "mythril-skills-cache"
-elif platform.system() == "Windows":
-    local_app_data = os.environ.get("LOCALAPPDATA")
-    base = Path(local_app_data) if local_app_data else home / "AppData" / "Local"
-    cache_root = base / "mythril-skills-cache"
-else:
-    xdg_cache_home = os.environ.get("XDG_CACHE_HOME")
-    base = Path(xdg_cache_home) if xdg_cache_home else home / ".cache"
-    cache_root = base / "mythril-skills-cache"
-
-cache_dir = cache_root / "<skill-name>"
-cache_dir.mkdir(parents=True, exist_ok=True)
-```
-
-All approaches resolve to one **stable per-user** location per platform:
-- **macOS**: `/Users/<user>/Library/Caches/mythril-skills-cache/...`
-- **Linux**: `/home/<user>/.cache/mythril-skills-cache/...` (or `$XDG_CACHE_HOME/mythril-skills-cache/...`)
-- **Windows**: `C:\Users\<user>\AppData\Local\mythril-skills-cache\...`
+- **macOS**: `~/Library/Caches/mythril-skills-cache/`
+- **Linux**: `${XDG_CACHE_HOME:-~/.cache}/mythril-skills-cache/`
+- **Windows**: `%LOCALAPPDATA%\mythril-skills-cache\`
 
 ### Cache directory rules
 
-- **Each skill gets its own subdirectory** named after the skill (e.g., `github-code-review-pr/`, `figma/`)
-- **Git repo clones go into the shared `git-repo-cache/`** subdirectory, managed by `git-repo-reader`'s `repo_manager.py`.
-- **Within the subdirectory, create random dirs freely** — e.g., `mktemp -d "$CACHE_DIR/XXXXXXXX"`
-- **Default rule for ALL downloads**: if the user did not explicitly provide a destination path, save into the unified cache path above (never ad-hoc locations)
-- **If user explicitly provides a destination path**, follow it; otherwise always use the unified cache path
-- **Skills do NOT need to worry about cleanup** — the `skills-clean-cache` command handles it
-- **Never create temp files directly in `/tmp/`** or other ad-hoc locations
+- **Never use temp roots** (`$TMPDIR`, `/tmp`, `%TEMP%`) — different tools set different temp environments, so the path would not be stable.
+- **Each skill gets its own subdirectory** named after the skill; create random run dirs inside it freely (`mktemp -d "$CACHE_DIR/XXXXXXXX"`).
+- **Downloads default to the cache** unless the user names a destination.
+- **Skills do not clean up** — `skills-clean-cache` does.
+- **Git clones go into the shared `git-repo-cache/`**, under `repos/<host>/<owner>/<repo>/`, and are long-lived — never delete them after use. Only the shared `repo_manager.py` (canonical `shared/git/repo_manager.py`, bundled into `git-repo-reader` and `github-code-review-pr`) writes that layout and `repo_map.json`, so every writer shares one set of URL and path guards. A network failure never deletes a cached repo — the stale copy is used with a warning.
 
 ### Automatic access to cache files
 
@@ -463,58 +287,25 @@ python3 scripts/sync-shared-assets.py --check
 
 ## Shared assets across skills
 
-Each skill is **installed individually** into per-tool directories (e.g. `~/.claude/skills/<skill>/`, `~/.cursor/skills/<skill>/`, `~/.claude/plugins/.../<skill>/`). When users select only one skill — via `skills-setup`, `/plugin install <one-skill>`, or by manually dropping a skill directory into their AI tool's `skills/` folder — that skill must remain **fully self-contained**. Its `scripts/` and `references/` files must work without reaching outside the skill directory.
+Each skill is **installed individually** (`skills-setup`, `/plugin install <one-skill>`, or a directory dropped into a tool's `skills/` folder), so it must be **fully self-contained**: its `scripts/` and `references/` cannot reach a sibling skill or `mythril_agent_skills/shared/`, which no install path copies (pip ships it, but nothing imports it at runtime).
 
-This rules out the "import from a sibling skill" or "import from a top-level package" patterns: at the user's machine there is no sibling, and `mythril_agent_skills/shared/` is **not** part of any install path.
+Assets several skills need therefore have **one canonical source plus byte-identical bundled copies**:
 
-### Design rule: single source, bundled copies
+| Layer | Path | Edited by |
+|---|---|---|
+| Canonical source | `mythril_agent_skills/shared/<asset-group>/` | Humans / AI authoring the asset — the **only** place it is edited |
+| Bundled copy, one per consumer | `mythril_agent_skills/skills/<skill>/{scripts,references}/<asset>` | Nobody — regenerated by `scripts/sync-shared-assets.py` |
 
-Some assets are inherently shared across multiple skills (e.g. mermaid rules + linter are needed by `user-journey`, `fullstack-apply`, and `fullstack-propose`; the graphify check is needed by the fullstack skills that read code). For those, the repo uses one canonical source plus byte-identical bundled copies inside each consumer skill:
-
-| Layer | Path | Edited by | Travels with install? |
-|---|---|---|---|
-| Canonical source (single source of truth) | `mythril_agent_skills/shared/<asset-group>/` | Humans / AI authoring the asset | **NO** — repo-internal only |
-| Bundled copy (one per consuming skill) | `mythril_agent_skills/skills/<consumer-skill>/{scripts,references}/<asset>` | NEVER hand-edited — regenerated from canonical | **YES** — copied with the skill directory |
-
-`shared/` is the **only** place a shared asset is authored. The bundled copies under each skill are derived artifacts kept in lockstep by `scripts/sync-shared-assets.py`. The shared/ directory exists only inside this repository — it is excluded from every user-facing install path:
-
-- `skills-setup` (and `/plugin install`) copy `mythril_agent_skills/skills/<skill>/` only — `shared/` is not under any skill, so it is never copied.
-- The Claude plugin marketplace (`.claude-plugin/marketplace.json`) maps each plugin source to a path under `mythril_agent_skills/skills/...` or `plugins/...` — never to `shared/`.
-- `pip install mythril-agent-skills` does ship `shared/` (it's part of the Python package), but no runtime code imports from it — it exists only so repo maintainers can run `sync-shared-assets.py` from an editable install if they want.
-
-### Cross-skill import rule
-
-Skill scripts MUST import the bundled copy that sits beside them, never reach across skills or up to `shared/`:
-
-```python
-# In mythril_agent_skills/skills/user-journey/scripts/init_workspace.py
-SCRIPT_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(SCRIPT_DIR))
-from mermaid_lint import escape_label_for_mermaid  # ← bundled copy in same dir
-```
-
-```bash
-# In SKILL.md
-python3 SKILL_PATH/scripts/mermaid_lint.py "<workspace>/JOURNEY.md"
-```
-
-`SKILL_PATH` always resolves to the skill's own installed directory, so this works the same way under `~/.claude/skills/user-journey/`, `~/.cursor/skills/user-journey/`, or `~/.claude/plugins/.../user-journey/`.
+Skill scripts import the bundled copy beside them (`sys.path.insert(0, str(SCRIPT_DIR))`), and `SKILL.md` calls it as `python3 SKILL_PATH/scripts/<asset>`, which resolves inside whichever tool directory the skill was installed to.
 
 ### Workflow: adding or updating a shared asset
 
 1. Edit the canonical file under `mythril_agent_skills/shared/`.
-2. If you added a new asset or a new consumer, update `specs()` in `scripts/sync-shared-assets.py`.
-3. Run `python3 scripts/sync-shared-assets.py` to materialize bundled copies.
-4. Commit BOTH the canonical source and the bundled copies in the same commit (they are inseparable). The drift test will fail `pytest` if they get out of step.
+2. For a new asset or a new consumer, update `specs()` in `scripts/sync-shared-assets.py`.
+3. Run `python3 scripts/sync-shared-assets.py` to materialize the bundled copies.
+4. Commit the canonical source and the bundled copies in the same commit.
 
-NEVER hand-edit a bundled copy directly — your changes will be lost on the next sync, and the drift test fails `pytest` in the meantime.
-
-### Drift guard
-
-There is no CI — these guards run with the local `pytest` suite:
-
-- `tests/test_shared_assets_sync.py` (always runs in `pytest`) compares every bundled copy to its canonical source byte-by-byte. If anyone hand-edits a bundled copy, the test fails with a "run sync-shared-assets.py" message.
-- `python3 scripts/sync-shared-assets.py --check` is a standalone check that prints `PASS`/`FAIL` without modifying any files.
+NEVER hand-edit a bundled copy — the next sync overwrites it, and `tests/test_shared_assets_sync.py` (part of the local `pytest` suite; there is no CI) fails until it matches. `python3 scripts/sync-shared-assets.py --check` prints `PASS`/`FAIL` without writing.
 
 ### Currently shared
 
@@ -546,99 +337,26 @@ markers (`rules`, `plan`, `progress`, `analysis`, `review`) into
 template it is about to write. Edit the canonical file, never a
 `.en.md` / `.zh.md` copy.
 
-Note this is a different pattern from the `git-repo-reader` shared cache (above): the cache is **runtime** shared state on the user's machine, while shared assets are **build-time** duplicated files inside the repo. Both keep installed skills fully self-contained.
-
 ---
 
 ## Testing
 
-Unit tests live in `tests/skills/`, one file per skill. They cover pure/deterministic functions in skill `scripts/` directories — URL parsing, formatters, validators, template rendering, gate logic, etc.
+Run `pytest` (first time: `pip install -e ".[test]"`). Skill unit tests live in `tests/skills/`; repo-level checks (shared-asset drift, marketplace sync, Python 3.10 syntax) in `tests/test_*.py`.
 
-### Running tests
-
-```bash
-pip install -e ".[test]"   # first time only
-pytest                     # run all
-pytest -vv                 # verbose
-pytest tests/skills/test_figma.py          # single skill
-pytest -k "parse_url"                      # filter by keyword
-```
-
-### Rules for skill scripts and tests
-
-1. **Every skill that has a `scripts/` directory MUST have a corresponding test file** at `tests/skills/test_<skill_name>.py` (hyphens → underscores) — unless its `scripts/` holds only bundled shared assets (e.g. `fullstack-propose`, `fullstack-archive`), which are tested once against the canonical copy.
-2. **Test pure functions only** — functions that take data in and return data out, with no network calls, subprocess invocations, or filesystem side effects. Typical candidates:
-   - URL/input parsing (`parse_repo_url`, `parse_issue_input`, `parse_figma_url`)
-   - Data formatting (`format_issue_markdown`, `rgba_to_hex`, `_strip_html`)
-   - Validation logic (`validate_skill`, `gate_no_speculation`, `detect_verdict`)
-   - Template/report rendering (`render_english`, `generate_markdown`)
-   - Key normalization (`normalize_key`, `normalized_identity`)
-3. **Functions that call external tools** (network, `subprocess`, `gh`, `git`, API clients) are NOT unit-tested. They are validated by integration usage.
-4. **Use `tmp_path` for filesystem tests** — when testing functions that read/write files (e.g., `validate_skill`, `load_map`/`save_map`), create temp directories via pytest's `tmp_path` fixture. Never touch real skill directories.
-5. **Import via module name directly** — `conftest.py` adds all skill `scripts/` directories to `sys.path` at session start. Import like `from jira_api import format_adf_to_text`, not via relative paths.
-6. **When adding a new script to an existing skill**, add tests for its pure functions to the skill's existing test file.
-7. **When creating a new skill with scripts**, create the test file as part of the same commit.
-8. **IDE type-checker paths** are configured in `pyproject.toml` under `[tool.pyright] extraPaths`. When adding a new skill with scripts, add its `scripts/` path to this list.
-
-### Test file structure convention
-
-```python
-"""Tests for <skill-name> skill scripts."""
-
-import pytest
-
-class TestFunctionName:
-    """Tests for module.function_name."""
-
-    @pytest.fixture(autouse=True)
-    def _import(self):
-        from module_name import function_name
-        self.func = function_name
-
-    def test_normal_case(self):
-        assert self.func("input") == "expected"
-
-    def test_edge_case(self):
-        with pytest.raises(ValueError):
-            self.func("bad input")
-```
+1. **Every skill that has a `scripts/` directory MUST have a test file** at `tests/skills/test_<skill_name>.py` (hyphens → underscores), created in the same commit as the skill or script — unless its `scripts/` holds only bundled shared assets (e.g. `fullstack-propose`, `fullstack-archive`), which are tested once against the canonical copy.
+2. **Test deterministic functions** — parsing, formatting, validation, rendering, gate logic. Functions that hit the network, `subprocess`, `gh`, `git`, or API clients are not unit-tested.
+3. **Filesystem tests use pytest's `tmp_path`** — never touch real skill directories.
+4. **Import by module name** (`from jira_api import format_adf_to_text`): `conftest.py` puts every skill's `scripts/` on `sys.path`. Tests group by function in a `Test<FunctionName>` class whose autouse fixture does the import.
+5. **New skill with scripts**: also add its `scripts/` path to `[tool.pyright] extraPaths` in `pyproject.toml`.
 
 ---
 
 ## Code Style Guidelines
 
-### Python
-
-- **File naming**: `snake_case`: `run_eval.py`, `utils.py`
-- **Shebang + docstring** on all scripts: `#!/usr/bin/env python3`
-- **Imports**: stdlib → third-party → local
-- **Type hints**: required on all function signatures
-  - Use `dict[str, str]`, `list[str]`, `str | None` (Python 3.10+)
-- **Docstrings**: concise triple-quote on all public functions
-- **Error handling**: raise informative errors with context; no bare `except:`
-- **Paths**: use `pathlib.Path`, not `os.path` or raw strings
-- **Line length**: 88 chars (Black standard)
-
-```python
-def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:
-    """Parse a SKILL.md file, returning (name, description, full_content)."""
-    if not (skill_path / "SKILL.md").exists():
-        raise FileNotFoundError(f"SKILL.md not found at {skill_path}")
-```
-
-### Bash
-
-- Shebang `#!/bin/bash` and comment header
-- `UPPER_CASE` constants, `lower_case` variables
-- Always quote variables: `"$VAR"`
-- Explicit error checks or `set -e`
-
-### Markdown
-
-- Start at H1, don't skip heading levels
-- Fenced code blocks with language tags
-- Relative links for internal references
-- Keep `README.md` content in English only
+- **Python**: must parse as Python 3.10 (`tests/test_python310_syntax.py`); `#!/usr/bin/env python3` shebang and a module docstring on every script; type hints on all signatures (`dict[str, str]`, `str | None`); `pathlib.Path`, not `os.path`; imports stdlib → third-party → local; 88-char lines; no bare `except:`.
+- **Bash**: `#!/bin/bash` with a comment header, quoted variables, `set -e` or explicit error checks.
+- **Markdown**: fenced code blocks with language tags, relative links for internal references; `README.md` content in English only.
+- **Never delete or modify eval/test files to force validation to pass.**
 
 ---
 
@@ -658,30 +376,10 @@ def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:
 
 ---
 
-## Common Patterns & Anti-Patterns
-
-### DO:
-- Validate input early, raise informative errors
-- Use `pathlib.Path` for all file operations
-- Write type hints on all functions
-- Check file existence before reading: `if not path.exists():`
-- Use context managers: `with open(...) as f:`
-
-### DON'T:
-- Use bare `except:` or silently swallow exceptions
-- Hardcode absolute paths — use relative paths or CLI args
-- Mix string paths and Path objects in the same function
-- Delete or modify eval/test files to force passing validation
-
----
-
 ## Graphify Knowledge Graph
 
 This repository uses `graphify` to build a navigable knowledge graph. The graph is stored in `graphify-out/` at the project root.
 
-**Permissions**: AI agents MUST have read/write access to `graphify-out/` and all its contents (`graph.json`, `GRAPH_REPORT.md`, `graph.html`, `.graphify_python`, `cost.json`, and any intermediate files). This is required for:
-- Querying the graph (`graphify query "..."`) reads `graphify-out/graph.json`
-- Building or rebuilding the graph reads/writes detection files, chunk files, and extraction caches in `graphify-out/`
-- Generating HTML/JSON output writes to `graphify-out/`
+AI agents may read and write everything under `graphify-out/` (graph, report, caches, intermediate files) without asking — querying reads `graph.json`, and rebuilding writes the rest.
 
 When you need to understand the codebase, check if `graphify-out/graph.json` exists before reading source files directly. If it exists, run `graphify query "<question>"` first — the graph is faster and more comprehensive than ad-hoc file grepping.
