@@ -18,9 +18,14 @@ To add a command: write a `cmd_<name>(root)` function that returns an exit
 code and register it in `COMMANDS`.
 """
 
+# The modules below are found at run time (see `MODULES`), which an editor
+# cannot follow, so it would flag working imports.
+# pyright: reportMissingImports=false
+
 from __future__ import annotations
 
 import argparse
+import io
 import locale
 import os
 import re
@@ -452,7 +457,7 @@ def main(argv: list[str] | None = None, root: Path = HERE) -> int:
         summary = (handler.__doc__ or "").strip().splitlines()[0]
         commands.add_parser(name, help=summary, description=summary)
     for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
+        if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="replace")  # legacy Windows code pages
     args = parser.parse_args(argv)
     if args.command is None:

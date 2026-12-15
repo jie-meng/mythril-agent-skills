@@ -16,6 +16,7 @@ import stat
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from repo_skills import SKILL_ROOTS  # noqa: E402
@@ -48,7 +49,7 @@ class WorkspaceConfigError(Exception):
     """The workspace config cannot be trusted; the run must stop."""
 
 
-def _read_config_file(path: Path) -> dict:
+def _read_config_file(path: Path) -> dict[str, Any]:
     """Parse one config file; raise WorkspaceConfigError when it is unusable.
 
     A broken `fullstack.json` must stop the run: falling back to defaults
@@ -69,7 +70,7 @@ def _read_config_file(path: Path) -> dict:
     return data
 
 
-def load_config(root: Path) -> dict[str, str]:
+def load_config(root: Path) -> dict[str, Any]:
     """Load workspace config from fullstack.json (with legacy fallback).
 
     Raises WorkspaceConfigError when the file exists but cannot be parsed.
@@ -83,7 +84,7 @@ def load_config(root: Path) -> dict[str, str]:
     return {}
 
 
-def save_config(root: Path, config: dict[str, str]) -> None:
+def save_config(root: Path, config: dict[str, Any]) -> None:
     """Save workspace config to fullstack.json (removes legacy file if present)."""
     config_path = root / CONFIG_FILENAME
     config_path.write_text(
