@@ -307,7 +307,19 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 
 **[Fullstack Init](./mythril_agent_skills/skills/fullstack-init/)**
 
-初始化或更新多仓库全栈工作区，统一 AI 上下文。创建带有自动生成仓库表的 AGENTS.md、独立 git 仓库的文档目录、五个工作区 Agent（planner/plan-reviewer/dev/code-reviewer/debugger）、changes/ 工作跟踪结构，以及 Docs-Code Lockstep 规则——代码每改一次，描述它的文档就在同一轮里跟着更新。
+初始化或更新多仓库全栈工作区，统一 AI 上下文。创建带有自动生成仓库表的 AGENTS.md、独立 git 仓库的文档目录、五个工作区 Agent（planner/plan-reviewer/dev/code-reviewer/debugger）、changes/ 工作跟踪结构，以及 Docs-Code Lockstep 规则——代码每改一次，描述它的文档就在同一轮里跟着更新。仓库、文档或技能更新后可以放心重跑：三方合并会带入模板更新、保留你自己的修改，真正冲突的内容放到一边等你手工合并。
+
+*工作区配置。* `fullstack-init` 把工作区设置存在根目录的 `fullstack.json` 里。重新运行时会补上新增的配置项，已保存的值保持不变，所以旧工作区重跑一次 init 就能用上新设置。
+
+| 配置项 | 取值（第一个为默认） | 作用 |
+|---|---|---|
+| `docs_dir` | `central-docs` | 共享文档仓库的目录名 |
+| `github_repos` | `false` / `true` | `fullstack-apply` 和 `fullstack-express` 是否用 `gh` 创建 PR |
+| `readme_lang` | `en` / `zh` | 生成的工作区 `README.md` 用哪种语言 |
+| `express_commit_target` | 未设置 / `branch` / `trunk` | `fullstack-express` 提交到哪里。`branch`：开功能分支并提 PR；`trunk`：直接提交到各仓库的默认分支，不提 PR（适合 trunk-based 团队）。设置后只展示、直接采用，未设置时每次都问。`fullstack-apply` 总是开功能分支 |
+| `expose_repo_skills` | `[]` / `["api/db-migrate"]` | 要挂载为工作区原生技能的仓库技能；用 `./workspace.py skills` 选择（见下方“工作区技能”） |
+
+要改设置，可以直接编辑 `fullstack.json`，也可以带参数重跑 init。例如“重新运行 fullstack init，让 express 直接提交到主干”会传入 `--express-commit-target trunk`；`--github` / `--no-github` 和 `--lang` 同理。
 
 *工作区技能。* 在工作区根目录打开的 agent 只能看到根目录自己的 `.agents/skills/`（Claude Code 是 `.claude/skills/`）。`fullstack-init` 按共享范围给技能安排位置：
 
@@ -315,9 +327,13 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 |---|---|---|
 | `.agents/skills/<name>/`（真实目录） | 只在本机 | 原生技能 |
 | `<docs-dir>/.agents/skills/<name>/` | 团队，随文档仓库共享 | 原生技能：init 以相对 symlink 挂载到 `.agents/skills/` |
-| `<repo>/.agents/skills/<name>/` | 该仓库的团队 | 索引写进工作区 `AGENTS.md`，按需读取；只有用 `python3 workspace.py skills`（`fullstack-init` 放在工作区根目录的选择工具）选中的才挂载为原生技能 |
+| `<repo>/.agents/skills/<name>/` | 该仓库的团队 | 索引写进工作区 `AGENTS.md`，按需读取；只有用 `./workspace.py skills` 选中的才挂载为原生技能 |
 
 init 还会建立 `.claude/skills` → `.agents/skills` 链接。它只管理自己建的链接：本地目录和团队技能同名时本地优先，init 只报告不覆盖。拉取到新的团队技能后，重新运行 init 即可挂载。
+
+*工作区命令行工具。* init 会在工作区根目录放一个可执行的 `workspace.py`（每次 init 都会更新，不要手工修改）。`./workspace.py skills` 先列出在 `.agents/skills/` 里有技能的仓库，选一个后用空格勾选技能、回车保存；配置、链接和 `AGENTS.md` 里的标记会一起更新，新开 agent 会话后生效。源技能被删除后，下次运行这个命令或 init 时会清掉失效的链接。Windows 上用 `python workspace.py skills`，需要先安装 `windows-curses`；没有创建 symlink 的权限时会改用目录联接（junction）。
+
+*git 预检。* 任何 fullstack 技能在开分支或提交之前，都会先检查要改动的每个仓库：从远端（`origin/HEAD`）读取真实的默认分支，不靠猜 `main` / `master`。不在默认分支上，或代码仓库有未提交的改动时，会告诉你并询问怎么处理，绝不擅自 stash、丢弃或切换分支。默认分支干净时只用 fast-forward 拉取；本地和远端已经分叉时会停下，不会自动合并。文档仓库做同样的检查，但有未提交的文件不会中断：先拉取，提交时只加入技能自己写的文件。
 
 - **示例：** 初始化全栈工作区
 - **依赖：** `git` CLI
@@ -352,28 +368,28 @@ init 还会建立 `.claude/skills` → `.agents/skills` 链接。它只管理自
 
 **[Fullstack Propose](./mythril_agent_skills/skills/fullstack-propose/)**
 
-在多仓库全栈工作区中规划新工作项。设计方案并写出工作跟踪文档（analysis/plan/progress/review + Success Criteria）。每份方案随后都会由独立的 `plan-reviewer` 子 Agent 对照原始需求审查——不可实施或描述不充分的方案在写代码之前就被拦下，而不是拖到集成阶段。深度模式先做有时限的 spike 验证未知项——实验和结论留在同一个工作目录里，交给 apply 时无需重写。
+在多仓库全栈工作区中规划新工作项。用一条消息列出涉及的仓库、工作项名称和档位，并一次问完仍未确定、会影响方案的问题（最多五个，每个都附推荐答案、具体例子和答错的代价，用大白话写）。回答记入澄清记录，作为方案审查的需求基准；说“拷问我”可以开启逐轮深入追问。随后设计方案并写出工作跟踪文档（analysis/plan/progress/review + Success Criteria）：结论先行，术语首次出现时解释，并附一段看得懂、能据此拍板的摘要。每份方案都会由独立的 `plan-reviewer` 子 Agent 对照原始需求审查——不可实施或描述不充分的方案在写代码之前就被拦下，而不是拖到集成阶段。档位分两部分判断：规模决定方案和代码由谁来写（主 agent，或 planner 和 developer 子 Agent），风险决定最多审几轮。深度模式先做有时限的 spike 验证未知项——实验和结论留在同一个工作目录里，交给 apply 时无需重写。
 
 - **示例：** 规划 OAuth2 PKCE 支持；spike 试试能不能迁移到 GraphQL
 - **依赖：** 工作区需先通过 `fullstack-init` 初始化
 
 **[Fullstack Apply](./mythril_agent_skills/skills/fullstack-apply/)**
 
-在多仓库全栈工作区中实现已规划的工作项。按依赖顺序逐仓库实现，委派给工作区 Agent，对照方案的 Success Criteria 审查，创建 PR，并收尾工作跟踪文档。每一轮改动代码——包括实现完成后追加的修复——都会更新 Code Map，并就四份文档各自的结论作出声明。轻量改动——已理解清楚、规模小、不改契约，涉及一个或多个仓库都可以——交给 `fullstack-express`。
+在多仓库全栈工作区中实现已规划的工作项。按依赖顺序逐仓库实现，委派给工作区 Agent，对照方案的 Success Criteria 审查，创建 PR，并收尾工作跟踪文档。每个仓库提交前做一次独立代码审查；高风险的部分（共享契约、数据迁移、鉴权）单独审查。每一轮改动代码——包括实现完成后追加的修复——都会更新 Code Map 和因此过时的文档；工作项的当前状态只写在一处：`plan.md` 的摘要。每个仓库总是使用功能分支。开分支前会检查各仓库的 git 状态并列成一张表，然后直接开始；只有需要你决定时才停下来问，比如有未提交的文件，或与方案不一致。轻量改动——已理解清楚、规模小、不改契约，涉及一个或多个仓库都可以——交给 `fullstack-express`。
 
 - **示例：** 帮我在工作区里做这个 Jira 卡
 - **依赖：** 工作区需先通过 `fullstack-init` 初始化；先由 `fullstack-propose` 规划
 
 **[Fullstack Express](./mythril_agent_skills/skills/fullstack-express/)**
 
-一个 skill 跑完一次轻量改动——根因已查清的 fix、小功能或小重构，涉及一个或多个仓库都可以——不写四份规划文档，也不做多轮方案审查和代码审查，但仍然留下记录。确认一次后，它在 `changes/<type>/<name>/` 下写一份 `record.md`（需求原文、根因或现状、带 mermaid 图的方案、成功标准、代码地图）。默认随后停下，给出 record 的本地文件路径供你审阅，你同意后才开始写代码；也可以选择一口气做完。无论哪种方式，需求里没定下来的决定都会停下来问你，绝不自行假设。接着它实现改动、做一次独立代码审查、提交并开 PR，再把验证结果补进记录。之后工作项停在「待验收」：测试中发现的问题在同一流程里修；你验收通过后，由 `fullstack-archive` 像其他工作项一样归档。确认时会让你选择留记录（推荐）还是无痕修复——无痕修复只留提交信息，相当于原来的 quick fix。同一次确认还会问提交到哪里：开功能分支并提 PR，或者直接提交到默认分支（适合 trunk-based 团队）；推荐项来自工作区根目录 `fullstack.json` 的 `express_commit_target`（`branch` 或 `trunk`）。仓库数量不影响走哪条路：跨多个仓库的改动会在每个仓库用同一个分支名执行各自的 git 步骤，每个仓库开一个互相链接的 PR，并由一次审查覆盖所有仓库。需要升级到 `fullstack-propose` 的是复杂度——改契约或 schema，或者改动大到一次审查读不完——propose 会把 record 并入四份文档。
+一个 skill 跑完一次轻量改动——根因已查清的 fix、小功能或小重构，涉及一个或多个仓库都可以——不写四份规划文档，也不做多轮方案审查和代码审查，但仍然留下记录。确认一次后，它在 `changes/<type>/<name>/` 下写一份 `record.md`（需求原文、根因或现状、带 mermaid 图的方案、成功标准、代码地图）。默认随后停下，给出 record 的本地文件路径供你审阅，你同意后才开始写代码；也可以选择一口气做完。无论哪种方式，需求里没定下来的决定都会停下来问你，绝不自行假设。接着它实现改动、做一次独立代码审查、提交并开 PR，再把验证结果补进记录。之后工作项停在「待验收」：测试中发现的问题在同一流程里修；你验收通过后，由 `fullstack-archive` 像其他工作项一样归档。确认时会让你选择留记录（推荐）还是无痕修复——无痕修复只留提交信息，相当于原来的 quick fix。提交到哪里由 `fullstack.json` 的 `express_commit_target` 决定：开功能分支并提 PR，或者直接提交到默认分支（适合 trunk-based 团队）；没有设置时，同一次确认会问你，见 Fullstack Init 下的“工作区配置”。仓库数量不影响走哪条路：跨多个仓库的改动会在每个仓库用同一个分支名执行各自的 git 步骤，每个仓库开一个互相链接的 PR，并由一次审查覆盖所有仓库。需要升级到 `fullstack-propose` 的是复杂度——改契约或 schema，或者改动大到一次审查读不完——propose 会把 record 并入四份文档。
 
 - **示例：** 根因已经清楚了，直接修；走快速流程：设置页默认字号改成 16
 - **依赖：** 工作区需先通过 `fullstack-init` 初始化
 
 **[Fullstack Archive](./mythril_agent_skills/skills/fullstack-archive/)**
 
-把已完成的工作项目录——规划型（四份文档）或 express（一份 `record.md`）——移动到 `changes/archive/YYYY-MM-DD-<type>-<name>/`。归档这个动作本身就是"完成"状态——无需维护任何 Status 字段。拒绝归档未完成的工作：Success Criteria 未通过、审查结论为 `NEEDS_FIXES`，或 express 工作项尚未经你验收时，必须先解决，或显式确认并留痕。
+把已完成的工作项目录——规划型（四份文档）或 express（一份 `record.md`）——移动到 `changes/archive/YYYY-MM-DD-<type>-<name>/`。归档这个动作本身就是"完成"状态——无需维护任何 Status 字段。拒绝归档未完成的工作：Success Criteria 未通过、代码审查还有未处理的发现，或 express 工作项尚未经你验收时，必须先解决，或显式确认并留痕。
 
 - **示例：** 归档暗色模式功能
 - **依赖：** 工作区需先通过 `fullstack-init` 初始化
