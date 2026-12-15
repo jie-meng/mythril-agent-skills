@@ -2288,7 +2288,7 @@ class TestSyncSkillMounts:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from workspace_init import (
+        from workspace_core import (
             SKILL_LINKS_MANIFEST,
             plan_skill_mounts,
             sync_skill_mounts,
@@ -2546,3 +2546,222 @@ class TestBootstrapSkillMounts:
         with pytest.raises(self.error):
             self.func(tmp_path)
         assert not (tmp_path / "AGENTS.md").exists()
+
+
+class TestWorkspaceCli:
+    """The generated `workspace.py` and its `skills` command."""
+
+    @pytest.fixture(autouse=True)
+    def _workspace(self, tmp_path: Path):
+        import workspace_cli
+        from workspace_init import bootstrap_workspace
+        self.cli = workspace_cli
+        self.init = bootstrap_workspace
+        self.root = tmp_path
+        self.api = _make_repo(tmp_path, "api")
+        _make_skill(self.api / ".agents/skills", "db-migrate", "Run migrations.")
+        _make_skill(self.api / ".agents/skills", "seed", "Seed data.")
+        _make_repo(tmp_path, "web")
+        self.init(tmp_path)
+
+    def _exposed(self) -> list[str]:
+        return json.loads((self.root / "fullstack.json").read_text())[
+            "expose_repo_skills"
+        ]
+
+    def _choice(self, name: str, repo: str = "api"):
+        return next(
+            c for c in self.cli.list_skill_choices(self.root, repo) if c.name == name
+        )
+
+    def test_only_repos_with_agents_skills_are_listed(self):
+        _make_skill(self.root / "web/.claude/skills", "claude-only")
+        choices = self.cli.list_repo_choices(self.root)
+        assert [(c.name, c.skills, c.selected) for c in choices] == [("api", 2, 0)]
+
+    def test_selecting_updates_config_link_and_agents_md(self):
+        self.cli.apply_selection(self.root, "api", {"db-migrate"})
+        assert self._exposed() == ["api/db-migrate"]
+        assert (self.root / ".agents/skills/db-migrate/SKILL.md").is_file()
+        assert not (self.root / ".agents/skills/seed").exists()
+        assert self._choice("db-migrate").selected
+
+    def test_result_is_what_an_init_run_produces(self):
+        self.cli.apply_selection(self.root, "api", {"db-migrate"})
+        after_cli = (self.root / "AGENTS.md").read_text()
+        assert "mounted, loads as a native skill" in after_cli
+        self.init(self.root)
+        assert (self.root / "AGENTS.md").read_text() == after_cli
+
+    def test_deselecting_removes_everything_again(self):
+        before = (self.root / "AGENTS.md").read_text()
+        self.cli.apply_selection(self.root, "api", {"db-migrate"})
+        self.cli.apply_selection(self.root, "api", set())
+        assert self._exposed() == []
+        assert not (self.root / ".agents/skills/db-migrate").is_symlink()
+        assert (self.root / "AGENTS.md").read_text() == before
+
+    def test_entries_of_other_repos_are_kept(self):
+        _make_skill(self.root / "web/.agents/skills", "lint")
+        self.cli.apply_selection(self.root, "web", {"lint"})
+        self.cli.apply_selection(self.root, "api", {"seed"})
+        assert self._exposed() == ["web/lint", "api/seed"]
+        assert (self.root / ".agents/skills/lint").is_symlink()
+
+    def test_taken_names_are_blocked_with_the_reason(self):
+        _make_skill(self.root / ".agents/skills", "seed")
+        assert "local skill" in self._choice("seed").blocked
+        _make_skill(self.root / "web/.agents/skills", "db-migrate")
+        self.cli.apply_selection(self.root, "web", {"db-migrate"})
+        assert "web already" in self._choice("db-migrate").blocked
+        assert self._choice("db-migrate", "web").blocked == ""
+
+    def test_stale_entry_can_be_unticked(self):
+        config = json.loads((self.root / "fullstack.json").read_text())
+        config["expose_repo_skills"] = ["api/gone"]
+        (self.root / "fullstack.json").write_text(json.dumps(config))
+        gone = self._choice("gone")
+        assert gone.selected and gone.missing
+        self.cli.apply_selection(self.root, "api", set())
+        assert self._exposed() == []
+
+    def test_own_workspace_py_is_left_alone(self):
+        (self.root / "workspace.py").write_text("print('mine')\n")
+        report = self.init(self.root)
+        assert (self.root / "workspace.py").read_text() == "print('mine')\n"
+        assert any("workspace.py" in item for item in report["review"])
+
+    def test_outdated_copy_is_replaced(self):
+        entry = self.root / "workspace.py"
+        current = entry.read_text()
+        entry.write_text(current + "# old\n")
+        self.init(self.root)
+        assert entry.read_text() == current
+
+    @pytest.mark.skipif(platform.system() == "Windows", reason="no executable bit")
+    def test_entry_is_executable_and_the_bit_is_restored(self):
+        entry = self.root / "workspace.py"
+        assert entry.stat().st_mode & 0o111 == 0o111
+        entry.chmod(0o644)
+        report = self.init(self.root)
+        assert entry.stat().st_mode & 0o777 == 0o755
+        assert any("workspace.py" in item for item in report["updated"])
+        report = self.init(self.root)
+        assert not any("workspace.py" in item for item in report["updated"])
+
+    def test_generated_copy_runs_on_its_own(self):
+        import subprocess
+        import sys
+        run = subprocess.run(
+            [sys.executable, "workspace.py", "skills"],
+            cwd=self.root, capture_output=True, text=True, stdin=subprocess.DEVNULL,
+        )
+        assert run.returncode == 1
+        assert "interactive terminal" in run.stderr
+
+    def test_fit_counts_wide_characters(self):
+        assert self.cli.fit("abc", 3) == "abc"
+        assert self.cli.fit("abcd", 3) == "ab…"
+        assert self.cli.fit("技能说明", 5) == "技能…"
+
+    @pytest.mark.parametrize(
+        "sent, expected",
+        [
+            ([27, ord("["), ord("B")], "KEY_DOWN"),
+            ([27, ord("O"), ord("A")], "KEY_UP"),
+            ([27, -1], None),
+        ],
+    )
+    def test_raw_arrow_is_not_an_escape(self, sent: list[int], expected: str | None):
+        curses = pytest.importorskip("curses")
+
+        class Screen:
+            def getch(self) -> int:
+                return sent.pop(0)
+
+            def timeout(self, _: int) -> None:
+                pass
+
+        key = self.cli._read_key(Screen())
+        assert key == (getattr(curses, expected) if expected else 27)
+
+    def test_deleted_source_loses_its_link_and_returns(self):
+        self.cli.apply_selection(self.root, "api", {"db-migrate"})
+        source = self.api / ".agents/skills/db-migrate"
+        source.rename(self.root / "parked")
+        link = self.root / ".agents/skills/db-migrate"
+        assert link.is_symlink() and not link.exists()
+
+        report = self.cli.refresh_mounts(self.root)
+        assert not link.is_symlink()
+        assert any("db-migrate" in item for item in report["updated"])
+        assert any("db-migrate" in item for item in report["unmounted"])
+        assert self._exposed() == ["api/db-migrate"]
+        assert self._choice("db-migrate").missing
+
+        (self.root / "parked").rename(source)
+        self.cli.refresh_mounts(self.root)
+        assert (link / "SKILL.md").is_file()
+
+    def test_deleted_repo_can_be_unticked(self):
+        import shutil
+        self.cli.apply_selection(self.root, "api", {"seed"})
+        shutil.rmtree(self.api)
+        self.cli.refresh_mounts(self.root)
+        assert not (self.root / ".agents/skills/seed").is_symlink()
+        assert [c.name for c in self.cli.list_repo_choices(self.root)] == ["api"]
+        self.cli.apply_selection(self.root, "api", set())
+        assert self.cli.list_repo_choices(self.root) == []
+
+
+class TestLinkDirectory:
+    """Windows falls back to a junction when symlinks are refused."""
+
+    @pytest.fixture(autouse=True)
+    def _refuse_symlinks(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        import workspace_core
+        self.core = workspace_core
+        self.monkeypatch = monkeypatch
+        self.target = tmp_path / "target"
+        self.target.mkdir()
+        self.link = tmp_path / "link"
+
+        def refuse(*_args, **_kwargs):
+            raise OSError("privilege not held")
+
+        monkeypatch.setattr(Path, "symlink_to", refuse)
+
+    def test_windows_creates_a_junction(self):
+        import sys
+        import types
+        calls: list[tuple[str, str]] = []
+        fake = types.SimpleNamespace(
+            CreateJunction=lambda source, link: calls.append((source, link))
+        )
+        self.monkeypatch.setitem(sys.modules, "_winapi", fake)
+        self.monkeypatch.setattr(self.core.sys, "platform", "win32")
+        self.core.link_directory(self.link, self.target)
+        assert calls == [(str(self.target), str(self.link))]
+
+    def test_elsewhere_the_error_is_raised(self):
+        self.monkeypatch.setattr(self.core.sys, "platform", "linux")
+        with pytest.raises(OSError):
+            self.core.link_directory(self.link, self.target)
+
+    def test_junction_is_recognized_as_a_link(self):
+        import types
+        tag = 0xA0000003
+        self.monkeypatch.setattr(
+            self.core.stat, "IO_REPARSE_TAG_MOUNT_POINT", tag, raising=False
+        )
+        self.monkeypatch.setattr(
+            self.core.os, "lstat",
+            lambda _path: types.SimpleNamespace(st_reparse_tag=tag, st_mode=0o40000),
+        )
+        assert self.core.is_junction(self.link)
+
+    def test_windows_prefix_is_stripped(self):
+        self.monkeypatch.setattr(
+            self.core.os, "readlink", lambda _path: "\\\\?\\" + str(self.target)
+        )
+        assert self.core._link_destination(self.link, Path("/")) == self.target

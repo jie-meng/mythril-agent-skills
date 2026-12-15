@@ -33,6 +33,7 @@ it generates now.
 | `README.md` | Three-way as a whole file; language saved in `fullstack.json`. With no baseline an existing README is kept and the template parked (`Review once`) |
 | `<docs-dir>/AGENTS.md` | Three-way per section; with no baseline it is treated as hand-written (nothing is added) |
 | Skill symlinks in `.agents/skills/` | Synced to the docs repo's team skills plus `expose_repo_skills` — see *Workspace Skills*. Only links this script made are touched |
+| `workspace.py`, `.agents/workspace-cli/` | The workspace command-line tool: replaced on every run, not for editing. A `workspace.py` of the user's own is left alone and reported |
 | `fullstack.json`, `<docs-dir>/` content, `scripts/`, real directories in `.agents/skills/` | Never overwritten; directories created if missing |
 
 Three-way outcomes, as the report prints them:
@@ -97,7 +98,7 @@ shares it:
 |---|---|---|
 | Local | `.agents/skills/<name>/` (a real directory) | Native skill; never touched |
 | Team (cross-repo) | `<docs-dir>/.agents/skills/<name>/` (or `.claude/skills/`) | Native skill: mounted as `.agents/skills/<name> -> ../../<docs-dir>/.agents/skills/<name>` |
-| Repo | `<repo>/.agents/skills/<name>/` | Listed in the *Repo Skills* bullet of `AGENTS.md`, read on demand; mounted like a team skill only when `fullstack.json` lists `"<repo>/<name>"` under `expose_repo_skills` |
+| Repo | `<repo>/.agents/skills/<name>/` | Listed in the *Repo Skills* bullet of `AGENTS.md`, read on demand; mounted like a team skill only when `fullstack.json` lists `"<repo>/<name>"` under `expose_repo_skills` (chosen with `python3 workspace.py skills`) |
 
 The script also links `.claude/skills -> ../.agents/skills` (skipped with a
 note when `.claude/skills` is a real directory). Repo skills are not
@@ -105,6 +106,13 @@ mounted by default: names collide across repos, most of them assume the
 repo root as their working directory, and every mounted description loads
 into every session. Expose one only when it is safe to run from the
 workspace root.
+
+To choose them, the user runs `python3 workspace.py skills` in a terminal
+(an interactive picker — do not run it yourself): first a repo with skills
+in `.agents/skills/`, then its skills. It updates `expose_repo_skills`, the
+links, and the marks in `AGENTS.md` without an init run. Asked to mount one
+yourself, edit `expose_repo_skills` and re-run init. After a first run, tell
+the user in one line that the tool exists.
 
 Mount rules — a link is the script's only when it points at a skill of the
 same name inside the docs repo, or inside a repo and recorded in
@@ -115,6 +123,13 @@ same name inside the docs repo, or inside a repo and recorded in
 - **Team skill removed or `expose_repo_skills` entry dropped** → its link is
   removed. A link of the script's that points at an old location is
   re-pointed.
+- **Source skill or repo deleted** → the next init run, or opening
+  `workspace.py skills`, removes the dangling link. The `expose_repo_skills`
+  entry stays (the skill may only be missing on the current branch, and it
+  is linked again when it returns) and is reported until it is unticked.
+- **Windows without symlink rights** → a directory junction is made
+  instead. It stores an absolute path: re-run init after moving the
+  workspace.
 - **Two sources claim one name** → team skills first, then
   `expose_repo_skills` in order; later claimants are reported.
 - **`.agents/skills` resolves outside the workspace** (it is a link to a
@@ -309,6 +324,7 @@ If a tool's agents directory already exists as a regular directory
 project-workspace/
 ├── AGENTS.md                     # Refreshed three-way on re-runs
 ├── README.md                     # Refreshed three-way (language saved)
+├── workspace.py                  # Workspace command-line tool (`skills`)
 ├── fullstack.json                # docs_dir, github_repos, readme_lang, express_commit_target, expose_repo_skills
 ├── .opencode/
 │   └── agents -> ../.agents/agents/   # OpenCode subagent symlink
@@ -322,6 +338,7 @@ project-workspace/
 ├── .agents/
 │   ├── .fullstack-init-baseline.json  # What the last run generated (three-way base)
 │   ├── .fullstack-init-skill-links.json  # Repo-skill links the script made
+│   ├── workspace-cli/            # Modules of workspace.py
 │   ├── init-pending/             # Templates awaiting a by-hand merge (if any)
 │   ├── agents/                   # Refreshed three-way
 │   │   ├── planner.md            # + YAML frontmatter for subagent tools

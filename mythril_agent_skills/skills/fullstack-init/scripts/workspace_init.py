@@ -16,7 +16,8 @@ template is written to `.agents/init-pending/` for a by-hand merge. The
 docs directory content and user directories (scripts/, .agents/skills/)
 are created if missing but never overwritten; inside .agents/skills/ the
 script only manages the symlinks it mounts for team skills (from the docs
-repo) and opted-in repo skills.
+repo) and opted-in repo skills. `workspace.py`, the workspace's
+command-line tool, is copied from this skill and replaced on every run.
 
 The workspace root is NOT a git repo — no .gitignore, no .git. This is
 intentional: all major AI agents (Cursor, Claude Code, Copilot, Codex,
@@ -33,38 +34,43 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 # Bundled copy beside this script — skills never import across skill dirs.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from repo_skills import SKILL_ROOTS, parse_frontmatter  # noqa: E402
+from repo_skills import parse_frontmatter  # noqa: E402
+from workspace_core import (  # noqa: E402
+    CONFIG_FILENAME,
+    DEFAULT_DOCS_DIR,
+    EXPOSE_REPO_SKILLS_KEY,
+    MOUNTED_MARK,
+    WORKSPACE_SKILLS_DIR,
+    WorkspaceConfigError,
+    discover_repos,
+    is_link,
+    link_directory,
+    list_skill_dirs,
+    load_config,
+    mounted_repo_skills,
+    plan_skill_mounts,
+    resolve_exposed_repo_skills,
+    save_config,
+    sync_skill_mounts,
+)
 
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-CONFIG_FILENAME = "fullstack.json"
-LEGACY_CONFIG_FILENAME = ".fullstack-init.json"
-
-DEFAULT_DOCS_DIR = "central-docs"
 COMMIT_TARGET_KEY = "express_commit_target"
 # Earlier name of the same setting: read when the new key is absent, and
 # replaced by COMMIT_TARGET_KEY on the next run.
 LEGACY_COMMIT_TARGET_KEY = "branch_strategy"
 COMMIT_TARGETS = ("branch", "trunk")
-
-INFRA_DIRS = {
-    ".agents",
-    "scripts",
-    "node_modules",
-    "__pycache__",
-}
 
 # Agent manifest lives beside the generated agents; subagent discovery
 # globs `*.md`, so the dot-file stays invisible to it.
@@ -72,13 +78,6 @@ AGENT_MANIFEST_NAME = ".generated-agents.json"
 BASELINE_FILENAME = ".fullstack-init-baseline.json"
 PENDING_DIRNAME = "init-pending"
 
-# Skills a repo opts into mounting as native workspace skills, as
-# `"<repo>/<skill>"` strings. Team skills in the docs repo need no entry.
-EXPOSE_REPO_SKILLS_KEY = "expose_repo_skills"
-WORKSPACE_SKILLS_DIR = ".agents/skills"
-# Names of the repo-skill links this script created, so a link the user made
-# into a repo is never mistaken for one of ours and pruned.
-SKILL_LINKS_MANIFEST = ".fullstack-init-skill-links.json"
 # The index line in AGENTS.md carries only the lead of a description: the
 # full text is one `SKILL.md` read away, and every session loads AGENTS.md.
 INDEX_DESCRIPTION_CHARS = 160
@@ -93,57 +92,6 @@ LEGACY_GENERATED_AGENTS = ("planner", "developer", "reviewer", "debugger")
 # ---------------------------------------------------------------------------
 # Config persistence (fullstack.json is the ONLY persistent state)
 # ---------------------------------------------------------------------------
-
-class WorkspaceConfigError(Exception):
-    """The workspace config cannot be trusted; the run must stop."""
-
-
-def _read_config_file(path: Path) -> dict:
-    """Parse one config file; raise WorkspaceConfigError when it is unusable.
-
-    A broken `fullstack.json` must stop the run: falling back to defaults
-    would silently switch the docs directory, re-classify the real docs
-    repo as a code repo, and overwrite the user's config.
-    """
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
-        raise WorkspaceConfigError(
-            f"{path.name} is not valid JSON ({exc}). Fix or remove it, then "
-            "re-run — refusing to fall back to defaults."
-        ) from exc
-    if not isinstance(data, dict):
-        raise WorkspaceConfigError(
-            f"{path.name} must hold a JSON object, got {type(data).__name__}."
-        )
-    return data
-
-
-def load_config(root: Path) -> dict[str, str]:
-    """Load workspace config from fullstack.json (with legacy fallback).
-
-    Raises WorkspaceConfigError when the file exists but cannot be parsed.
-    """
-    config_path = root / CONFIG_FILENAME
-    if config_path.exists():
-        return _read_config_file(config_path)
-    legacy_path = root / LEGACY_CONFIG_FILENAME
-    if legacy_path.exists():
-        return _read_config_file(legacy_path)
-    return {}
-
-
-def save_config(root: Path, config: dict[str, str]) -> None:
-    """Save workspace config to fullstack.json (removes legacy file if present)."""
-    config_path = root / CONFIG_FILENAME
-    config_path.write_text(
-        json.dumps(config, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    legacy_path = root / LEGACY_CONFIG_FILENAME
-    if legacy_path.exists():
-        legacy_path.unlink()
-
 
 def validate_docs_dir_name(name: str) -> str:
     """Return `name` if it is a plain directory name under the root.
@@ -238,27 +186,6 @@ def resolve_express_commit_target(
 # ---------------------------------------------------------------------------
 # Repo discovery and analysis
 # ---------------------------------------------------------------------------
-
-def is_git_repo(path: Path) -> bool:
-    """Check if a directory is a git repository."""
-    return (path / ".git").exists()
-
-
-def discover_repos(root: Path, docs_dir: str) -> list[Path]:
-    """Find all immediate subdirectory git repos under root."""
-    exclude = INFRA_DIRS | {docs_dir}
-    repos = []
-    for entry in sorted(root.iterdir()):
-        if not entry.is_dir():
-            continue
-        if entry.name.startswith("."):
-            continue
-        if entry.name in exclude:
-            continue
-        if is_git_repo(entry):
-            repos.append(entry)
-    return repos
-
 
 def detect_tech_stack(repo_path: Path) -> str:
     """Detect primary tech stack from common config files."""
@@ -589,8 +516,9 @@ This is a multi-repo fullstack workspace. Every subdirectory — including
   native skill. Add a new one there and re-run `fullstack-init` — a real
   directory in `.agents/skills/` is local to this machine and shadows a
   team skill of the same name. A repo skill safe to run from the
-  workspace root is mounted by listing `"<repo>/<skill>"` under
-  `expose_repo_skills` in `fullstack.json`.
+  workspace root is mounted with `python3 workspace.py skills`, an
+  interactive picker the user runs in a terminal (it maintains
+  `expose_repo_skills` in `fullstack.json`).
 - **Knowledge Graph (graphify)**: check whether a repo has a
   `graphify-out/` graph with `{graphify_cmd}` — not Glob or other file
   search, which can skip the gitignored directory. When it exists, run
@@ -1368,6 +1296,7 @@ left off.
 ├── fullstack.json     # Workspace config (do not delete)
 ├── AGENTS.md          # AI agent context (regenerated by fullstack-init)
 ├── README.md          # This file (regenerated by fullstack-init)
+├── workspace.py       # Workspace command-line tool (replaced on every init)
 ├── .agents/
 │   ├── agents/        # Workspace-level AI agents (regenerated)
 │   └── skills/        # Local skills (preserved) + mounted team skills
@@ -1397,7 +1326,7 @@ flag:
 | `github_repos` | `false` / `true` | Open PRs with `gh` | `--github` / `--no-github` |
 | `readme_lang` | `en` / `zh` | Language of this README | `--lang` |
 | `express_commit_target` | not set / `branch` / `trunk` | Where `fullstack-express` commits: a feature branch + PR, or straight to the default branch (no PR). Set, it is used without asking; not set, express asks each time. `fullstack-apply` always branches | `--express-commit-target` |
-| `expose_repo_skills` | `[]` / `["api/db-migrate"]` | Repo skills to mount into `.agents/skills/` as native workspace skills (see *Skills*) | — (edit the file) |
+| `expose_repo_skills` | `[]` / `["api/db-migrate"]` | Repo skills to mount into `.agents/skills/` as native workspace skills (see *Skills*) | — (`python3 workspace.py skills`) |
 
 Before a skill branches or commits, it checks each repo's git state:
 it reads the real default branch from the remote, warns when you are not
@@ -1414,13 +1343,22 @@ Skills live in three places, by who shares them:
 |---|---|---|
 | `.agents/skills/<name>/` (a real directory) | Only this machine | Native skill |
 | `{docs_dir}/.agents/skills/<name>/` | The team, through the docs repo | Native skill — `fullstack-init` mounts it into `.agents/skills/` as a symlink |
-| `<repo>/.agents/skills/<name>/` | The repo's team | Listed in `AGENTS.md` (*Repo Skills*) and read on demand; mounted natively only when named in `expose_repo_skills` |
+| `<repo>/.agents/skills/<name>/` | The repo's team | Listed in `AGENTS.md` (*Repo Skills*) and read on demand; mounted natively only when you choose it with `python3 workspace.py skills` |
 
 `.claude/skills` is linked to `.agents/skills`, so Claude Code sees the
 same set. Write a skill that spans repos into `{docs_dir}/.agents/skills/`
 and re-run `fullstack-init` (teammates re-run it after pulling a new one).
 A local directory with the same name as a team skill wins; init reports it
 and never overwrites it.
+
+`./workspace.py skills` (or `python3 workspace.py skills`) lists the repos
+that have skills, then the skills of the one you pick: tick with Space, save with Enter. The config,
+the links, and the marks in `AGENTS.md` are updated at once. Mount a skill
+only when it works from the workspace root; start a new agent session
+afterwards. When a source skill is deleted, the next run of this command or
+of init removes its link. On Windows use `python` instead of `python3`;
+without symlink rights junctions are used, so re-run init after moving the
+workspace.
 
 ## Work Tracking
 
@@ -1596,6 +1534,7 @@ schema——不需要先出方案，用 `fullstack-express`：
 ├── fullstack.json     # 工作区配置（请勿删除）
 ├── AGENTS.md          # AI agent 上下文（fullstack-init 自动生成）
 ├── README.md          # 本文件（fullstack-init 自动生成）
+├── workspace.py       # 工作区命令行工具（每次 init 都会更新）
 ├── .agents/
 │   ├── agents/        # 工作区级 AI agent（自动生成）
 │   └── skills/        # 本地技能（跨运行保留）+ 挂载的团队技能
@@ -1624,7 +1563,7 @@ schema——不需要先出方案，用 `fullstack-express`：
 | `github_repos` | `false` / `true` | 是否用 `gh` 创建 PR | `--github` / `--no-github` |
 | `readme_lang` | `en` / `zh` | 本 README 的语言 | `--lang` |
 | `express_commit_target` | 未设置 / `branch` / `trunk` | `fullstack-express` 提交到哪里：开功能分支并提 PR，或直接提交到默认分支（不提 PR）。设置后直接采用、不再询问；未设置时每次都问。`fullstack-apply` 总是开分支 | `--express-commit-target` |
-| `expose_repo_skills` | `[]` / `["api/db-migrate"]` | 要挂载到 `.agents/skills/`、作为工作区原生技能使用的仓库技能（见“技能”一节） | —（直接编辑文件） |
+| `expose_repo_skills` | `[]` / `["api/db-migrate"]` | 要挂载到 `.agents/skills/`、作为工作区原生技能使用的仓库技能（见“技能”一节） | —（`python3 workspace.py skills`） |
 
 技能在开分支或提交之前会检查每个仓库的 git 状态：从远端读取真实的默认分支；
 不在默认分支上或有未提交的改动时会提醒你，stash 或切换分支之前一定先问你。
@@ -1639,12 +1578,18 @@ schema——不需要先出方案，用 `fullstack-express`：
 |---|---|---|
 | `.agents/skills/<name>/`（真实目录） | 只在本机 | 原生技能 |
 | `{docs_dir}/.agents/skills/<name>/` | 团队，随文档仓库共享 | 原生技能——`fullstack-init` 以 symlink 挂载到 `.agents/skills/` |
-| `<repo>/.agents/skills/<name>/` | 该仓库的团队 | 列在 `AGENTS.md`（*Repo Skills*）里按需读取；只有写进 `expose_repo_skills` 的才挂载为原生技能 |
+| `<repo>/.agents/skills/<name>/` | 该仓库的团队 | 列在 `AGENTS.md`（*Repo Skills*）里按需读取；只有用 `python3 workspace.py skills` 选中的才挂载为原生技能 |
 
 `.claude/skills` 链接到 `.agents/skills`，Claude Code 看到的是同一套技能。
 跨多个仓库的技能写到 `{docs_dir}/.agents/skills/`，然后重新运行 `fullstack-init`
 （队友拉取到新技能后也重新运行一次）。本地目录和团队技能同名时，本地的优先；
 init 只报告，不会覆盖。
+
+`./workspace.py skills`（或 `python3 workspace.py skills`）先列出有技能的仓库，选一个再勾选要挂载的技能：空格勾选，
+回车保存。配置、链接和 `AGENTS.md` 里的标记会一起更新。只挂载能在工作区根目录下正常
+运行的技能；改完后新开一个 agent 会话才会加载。源技能被删除后，下次运行这个命令或 init
+时会清掉失效的链接。Windows 上用 `python` 代替 `python3`；没有创建 symlink 的权限时会改用
+目录联接（junction），移动工作区后要重新运行 init。
 
 ## 工作跟踪
 
@@ -1944,7 +1889,7 @@ def _link_tool_dir(
     """Point `<root>/<link_rel>` at `<root>/<target_rel>`; return a report line.
 
     The link is relative (`../.agents/<x>`), so the workspace survives a
-    move. Returns "" when nothing changed — including a tool directory that
+    move — except on Windows without symlink rights (see `link_directory`). Returns "" when nothing changed — including a tool directory that
     is itself a symlink to `.agents`, which already reaches the target. A
     real directory at the link path is user content and is never replaced.
     """
@@ -1954,7 +1899,7 @@ def _link_tool_dir(
     if full_link.exists() and full_link.resolve() == expected:
         return ""
 
-    if full_link.is_symlink():
+    if is_link(full_link):
         full_link.unlink()
     elif full_link.is_dir():
         hint = f"; {occupied_hint}" if occupied_hint else ""
@@ -1963,11 +1908,10 @@ def _link_tool_dir(
         full_link.unlink()
 
     ensure_directory(full_link.parent)
-    target = Path(os.path.relpath(target_dir, full_link.parent))
     try:
-        full_link.symlink_to(target, target_is_directory=True)
+        link_directory(full_link, expected)
     except OSError as exc:
-        return f"{link_rel}/ (skipped: symlink failed — {exc})"
+        return f"{link_rel}/ (skipped: link failed — {exc})"
     return f"{link_rel} -> {target_rel}/"
 
 
@@ -2020,272 +1964,6 @@ def create_skill_symlinks(root: Path) -> list[str]:
 # Skill mounting (team skills in the docs repo, opted-in repo skills)
 # ---------------------------------------------------------------------------
 
-@dataclass(frozen=True)
-class SkillMount:
-    """One skill to expose in `.agents/skills/` as a relative symlink."""
-
-    name: str
-    source: Path
-    origin: str
-
-
-def list_skill_dirs(base: Path) -> list[Path]:
-    """Return the skill directories under `base`'s skill roots, by name.
-
-    Reads `.agents/skills/` then `.claude/skills/` (the same roots as
-    `repo_skills.py`); a skill reachable from both — `.claude` symlinked to
-    `.agents` — is listed once, from the first root.
-    """
-    seen: set[Path] = set()
-    found: list[Path] = []
-    for relative in SKILL_ROOTS:
-        skills_root = base / relative
-        if not skills_root.is_dir():
-            continue
-        for skill_md in sorted(skills_root.glob("*/SKILL.md")):
-            skill_dir = skill_md.parent
-            if skill_dir.name.startswith(".") or not skill_md.is_file():
-                continue
-            real = skill_dir.resolve()
-            if real in seen:
-                continue
-            seen.add(real)
-            found.append(skill_dir)
-    return found
-
-
-def find_repo_skill(repo: Path, skill: str) -> Path | None:
-    """Return the directory of one named skill in a repo, or None."""
-    for relative in SKILL_ROOTS:
-        candidate = repo / relative / skill
-        if (candidate / "SKILL.md").is_file():
-            return candidate
-    return None
-
-
-def resolve_exposed_repo_skills(config: dict) -> list[tuple[str, str]]:
-    """Return `(repo, skill)` pairs from `expose_repo_skills` in config.
-
-    The shape is checked strictly — a malformed value stops the run, like
-    every other config key — while an entry naming a repo or skill that no
-    longer exists is the caller's to report: repos drop skills routinely.
-    """
-    raw = config.get(EXPOSE_REPO_SKILLS_KEY, [])
-    if not isinstance(raw, list):
-        raise WorkspaceConfigError(
-            f"{EXPOSE_REPO_SKILLS_KEY} in {CONFIG_FILENAME} must be a list of "
-            '"<repo>/<skill>" strings.'
-        )
-    pairs: list[tuple[str, str]] = []
-    for entry in raw:
-        parts = entry.split("/") if isinstance(entry, str) else []
-        if (
-            len(parts) != 2
-            or not all(parts)
-            or any(part in (".", "..") or part.startswith(".") for part in parts)
-        ):
-            raise WorkspaceConfigError(
-                f"Invalid {EXPOSE_REPO_SKILLS_KEY} entry {entry!r} in "
-                f'{CONFIG_FILENAME}: use "<repo>/<skill>", e.g. "api/db-migrate".'
-            )
-        pairs.append((parts[0], parts[1]))
-    return pairs
-
-
-def plan_skill_mounts(
-    root: Path,
-    docs_dir: str,
-    repo_names: list[str],
-    exposed: list[tuple[str, str]],
-) -> tuple[list[SkillMount], list[str]]:
-    """Decide which skills to mount; return `(mounts, problems)`.
-
-    Team skills (`<docs>/.agents/skills/`) come first, then the opted-in repo
-    skills in config order. A name already taken is reported, not mounted —
-    the first claimant keeps it.
-    """
-    mounts: list[SkillMount] = []
-    problems: list[str] = []
-    taken: dict[str, str] = {}
-
-    def add(name: str, source: Path, origin: str) -> None:
-        if name in taken:
-            problems.append(
-                f"{WORKSPACE_SKILLS_DIR}/{name} ({origin}: name already "
-                f"mounted from {taken[name]})"
-            )
-            return
-        taken[name] = origin
-        mounts.append(SkillMount(name, source, origin))
-
-    for skill_dir in list_skill_dirs(root / docs_dir):
-        add(skill_dir.name, skill_dir, f"team skill in {docs_dir}")
-
-    for repo, skill in exposed:
-        entry = f"{repo}/{skill}"
-        if repo not in repo_names:
-            problems.append(
-                f"{EXPOSE_REPO_SKILLS_KEY}: {entry} (no repo named {repo!r} "
-                "in this workspace)"
-            )
-            continue
-        skill_dir = find_repo_skill(root / repo, skill)
-        if skill_dir is None:
-            problems.append(
-                f"{EXPOSE_REPO_SKILLS_KEY}: {entry} (no such skill in "
-                f"{repo}/.agents/skills/ or {repo}/.claude/skills/)"
-            )
-            continue
-        add(skill, skill_dir, f"repo skill {entry}")
-    return mounts, problems
-
-
-def _link_destination(link: Path, base: Path) -> Path:
-    """Return where a symlink points, lexically — dangling links included."""
-    return Path(os.path.normpath(base / os.readlink(link)))
-
-
-def _mount_origin(destination: Path, root: Path, docs_dir: str) -> str:
-    """Classify a link destination: "docs", "repo", or "" (not a mount).
-
-    A mount points at `<root>/<child>/<skill-root>/<name>`: one of the
-    workspace's own repos or its docs repo, inside a skill root.
-    """
-    try:
-        parts = destination.relative_to(root).parts
-    except ValueError:
-        return ""
-    if len(parts) != 4 or parts[0].startswith("."):
-        return ""
-    if "/".join(parts[1:3]) not in SKILL_ROOTS:
-        return ""
-    return "docs" if parts[0] == docs_dir else "repo"
-
-
-def load_skill_link_manifest(root: Path) -> set[str]:
-    """Return the repo-skill link names a previous run created."""
-    path = root / ".agents" / SKILL_LINKS_MANIFEST
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return set()
-    if not isinstance(data, list):
-        return set()
-    return {name for name in data if isinstance(name, str)}
-
-
-def save_skill_link_manifest(root: Path, names: set[str]) -> None:
-    """Record the repo-skill link names this run owns."""
-    path = root / ".agents" / SKILL_LINKS_MANIFEST
-    if not names:
-        if path.exists():
-            path.unlink()
-        return
-    path.write_text(
-        json.dumps(sorted(names), indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-
-
-def sync_skill_mounts(
-    root: Path, docs_dir: str, mounts: list[SkillMount]
-) -> dict[str, list[str]]:
-    """Make `.agents/skills/` hold exactly the planned mounts as symlinks.
-
-    Ownership is read from where a link points, never from its name: a link
-    into the docs repo's skills is a team-skill mount; a link into a repo's
-    skills is one only when the manifest says this script made it. Anything
-    else — a real directory, a file, a link elsewhere, a repo link the user
-    made — is the user's and is never touched; a planned mount whose name it
-    holds is reported as shadowed.
-
-    Returns `{"created", "updated", "unmounted"}` report lines.
-    """
-    result: dict[str, list[str]] = {"created": [], "updated": [], "unmounted": []}
-    skills_dir = root / WORKSPACE_SKILLS_DIR
-    if not skills_dir.is_dir():
-        return result
-    root_real = root.resolve()
-    skills_real = skills_dir.resolve()
-    try:
-        skills_real.relative_to(root_real)
-    except ValueError:
-        if mounts:
-            result["unmounted"].append(
-                f"{WORKSPACE_SKILLS_DIR}/ (resolves outside the workspace, to "
-                f"{skills_real} — nothing mounted, so no link lands in a "
-                "directory other projects share)"
-            )
-        return result
-
-    manifest = load_skill_link_manifest(root)
-    planned = {mount.name: mount for mount in mounts}
-    owned: set[str] = set()
-
-    def ours(link: Path) -> bool:
-        # A mount keeps its source's name; a link renaming a skill is an
-        # alias the user made.
-        if not link.is_symlink():
-            return False
-        destination = _link_destination(link, skills_real)
-        if destination.name != link.name:
-            return False
-        origin = _mount_origin(destination, root_real, docs_dir)
-        return origin == "docs" or (origin == "repo" and link.name in manifest)
-
-    for entry in sorted(skills_dir.iterdir()):
-        if entry.name not in planned and ours(entry):
-            entry.unlink()
-            result["updated"].append(
-                f"{WORKSPACE_SKILLS_DIR}/{entry.name} (removed: its source "
-                "is gone or no longer exposed)"
-            )
-
-    for name, mount in planned.items():
-        link = skills_dir / name
-        wanted = Path(os.path.normpath(root_real / mount.source.relative_to(root)))
-        target = Path(os.path.relpath(wanted, skills_real))
-        label = f"{WORKSPACE_SKILLS_DIR}/{name} -> {wanted.relative_to(root_real)}/"
-        if link.is_symlink():
-            current = _link_destination(link, skills_real)
-            if current == wanted:
-                owned.add(name)
-                continue
-            if not ours(link):
-                result["unmounted"].append(
-                    f"{WORKSPACE_SKILLS_DIR}/{name} ({mount.origin}: shadowed "
-                    f"by your symlink to {os.readlink(link)})"
-                )
-                continue
-            link.unlink()
-            verb = "updated"
-        elif link.exists():
-            kind = "directory" if link.is_dir() else "file"
-            result["unmounted"].append(
-                f"{WORKSPACE_SKILLS_DIR}/{name} ({mount.origin}: shadowed by "
-                f"your local {kind} — remove it and re-run to use the shared one)"
-            )
-            continue
-        else:
-            verb = "created"
-        try:
-            link.symlink_to(target, target_is_directory=True)
-        except OSError as exc:
-            result["unmounted"].append(
-                f"{WORKSPACE_SKILLS_DIR}/{name} ({mount.origin}: symlink failed "
-                f"— {exc})"
-            )
-            continue
-        owned.add(name)
-        result[verb].append(f"{label} ({mount.origin})")
-
-    save_skill_link_manifest(
-        root,
-        {name for name in owned if not planned[name].origin.startswith("team")},
-    )
-    return result
-
-
 def summarize_description(text: str, limit: int = INDEX_DESCRIPTION_CHARS) -> str:
     """Return the lead sentence of a skill description, at most `limit` chars."""
     text = re.sub(r"\s+", " ", text).strip()
@@ -2315,7 +1993,7 @@ def build_repo_skill_index(
             _, description = parse_frontmatter(text)
             relative = skill_dir.relative_to(root).as_posix()
             entry = f"{repo}/{skill_dir.name}"
-            mark = " — mounted, loads as a native skill" if entry in mounted else ""
+            mark = MOUNTED_MARK if entry in mounted else ""
             lead = summarize_description(description) or "(no description)"
             lines.append(
                 f"  - `{entry}` — {lead} (`{relative}/SKILL.md`){mark}"
@@ -2338,6 +2016,54 @@ def _agent_baseline(
             {key: text for key, text in previous.items() if key.startswith("agents/")}
         )
     return baseline
+
+
+# Root file -> source beside this script. The modules go to a hidden directory
+# so the workspace root shows one file.
+WORKSPACE_CLI_FILES = {
+    "workspace.py": "workspace_cli.py",
+    ".agents/workspace-cli/workspace_core.py": "workspace_core.py",
+    ".agents/workspace-cli/repo_skills.py": "repo_skills.py",
+}
+WORKSPACE_CLI_MARK = "Generated by fullstack-init"
+
+
+def install_workspace_cli(root: Path) -> dict[str, list[str]]:
+    """Copy the workspace tool into `root`, executable, replacing an old copy.
+
+    A `workspace.py` without the generated mark is the user's own: nothing
+    is installed and the report says so.
+    """
+    result: dict[str, list[str]] = {"created": [], "updated": [], "review": []}
+    entry = root / "workspace.py"
+    if entry.exists() and WORKSPACE_CLI_MARK not in entry.read_text(
+        encoding="utf-8", errors="replace"
+    ):
+        result["review"].append(
+            "workspace.py (your own file — the workspace tool was not "
+            "installed; rename yours and re-run to get it)"
+        )
+        return result
+    existed = entry.exists()
+    changed = False
+    for relative, source in WORKSPACE_CLI_FILES.items():
+        content = (Path(__file__).resolve().parent / source).read_bytes()
+        target = root / relative
+        if target.is_file() and target.read_bytes() == content:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
+        changed = True
+    # `chmod a+x`, also on a copy whose content is current. Windows has no
+    # such bit and ignores it.
+    mode = entry.stat().st_mode
+    if sys.platform != "win32" and mode & 0o111 != 0o111:
+        entry.chmod(mode | 0o111)
+        changed = True
+    if changed:
+        key = "updated" if existed else "created"
+        result[key].append("workspace.py (workspace command-line tool)")
+    return result
 
 
 def _record_merge(
@@ -2528,15 +2254,11 @@ def bootstrap_workspace(
     report["created"].extend(mount_report["created"])
     report["updated"].extend(mount_report["updated"])
     report["unmounted"].extend(mount_problems + mount_report["unmounted"])
-    skills_dir = root / WORKSPACE_SKILLS_DIR
-    mounted_repo_skills = {
-        f"{repo}/{skill}"
-        for repo, skill in exposed
-        if (skills_dir / skill).is_symlink()
-        and (skills_dir / skill).resolve()
-        == (find_repo_skill(root / repo, skill) or root).resolve()
-    }
-    repo_skill_index = build_repo_skill_index(root, repo_names, mounted_repo_skills)
+    for key, items in install_workspace_cli(root).items():
+        report[key].extend(items)
+    repo_skill_index = build_repo_skill_index(
+        root, repo_names, mounted_repo_skills(root, exposed)
+    )
 
     # --- AGENTS.md (three-way by section / bullet / repo row) ---
     agents_md_path = root / "AGENTS.md"

@@ -320,7 +320,7 @@ Initialize or update a multi-repo fullstack workspace with unified AI context. C
 | `github_repos` | `false` / `true` | Whether `fullstack-apply` and `fullstack-express` open PRs with `gh` |
 | `readme_lang` | `en` / `zh` | Language of the generated workspace `README.md` |
 | `express_commit_target` | not set / `branch` / `trunk` | Where `fullstack-express` commits. `branch`: a feature branch and a PR. `trunk`: straight to each repo's default branch, with no PR (for trunk-based teams). Once set, express shows it and uses it without asking; until then it asks each time. `fullstack-apply` always uses a feature branch |
-| `expose_repo_skills` | `[]` / `["api/db-migrate"]` | Repo skills to mount as native workspace skills (see *Workspace skills* below) |
+| `expose_repo_skills` | `[]` / `["api/db-migrate"]` | Repo skills to mount as native workspace skills; choose them with `python3 workspace.py skills` (see *Workspace skills* below) |
 
 *Workspace skills.* An agent opened at the workspace root only sees skills under the root's own `.agents/skills/` (and `.claude/skills/` for Claude Code). `fullstack-init` gives each kind of skill a home by who shares it:
 
@@ -328,7 +328,7 @@ Initialize or update a multi-repo fullstack workspace with unified AI context. C
 |---|---|---|
 | `.agents/skills/<name>/` (a real directory) | Only your machine | Native skill |
 | `<docs-dir>/.agents/skills/<name>/` | The team, through the docs repo | Native skill: init mounts it into `.agents/skills/` as a relative symlink |
-| `<repo>/.agents/skills/<name>/` | The repo's team | Indexed in the workspace `AGENTS.md` and read on demand; mounted natively only when listed in `expose_repo_skills` |
+| `<repo>/.agents/skills/<name>/` | The repo's team | Indexed in the workspace `AGENTS.md` and read on demand; mounted natively only when chosen with `python3 workspace.py skills`, the picker `fullstack-init` puts at the workspace root |
 
 Init also links `.claude/skills` → `.agents/skills`. It only manages the links it made: a local directory with the same name as a team skill wins, and init reports it instead of overwriting it. After pulling a new team skill, re-run init to mount it.
 

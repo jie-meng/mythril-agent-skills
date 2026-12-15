@@ -315,7 +315,7 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 |---|---|---|
 | `.agents/skills/<name>/`（真实目录） | 只在本机 | 原生技能 |
 | `<docs-dir>/.agents/skills/<name>/` | 团队，随文档仓库共享 | 原生技能：init 以相对 symlink 挂载到 `.agents/skills/` |
-| `<repo>/.agents/skills/<name>/` | 该仓库的团队 | 索引写进工作区 `AGENTS.md`，按需读取；只有列在 `fullstack.json` 的 `expose_repo_skills` 里的才挂载为原生技能 |
+| `<repo>/.agents/skills/<name>/` | 该仓库的团队 | 索引写进工作区 `AGENTS.md`，按需读取；只有用 `python3 workspace.py skills`（`fullstack-init` 放在工作区根目录的选择工具）选中的才挂载为原生技能 |
 
 init 还会建立 `.claude/skills` → `.agents/skills` 链接。它只管理自己建的链接：本地目录和团队技能同名时本地优先，init 只报告不覆盖。拉取到新的团队技能后，重新运行 init 即可挂载。
 
