@@ -105,7 +105,8 @@ note when `.claude/skills` is a real directory). Repo skills are not
 mounted by default: names collide across repos, most of them assume the
 repo root as their working directory, and every mounted description loads
 into every session. Expose one only when it is safe to run from the
-workspace root.
+workspace root. The index gives each repo skill one line; above 40 repo
+skills in the workspace it lists names only, because every session loads it.
 
 To choose them, the user runs `python3 workspace.py skills` in a terminal
 (an interactive picker — do not run it yourself): first a repo with skills

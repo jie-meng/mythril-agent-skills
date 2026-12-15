@@ -2450,15 +2450,28 @@ class TestBuildRepoSkillIndex:
         from workspace_init import build_repo_skill_index
         self.func = build_repo_skill_index
 
-    def test_lists_skills_with_lead_sentence_and_path(self, tmp_path: Path):
+    def test_lists_skills_with_lead_sentence(self, tmp_path: Path):
         _make_skill(
             tmp_path / "api/.agents/skills", "db-migrate", "Run migrations. Use when."
         )
         index = self.func(tmp_path, ["api"], set())
-        assert index == (
-            "  - `api/db-migrate` — Run migrations. "
-            "(`api/.agents/skills/db-migrate/SKILL.md`)"
-        )
+        assert index == "  - `api/db-migrate` — Run migrations."
+
+    def test_unusual_location_keeps_its_path(self, tmp_path: Path):
+        _make_skill(tmp_path / "api/.claude/skills", "seed", "Seed data.")
+        index = self.func(tmp_path, ["api"], set())
+        assert index.endswith("Seed data. (`api/.claude/skills/seed/SKILL.md`)")
+
+    def test_many_skills_are_listed_by_name(self, tmp_path: Path):
+        from workspace_init import INDEX_MAX_DESCRIBED_SKILLS as limit
+        for number in range(limit):
+            _make_skill(tmp_path / "api/.agents/skills", f"s{number:02}", "Do it.")
+        assert "Do it." in self.func(tmp_path, ["api", "web"], set())
+        _make_skill(tmp_path / "web/.agents/skills", "lint", "Lint it.")
+        index = self.func(tmp_path, ["api", "web"], {"web/lint"})
+        assert "Do it." not in index
+        assert "  - `api`: s00, s01, " in index
+        assert index.endswith("  - `web`: lint (mounted)")
 
     def test_marks_mounted_skills(self, tmp_path: Path):
         _make_skill(tmp_path / "api/.agents/skills", "db-migrate")
@@ -2592,6 +2605,23 @@ class TestWorkspaceCli:
         assert "mounted, loads as a native skill" in after_cli
         self.init(self.root)
         assert (self.root / "AGENTS.md").read_text() == after_cli
+
+    def test_names_only_index_is_marked_like_init_does(self):
+        for number in range(40):
+            _make_skill(self.api / ".agents/skills", f"s{number:02}")
+        self.init(self.root)
+        before = (self.root / "AGENTS.md").read_text()
+        self.cli.apply_selection(self.root, "api", {"seed"})
+        after_cli = (self.root / "AGENTS.md").read_text()
+        assert "seed (mounted)" in after_cli
+        self.init(self.root)
+        assert (self.root / "AGENTS.md").read_text() == after_cli
+        self.cli.apply_selection(self.root, "api", set())
+        assert (self.root / "AGENTS.md").read_text() == before
+
+    def test_lines_outside_the_index_are_not_marked(self):
+        text = "- **Mine**:\n  - `api/seed` — my own note\n"
+        assert self.cli.mark_mounted(text, {"api/seed"}) == text
 
     def test_deselecting_removes_everything_again(self):
         before = (self.root / "AGENTS.md").read_text()

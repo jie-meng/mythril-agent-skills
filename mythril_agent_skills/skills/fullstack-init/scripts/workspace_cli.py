@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import locale
 import os
+import re
 import sys
 import unicodedata
 from collections.abc import Callable
@@ -40,6 +41,7 @@ from workspace_core import (  # noqa: E402
     EXPOSE_REPO_SKILLS_KEY,
     LEGACY_CONFIG_FILENAME,
     MOUNTED_MARK,
+    MOUNTED_NAME_MARK,
     WORKSPACE_SKILLS_DIR,
     WorkspaceConfigError,
     discover_repos,
@@ -56,6 +58,9 @@ from workspace_core import (  # noqa: E402
 )
 
 REPO_SKILL_ROOT = ".agents/skills"
+# The two index shapes in AGENTS.md: one skill per line, or one repo per line.
+DESCRIBED_LINE_RE = re.compile(r"  - `([^`/]+/[^`/]+)` — ")
+NAMES_LINE_RE = re.compile(r"  - `([^`/]+)`: (.+)$")
 
 
 # ---------------------------------------------------------------------------
@@ -167,14 +172,27 @@ def list_skill_choices(root: Path, repo: str) -> list[SkillChoice]:
 
 
 def mark_mounted(text: str, mounted: set[str]) -> str:
-    """Set the "mounted" mark on the repo-skill index lines of AGENTS.md."""
+    """Set the "mounted" marks in the repo-skill index of AGENTS.md.
+
+    Handles both shapes `build_repo_skill_index` writes, and nothing outside
+    the Repo Skills bullet.
+    """
     lines = text.split("\n")
+    inside = False
     for index, line in enumerate(lines):
-        if not line.startswith("  - `") or "/SKILL.md`)" not in line:
+        if line.startswith(("- **", "## ")):
+            inside = line.startswith("- **Repo Skills**")
+        if not inside:
             continue
-        entry = line[len("  - `"):].split("`", 1)[0]
-        line = line.removesuffix(MOUNTED_MARK)
-        lines[index] = line + MOUNTED_MARK if entry in mounted else line
+        if match := DESCRIBED_LINE_RE.match(line):
+            line = line.removesuffix(MOUNTED_MARK)
+            lines[index] = line + (MOUNTED_MARK if match[1] in mounted else "")
+        elif match := NAMES_LINE_RE.match(line):
+            names = [n.removesuffix(MOUNTED_NAME_MARK) for n in match[2].split(", ")]
+            lines[index] = f"  - `{match[1]}`: " + ", ".join(
+                n + (MOUNTED_NAME_MARK if f"{match[1]}/{n}" in mounted else "")
+                for n in names
+            )
     return "\n".join(lines)
 
 

@@ -47,6 +47,7 @@ from workspace_core import (  # noqa: E402
     DEFAULT_DOCS_DIR,
     EXPOSE_REPO_SKILLS_KEY,
     MOUNTED_MARK,
+    MOUNTED_NAME_MARK,
     WORKSPACE_SKILLS_DIR,
     WorkspaceConfigError,
     discover_repos,
@@ -81,6 +82,9 @@ PENDING_DIRNAME = "init-pending"
 # The index line in AGENTS.md carries only the lead of a description: the
 # full text is one `SKILL.md` read away, and every session loads AGENTS.md.
 INDEX_DESCRIPTION_CHARS = 160
+# Above this many repo skills the index lists names only, one line per repo:
+# a name is enough to find the repo, and `repo_skills.py` prints the rest.
+INDEX_MAX_DESCRIBED_SKILLS = 40
 
 # Agent names this skill generated in releases that predate the manifest.
 # Workspaces created then have the files on disk with no manifest to
@@ -465,7 +469,9 @@ def generate_agents_md(
         repo_skill_listing = (
             "\n  Repo skills found at the last `fullstack-init` run (the "
             "command\n  above is always current — a repo may have added one "
-            f"since):\n\n{repo_skill_index}\n"
+            "since).\n  A skill's file is "
+            "`<repo>/.agents/skills/<skill>/SKILL.md` unless its line\n  says "
+            f"otherwise:\n\n{repo_skill_index}\n"
         )
     else:
         repo_skill_listing = (
@@ -505,7 +511,9 @@ This is a multi-repo fullstack workspace. Every subdirectory — including
   ```
 
   Treat a matching skill as binding instructions and run its commands
-  from the repo root. Do not bulk-load non-matching skills. Name the repo
+  from the repo root. Do not bulk-load non-matching skills. Do not
+  repeat what is still in your context: neither the command for the same
+  repo nor a `SKILL.md` you have read. Name the repo
   the way the user said it: the script resolves a bare directory name
   against this workspace first and a sibling workspace next, so ask for a
   path only when it answers `AMBIGUOUS_REPO`.
@@ -1979,11 +1987,16 @@ def build_repo_skill_index(
 ) -> str:
     """Return the Repo Skills index lines for AGENTS.md (indented, or "").
 
+    One described line per skill; above INDEX_MAX_DESCRIBED_SKILLS in the
+    whole workspace, one line of names per repo. `mark_mounted` in
+    `workspace_cli.py` edits both shapes, so change them together.
+
     `mounted` holds `"<repo>/<skill>"` entries that are also linked into
     `.agents/skills/`; they are marked so an agent loads them natively
     instead of reading the file by hand.
     """
     lines: list[str] = []
+    names: dict[str, list[str]] = {}
     for repo in sorted(repo_names, key=str.lower):
         for skill_dir in list_skill_dirs(root / repo):
             try:
@@ -1992,12 +2005,21 @@ def build_repo_skill_index(
                 continue
             _, description = parse_frontmatter(text)
             relative = skill_dir.relative_to(root).as_posix()
+            usual = f"{repo}/{WORKSPACE_SKILLS_DIR}/{skill_dir.name}"
+            path = "" if relative == usual else f" (`{relative}/SKILL.md`)"
             entry = f"{repo}/{skill_dir.name}"
             mark = MOUNTED_MARK if entry in mounted else ""
             lead = summarize_description(description) or "(no description)"
-            lines.append(
-                f"  - `{entry}` — {lead} (`{relative}/SKILL.md`){mark}"
+            lines.append(f"  - `{entry}` — {lead}{path}{mark}")
+            names.setdefault(repo, []).append(
+                skill_dir.name + (MOUNTED_NAME_MARK if mark else "")
             )
+    if len(lines) > INDEX_MAX_DESCRIBED_SKILLS:
+        return "\n".join(
+            ["  Names only — the command prints what each one does."]
+            + [""]
+            + [f"  - `{repo}`: {', '.join(items)}" for repo, items in names.items()]
+        )
     return "\n".join(lines)
 
 

@@ -40,6 +40,8 @@ WORKSPACE_SKILLS_DIR = ".agents/skills"
 SKILL_LINKS_MANIFEST = ".fullstack-init-skill-links.json"
 # Ends the AGENTS.md index line of a repo skill that is also mounted.
 MOUNTED_MARK = " — mounted, loads as a native skill"
+# The same mark behind a name in the names-only index of a large workspace.
+MOUNTED_NAME_MARK = " (mounted)"
 
 
 class WorkspaceConfigError(Exception):
