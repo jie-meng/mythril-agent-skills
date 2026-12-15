@@ -1,0 +1,30 @@
+docs/fullstack/LIGHTWEIGHT-ROADMAP.md
+  s_5bb123ce6245d3::t_b79c1e1a34fc6a 57
+  s_5bb123ce6245d3::t_291e52f08af715 21,31-33,39-41,43-50,53-56,59-60,67-69,85-86,91-93,101-102,466-538,545-557,559-561,569-577,580,591
+  s_5bb123ce6245d3::t_6a9ddfcea857ca 58
+docs/fullstack/AGENT-ORCHESTRATION.md
+  s_5bb123ce6245d3::t_2935ba3c228d77 63,65,100-102,108-109,153-154,161,168-172,184,188,214,229-234,277-278,466-489
+  s_5bb123ce6245d3::t_79a3a14b2d0dc4 490
+docs/fullstack/workflows.md
+  s_5bb123ce6245d3::t_c5d4c48c2f508c 26-28,54-55,59,85-86,88-92,98-102,116-123,153-155
+docs/fullstack/concepts.md
+  s_5bb123ce6245d3::t_c5d4c48c2f508c 34,36,45,101-127,138
+README.md
+  s_5bb123ce6245d3::t_c5d4c48c2f508c 322,335,369,376,383,390
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c89bce36224dc20bf88b9bcbe796097db57edddf",
+  "prompts": {},
+  "sessions": {
+    "s_5bb123ce6245d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e568d361-4d12-476c-9249-00148e888dd7",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
