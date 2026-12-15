@@ -9,8 +9,8 @@ with a deterministic answer.
 
 It also reports the github_repos flag (used by apply for PR creation), the
 docs_dir name (used to locate work directories), and the
-express_commit_target (the option fullstack-express recommends: a feature
-branch + PR, or commits straight to the default branch), so a single
+express_commit_target (where fullstack-express commits: a feature branch +
+PR, or straight to the default branch; unset means it asks), so a single
 invocation gives the agent everything it needs to start.
 
 Usage:
@@ -23,7 +23,7 @@ Output (machine-readable key=value lines):
     CONFIG_PATH=<path>
     DOCS_DIR=<name or empty>
     GITHUB_REPOS=true|false
-    EXPRESS_COMMIT_TARGET=branch|trunk   (absent from fullstack.json → branch)
+    EXPRESS_COMMIT_TARGET=branch|trunk|unset   (unset: not in fullstack.json)
 
 Exit codes:
     0 — workspace is valid
@@ -44,7 +44,8 @@ COMMIT_TARGET_KEY = "express_commit_target"
 # workspace initialized before the rename keeps its choice until re-init.
 LEGACY_COMMIT_TARGET_KEY = "branch_strategy"
 COMMIT_TARGETS = ("branch", "trunk")
-DEFAULT_COMMIT_TARGET = "branch"
+# Nobody chose yet. Reported as such, so express asks instead of assuming.
+UNSET_COMMIT_TARGET = "unset"
 
 
 def check_workspace(root: Path) -> dict[str, str]:
@@ -63,7 +64,7 @@ def check_workspace(root: Path) -> dict[str, str]:
     config_found = config_path.is_file()
     docs_dir = ""
     github_repos = "false"
-    commit_target = DEFAULT_COMMIT_TARGET
+    commit_target = UNSET_COMMIT_TARGET
     commit_target_key = COMMIT_TARGET_KEY
 
     if config_found:
@@ -73,7 +74,8 @@ def check_workspace(root: Path) -> dict[str, str]:
             github_repos = "true" if config.get("github_repos", False) else "false"
             if COMMIT_TARGET_KEY not in config and LEGACY_COMMIT_TARGET_KEY in config:
                 commit_target_key = LEGACY_COMMIT_TARGET_KEY
-            commit_target = str(config.get(commit_target_key, DEFAULT_COMMIT_TARGET))
+            if config.get(commit_target_key) is not None:
+                commit_target = str(config[commit_target_key])
         except (json.JSONDecodeError, OSError):
             if "fullstack.json" not in missing:
                 missing.append("fullstack.json (corrupt)")
@@ -90,7 +92,7 @@ def check_workspace(root: Path) -> dict[str, str]:
 
     # A typo here must not silently commit to the default branch, nor
     # silently ignore a team's trunk-based setting.
-    if commit_target not in COMMIT_TARGETS:
+    if commit_target not in (*COMMIT_TARGETS, UNSET_COMMIT_TARGET):
         missing.append(
             f"{commit_target_key}={commit_target!r} in fullstack.json "
             "(must be 'branch' or 'trunk')"

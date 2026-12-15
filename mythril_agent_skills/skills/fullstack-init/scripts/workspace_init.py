@@ -58,7 +58,6 @@ COMMIT_TARGET_KEY = "express_commit_target"
 # replaced by COMMIT_TARGET_KEY on the next run.
 LEGACY_COMMIT_TARGET_KEY = "branch_strategy"
 COMMIT_TARGETS = ("branch", "trunk")
-DEFAULT_COMMIT_TARGET = "branch"
 
 INFRA_DIRS = {
     ".agents",
@@ -201,16 +200,18 @@ def resolve_github_repos(root: Path, cli_github: bool | None) -> bool:
     return bool(config.get("github_repos", False))
 
 
-def resolve_express_commit_target(root: Path, cli_target: str | None) -> str:
-    """Determine express's recommended commit target: CLI > saved > 'branch'.
+def resolve_express_commit_target(
+    root: Path, cli_target: str | None
+) -> str | None:
+    """Determine where express commits: CLI > saved > None (nobody chose).
 
-    `branch` — express recommends a feature branch and a PR (the default);
-    `trunk` — express recommends committing straight to each repo's default
-    branch. Express still asks every time, and fullstack-apply always
-    branches. The saved value is read from `express_commit_target`, or from
-    the legacy `branch_strategy` key when only that exists. A saved value
-    outside the two is refused rather than replaced, so a typo never
-    silently changes where code is committed.
+    `branch` — a feature branch and a PR; `trunk` — straight to each repo's
+    default branch. Express uses a saved value without asking, so an
+    unchosen one stays None and is never written to the config: express
+    then asks. fullstack-apply always branches. The saved value is read
+    from `express_commit_target`, or from the legacy `branch_strategy` key
+    when only that exists. A saved value outside the two is refused rather
+    than replaced, so a typo never silently changes where code is committed.
     """
     if cli_target is not None:
         if cli_target not in COMMIT_TARGETS:
@@ -225,7 +226,7 @@ def resolve_express_commit_target(root: Path, cli_target: str | None) -> str:
         key = LEGACY_COMMIT_TARGET_KEY
     saved = config.get(key)
     if saved is None:
-        return DEFAULT_COMMIT_TARGET
+        return None
     if saved not in COMMIT_TARGETS:
         raise WorkspaceConfigError(
             f"{key} {saved!r} in {CONFIG_FILENAME} is invalid: use "
@@ -1312,10 +1313,10 @@ with the verification. The item then waits for your acceptance: report
 problems and it fixes them in the same loop; say "accepted, archive it"
 and `fullstack-archive` closes it. At the confirmation you can choose a
 traceless fix instead (keeping the record is recommended): no work item,
-and the commit message is the record. It also asks where to commit — a
-feature branch with a PR, or straight to the repo's default branch
-(trunk-based). The recommended choice comes from `express_commit_target` in
-`fullstack.json` (see Workspace Config).
+and the commit message is the record. Where it commits — a feature branch
+with a PR, or straight to the repo's default branch (trunk-based) — comes
+from `express_commit_target` in `fullstack.json` (see Workspace Config);
+until you set it, express asks each time.
 
 ### Archive completed work
 
@@ -1384,15 +1385,16 @@ left off.
 ## Workspace Config
 
 `fullstack.json` holds the workspace settings. Re-running `fullstack-init`
-adds new keys with their defaults and keeps your values. Edit the file, or
-re-run init with the flag:
+keeps your values and adds new keys with their defaults
+(`express_commit_target` has none). Edit the file, or re-run init with the
+flag:
 
 | Key | Values (default first; `docs_dir` shows this workspace's) | Meaning | Flag |
 |---|---|---|---|
 | `docs_dir` | `{docs_dir}` | The shared docs repo directory (renaming is manual) | `--docs-dir` |
 | `github_repos` | `false` / `true` | Open PRs with `gh` | `--github` / `--no-github` |
 | `readme_lang` | `en` / `zh` | Language of this README | `--lang` |
-| `express_commit_target` | `branch` / `trunk` | Which commit target `fullstack-express` recommends: a feature branch + PR, or straight to the default branch (no PR). Express still asks; `fullstack-apply` always branches | `--express-commit-target` |
+| `express_commit_target` | not set / `branch` / `trunk` | Where `fullstack-express` commits: a feature branch + PR, or straight to the default branch (no PR). Set, it is used without asking; not set, express asks each time. `fullstack-apply` always branches | `--express-commit-target` |
 | `expose_repo_skills` | `[]` / `["api/db-migrate"]` | Repo skills to mount into `.agents/skills/` as native workspace skills (see *Skills*) | — (edit the file) |
 
 Before a skill branches or commits, it checks each repo's git state:
@@ -1544,9 +1546,9 @@ schema——不需要先出方案，用 `fullstack-express`：
 实现、做一次独立代码审查、提交、开 PR，再把验证结果补进记录。之后工作项停在
 「待验收」：有问题直接告诉它，它在同一流程里修；说「验收通过，归档」，由
 `fullstack-archive` 归档。确认时也可以选择「无痕修复」（推荐留记录）：不建工作项，
-提交信息就是记录。确认时还会问提交到哪里：开功能分支并提 PR，或直接提交到仓库的
-默认分支（主干开发）。推荐哪一项由 `fullstack.json` 的 `express_commit_target` 决定
-（见「工作区配置」）。
+提交信息就是记录。提交到哪里（开功能分支并提 PR，或直接提交到仓库的默认分支，即主干
+开发）由 `fullstack.json` 的 `express_commit_target` 决定（见「工作区配置」）；没设置时
+每次都会问。
 
 ### 归档已完成的工作
 
@@ -1610,15 +1612,16 @@ schema——不需要先出方案，用 `fullstack-express`：
 
 ## 工作区配置
 
-`fullstack.json` 保存工作区设置。重新运行 `fullstack-init` 会补上新增配置项的默认值，
-已有的值保持不变。可以直接编辑这个文件，也可以带参数重新运行 init：
+`fullstack.json` 保存工作区设置。重新运行 `fullstack-init` 时已有的值保持不变，新增的
+配置项会补上默认值（`express_commit_target` 没有默认值）。可以直接编辑这个文件，也可以
+带参数重新运行 init：
 
 | 配置项 | 取值（第一个为默认；`docs_dir` 为本工作区的值） | 含义 | 参数 |
 |---|---|---|---|
 | `docs_dir` | `{docs_dir}` | 共享文档仓库目录（改名需手动操作） | `--docs-dir` |
 | `github_repos` | `false` / `true` | 是否用 `gh` 创建 PR | `--github` / `--no-github` |
 | `readme_lang` | `en` / `zh` | 本 README 的语言 | `--lang` |
-| `express_commit_target` | `branch` / `trunk` | `fullstack-express` 推荐提交到哪里：开功能分支并提 PR，或直接提交到默认分支（不提 PR）。express 仍会每次询问；`fullstack-apply` 总是开分支 | `--express-commit-target` |
+| `express_commit_target` | 未设置 / `branch` / `trunk` | `fullstack-express` 提交到哪里：开功能分支并提 PR，或直接提交到默认分支（不提 PR）。设置后直接采用、不再询问；未设置时每次都问。`fullstack-apply` 总是开分支 | `--express-commit-target` |
 | `expose_repo_skills` | `[]` / `["api/db-migrate"]` | 要挂载到 `.agents/skills/`、作为工作区原生技能使用的仓库技能（见“技能”一节） | —（直接编辑文件） |
 
 技能在开分支或提交之前会检查每个仓库的 git 状态：从远端读取真实的默认分支；
@@ -2406,7 +2409,7 @@ def bootstrap_workspace(
             print(f"  - {info['name']} ({info['role']}, {info['tech_stack']})")
         print(f"\n[dry-run] Docs directory: {resolved_docs_dir}")
         print(f"[dry-run] GitHub repos: {resolved_github}")
-        print(f"[dry-run] Express commit target: {resolved_target}")
+        print(f"[dry-run] Express commit target: {resolved_target or 'not set'}")
         print("[dry-run] Skill mounts in .agents/skills/:")
         for mount in mounts:
             print(f"  - {mount.name} ({mount.origin})")
@@ -2421,14 +2424,15 @@ def bootstrap_workspace(
     config["docs_dir"] = resolved_docs_dir
     config["github_repos"] = resolved_github
     config["readme_lang"] = readme_lang
-    config[COMMIT_TARGET_KEY] = resolved_target
+    if resolved_target is not None:
+        config[COMMIT_TARGET_KEY] = resolved_target
     config.pop(LEGACY_COMMIT_TARGET_KEY, None)
     config.setdefault(EXPOSE_REPO_SKILLS_KEY, [])
     save_config(root, config)
     report["updated"].append(
         f"{CONFIG_FILENAME} (docs_dir: {resolved_docs_dir}, "
         f"github_repos: {resolved_github}, readme_lang: {readme_lang}, "
-        f"{COMMIT_TARGET_KEY}: {resolved_target})"
+        f"{COMMIT_TARGET_KEY}: {resolved_target or 'not set'})"
     )
     previous = None if force else load_baseline(root)
     baseline: dict[str, str] = {}
@@ -2694,10 +2698,10 @@ def main() -> None:
         default=None,
         choices=list(COMMIT_TARGETS),
         help=(
-            "Where fullstack-express recommends committing: 'branch' (feature "
-            "branch + PR, default) or 'trunk' (straight to the default branch). "
-            "Express still asks; fullstack-apply always branches. Saved to "
-            "fullstack.json."
+            "Where fullstack-express commits: 'branch' (feature branch + PR) "
+            "or 'trunk' (straight to the default branch). Once saved to "
+            "fullstack.json express uses it without asking; not set, it asks. "
+            "fullstack-apply always branches."
         ),
     )
     parser.add_argument(

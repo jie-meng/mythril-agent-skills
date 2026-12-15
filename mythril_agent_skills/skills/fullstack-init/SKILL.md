@@ -163,7 +163,7 @@ python3 SKILL_PATH/scripts/workspace_init.py --docs-dir my-docs      # custom do
 python3 SKILL_PATH/scripts/workspace_init.py --lang zh               # Chinese README
 python3 SKILL_PATH/scripts/workspace_init.py --github                # repos are on GitHub
 python3 SKILL_PATH/scripts/workspace_init.py --no-github             # repos are NOT on GitHub
-python3 SKILL_PATH/scripts/workspace_init.py --express-commit-target trunk # express recommends the default branch
+python3 SKILL_PATH/scripts/workspace_init.py --express-commit-target trunk # express commits to the default branch
 python3 SKILL_PATH/scripts/workspace_init.py                         # re-run: three-way refresh
 python3 SKILL_PATH/scripts/workspace_init.py --force                 # re-run: overwrite, discard edits
 python3 SKILL_PATH/scripts/workspace_init.py --dry-run               # preview only
@@ -191,24 +191,26 @@ persists across re-runs. Changing it requires passing `--github` or
 
 ### Choosing express's commit target
 
-`express_commit_target` sets which option `fullstack-express` recommends when it
-asks where to commit:
+`express_commit_target` sets where `fullstack-express` commits:
 
-- `branch` (default) — a feature branch and a PR.
+- `branch` — a feature branch and a PR.
 - `trunk` — straight to each repo's default branch, no PR, for
   trunk-based teams.
 
-It never removes the question, and `fullstack-apply` always uses a feature
-branch. Do not ask about it on a first run: the default is written to
-`fullstack.json`, and a re-run adds it to an older workspace's config
-while keeping a saved value (a value saved under the earlier name
-`branch_strategy` is carried over to the new key). Pass
-`--express-commit-target branch|trunk` only
-when the user asks ("we do trunk-based development", "主干开发",
-"express 默认直接提交到 main"). After a first run, tell the user in one line
-that the setting exists and how to change it. A saved value other than
-`branch` or `trunk` stops the run with an error: show the error to the
-user and fix the value with them.
+Once saved, express uses it without asking; while it is not set, express
+asks each time. So init never saves a value nobody chose: do not ask about
+it on a first run, and pass `--express-commit-target branch|trunk` only when
+the user says so ("we do trunk-based development", "主干开发", "express
+默认直接提交到 main"). After a first run, tell the user in one line that the
+setting exists and stops the question. A re-run keeps a saved value (one
+saved under the earlier name `branch_strategy` moves to the new key).
+`fullstack-apply` always uses a feature branch. A saved value other than
+`branch` or `trunk` stops the run with an error: show it to the user and fix
+the value with them.
+
+A workspace initialized by an earlier release may hold a `branch` that init
+wrote by default. When the user is surprised that express no longer asks,
+that is why: save the value they want.
 
 ### README language selection
 

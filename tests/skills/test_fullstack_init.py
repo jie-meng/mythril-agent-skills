@@ -158,12 +158,12 @@ class TestResolveExpressCommitTarget:
         self.save = save_config
         self.error = WorkspaceConfigError
 
-    def test_default_branch_when_nothing(self, tmp_path: Path):
-        assert self.func(tmp_path, None) == "branch"
+    def test_none_when_nobody_chose(self, tmp_path: Path):
+        assert self.func(tmp_path, None) is None
 
-    def test_missing_key_in_existing_config_defaults(self, tmp_path: Path):
+    def test_missing_key_in_existing_config_stays_unset(self, tmp_path: Path):
         self.save(tmp_path, {"docs_dir": "docs"})
-        assert self.func(tmp_path, None) == "branch"
+        assert self.func(tmp_path, None) is None
 
     def test_saved_trunk_kept(self, tmp_path: Path):
         self.save(tmp_path, {"docs_dir": "docs", "express_commit_target": "trunk"})
@@ -187,12 +187,17 @@ class TestResolveExpressCommitTarget:
         with pytest.raises(self.error, match="branch_strategy"):
             self.func(tmp_path, None)
 
-    def test_rerun_writes_default_into_old_config(self, tmp_path: Path):
+    def test_unchosen_target_is_never_written(self, tmp_path: Path):
+        """A saved value stops express from asking, so init must not guess."""
         from workspace_init import bootstrap_workspace, load_config
 
         repo = tmp_path / "api"
         (repo / ".git").mkdir(parents=True)
         self.save(tmp_path, {"docs_dir": "docs", "github_repos": False})
+        bootstrap_workspace(tmp_path)
+        assert "express_commit_target" not in load_config(tmp_path)
+        bootstrap_workspace(tmp_path, express_commit_target="branch")
+        assert load_config(tmp_path)["express_commit_target"] == "branch"
         bootstrap_workspace(tmp_path)
         assert load_config(tmp_path)["express_commit_target"] == "branch"
 

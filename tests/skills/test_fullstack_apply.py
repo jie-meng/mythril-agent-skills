@@ -50,9 +50,12 @@ class TestCheckWorkspace:
         assert result["DOCS_DIR"] == "docs"
         assert result["GITHUB_REPOS"] == "true"
 
-    def test_commit_target_defaults_to_branch(self, tmp_path: Path):
+    def test_commit_target_nobody_chose_is_unset(self, tmp_path: Path):
+        """Express asks on `unset`; a silent default would pick for the user."""
         self._make_valid_workspace(tmp_path)
-        assert self.func(tmp_path)["EXPRESS_COMMIT_TARGET"] == "branch"
+        result = self.func(tmp_path)
+        assert result["WORKSPACE_VALID"] == "true"
+        assert result["EXPRESS_COMMIT_TARGET"] == "unset"
 
     def test_commit_target_trunk(self, tmp_path: Path):
         self._make_valid_workspace(
