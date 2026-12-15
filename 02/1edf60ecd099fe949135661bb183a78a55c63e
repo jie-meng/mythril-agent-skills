@@ -1,0 +1,43 @@
+mythril_agent_skills/skills/fullstack-init/scripts/workspace_init.py
+  s_5bb123ce6245d3::t_1a408778b6c531 203-206,208-214,229,1316-1319,1388-1390,1397,1549-1551,1615-1617,1624,2412
+  s_5bb123ce6245d3::t_86f99ebee7010b 2427-2428,2435,2701-2704
+tests/skills/test_fullstack_apply.py
+  s_5bb123ce6245d3::t_1a408778b6c531 53-54,56-58
+mythril_agent_skills/shared/workspace/check_workspace.py
+  s_5bb123ce6245d3::t_1a408778b6c531 12-13,26,47-48,67,77-78,95
+mythril_agent_skills/skills/fullstack-issue-create/scripts/check_workspace.py
+  s_5bb123ce6245d3::t_1a408778b6c531 12-13,26,47-48,67,77-78,95
+mythril_agent_skills/skills/fullstack-archive/scripts/check_workspace.py
+  s_5bb123ce6245d3::t_1a408778b6c531 12-13,26,47-48,67,77-78,95
+mythril_agent_skills/skills/fullstack-apply/scripts/check_workspace.py
+  s_5bb123ce6245d3::t_1a408778b6c531 12-13,26,47-48,67,77-78,95
+mythril_agent_skills/skills/fullstack-propose/scripts/check_workspace.py
+  s_5bb123ce6245d3::t_1a408778b6c531 12-13,26,47-48,67,77-78,95
+mythril_agent_skills/skills/fullstack-issue-archive/scripts/check_workspace.py
+  s_5bb123ce6245d3::t_1a408778b6c531 12-13,26,47-48,67,77-78,95
+tests/skills/test_fullstack_init.py
+  s_5bb123ce6245d3::t_1a408778b6c531 161-162,164,166,190-191,198-200
+  s_5bb123ce6245d3::t_b87d0c829ac37e 201
+mythril_agent_skills/skills/fullstack-init/SKILL.md
+  s_5bb123ce6245d3::t_1a408778b6c531 166,194,196,200-213
+mythril_agent_skills/skills/fullstack-explore/scripts/check_workspace.py
+  s_5bb123ce6245d3::t_1a408778b6c531 12-13,26,47-48,67,77-78,95
+mythril_agent_skills/skills/fullstack-express/scripts/check_workspace.py
+  s_5bb123ce6245d3::t_1a408778b6c531 12-13,26,47-48,67,77-78,95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "021edf60ecd099fe949135661bb183a78a55c63e",
+  "prompts": {},
+  "sessions": {
+    "s_5bb123ce6245d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e568d361-4d12-476c-9249-00148e888dd7",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
