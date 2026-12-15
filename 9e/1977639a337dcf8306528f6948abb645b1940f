@@ -1,0 +1,22 @@
+mythril_agent_skills/skills/fullstack-init/scripts/workspace_core.py
+  s_5bb123ce6245d3::t_5abd1095a61b75 19,52,73,87
+mythril_agent_skills/skills/fullstack-init/scripts/workspace_cli.py
+  s_5bb123ce6245d3::t_9249a5b8130f0e 21-24
+  s_5bb123ce6245d3::t_5d8aaf16bcb241 28,460
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e1977639a337dcf8306528f6948abb645b1940f",
+  "prompts": {},
+  "sessions": {
+    "s_5bb123ce6245d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e568d361-4d12-476c-9249-00148e888dd7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
