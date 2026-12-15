@@ -23,8 +23,9 @@ flowchart TD
     P4 --> P5
     P5 --> P6[plan review<br/>by an independent subagent]
     P6 --> P7{verdict?}
-    P7 -- "NEEDS_FIXES" --> P8[planner revises<br/>max 2 rounds]
-    P8 --> P6
+    P7 -- "NEEDS_FIXES" --> P8[fix the P0/P1s,<br/>write how each ended]
+    P8 -- "P0, or a contract / criterion changed" --> P6
+    P8 -- "otherwise" --> I
     P7 -- "NEEDS_USER_DECISION" --> P9[user decides]
     P9 --> P6
     P7 -- "PASS / PASS_WITH_RISKS" --> I{User approves<br/>implementation?}
@@ -50,10 +51,12 @@ sequenceDiagram
     User->>Explore: Understand this codebase
     Explore-->>User: Answers + optional draft analysis
     User->>Propose: Plan this feature
+    Propose-->>User: Repos, name, tier + open questions<br/>(one message)
+    User->>Propose: Confirmed, with answers
     Propose->>Propose: Write four docs in changes/feat/<name>/
     Propose->>PR: Delegate: audit the documents<br/>against the original requirements
     PR-->>Propose: Coverage matrix + findings + verdict
-    Propose-->>User: Plan ready — confirm repos
+    Propose-->>User: Plan ready
     User->>Apply: Implement the plan
     Apply->>Apply: Implement per repo, review, PRs
     Apply-->>User: Done, shipped
@@ -79,18 +82,24 @@ cross-repo flow understanding, tech stack comparisons.
 **Use when** the user wants to plan a feature, fix, or refactor before
 implementing — including validating unknowns first.
 
+- Stops once before planning: one message with the repos, work name, and
+  tier, plus the open questions whose answers change the plan.
 - Creates `changes/<type>/<work-name>/` with the four documents —
-  `plan.md` opens with a 30-second `## 摘要` / `## Summary`, and
-  `review.md` carries an in-place `## 状态速览` / `## Status Overview`
-  above its append-only rounds.
+  `plan.md` opens with a 30-second `## 摘要` / `## Summary`, the only place
+  the item's status is written; `review.md` holds the Evidence table and
+  its append-only rounds.
+- **Size decides who writes, risk decides how deep the reviews go** — see
+  [Concepts](concepts.md#size-and-risk--judged-separately).
 - **Standard mode**: requirements are clear; write the plan directly.
 - **Deep mode (spike)**: unknowns exist; run experiments first, recording
   them in `analysis.md`, then complete the plan from the findings.
 - **Plan review gate**: every plan is audited by an independent
   `plan-reviewer` subagent before it is reported ready — against the
-  original requirements, not against itself. Multi-repo and deep-mode
-  plans loop through review and revision (max 2 rounds); single-repo plans
-  get one pass. Findings land in `review.md`.
+  original requirements, not against itself. Round 1 always runs. Another
+  round runs only after a P0, after the user answered an open decision, or
+  when a fix changed a contract, a criterion, or the repo list (at most 2
+  rounds at low risk, 3 at high). Every P0/P1 records how it ended in
+  `review.md`.
 - **Re-review on demand**: point at an existing plan and ask for it to be
   reviewed ("审一下方案") and propose re-runs the gate alone — round N+1,
   scoped to what changed since the last round, no replanning.
@@ -104,8 +113,14 @@ implementing — including validating unknowns first.
 feature, fix, or refactor.
 
 - Input is the propose-produced work directory. No planning happens here.
-- Implements repo by repo in dependency order, delegating to the
-  developer and code-reviewer subagents.
+- Checks repos, branches, and git state first, and starts without asking
+  when nothing needs a decision.
+- Implements repo by repo in dependency order. The main agent writes a
+  small item's code itself; a large item goes to developer subagents,
+  independent repos in parallel.
+- One independent code review per repo, after all its work is staged; a
+  high-risk phase gets its own. Multi-repo items end with one cross-repo
+  review.
 - Opens PRs when the workspace has GitHub repos.
 - Iterations (user feedback, bug reports on the same item) are recorded
   in the same work directory's `progress.md` and `review.md` — there is
@@ -135,9 +150,9 @@ gets its own git steps and PR on the same branch name.
   record, and it is done once committed.
 - Open decisions always stop the run and are asked — at the confirmation,
   while writing the record, or while implementing — in every mode.
-- Where to commit is asked too: a feature branch + PR, or straight to the
-  repo's default branch (trunk-based). `express_commit_target` in
-  `fullstack.json` picks the recommended option.
+- Where to commit comes from `express_commit_target` in `fullstack.json`:
+  a feature branch + PR, or straight to the repo's default branch
+  (trunk-based). It is asked only while that key is not set.
 - Before any git change, `git_preflight.py` reads the real default branch,
   uncommitted files, and whether the user is off the default branch; each
   of those is asked, never decided. The docs repo is pulled before

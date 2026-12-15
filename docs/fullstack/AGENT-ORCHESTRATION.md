@@ -60,9 +60,9 @@ delegating detail work, and aggregating results.
 
 | Agent | Permission | Primary output | Boundary |
 |-------|-----------|---------------|----------|
-| **Planner** | `edit: allow`, `bash: allow` | `analysis.md` and `plan.md`, written directly into the work directory; returns a short summary | Edits only those two files in the work directory; never code, never commits. Reads source code only to verify the contracts it freezes. Used for full-tier items — on lean items the orchestrator writes the plan itself. |
+| **Planner** | `edit: allow`, `bash: allow` | `analysis.md` and `plan.md`, written directly into the work directory; returns a short summary | Edits only those two files in the work directory; never code, never commits. Reads source code only to verify the contracts it freezes. Used for large items — on small ones the orchestrator, which already holds the context, writes the plan itself. |
 | **Plan Reviewer** | `edit: deny`, `bash: allow` | Plan review findings (P0/P1/P2 + verdict) for `review.md` | Never edits files, never rewrites the plan. Audits the written documents against the **original requirements** before implementation starts. |
-| **Developer** | `edit: allow`, `bash: allow` | Production code, tests, config (staged — orchestrator commits) | Never touches `review.md` or `progress.md`. Implements and validates per repo. |
+| **Developer** | `edit: allow`, `bash: allow` | Production code, tests, config (staged — orchestrator commits) | Never touches `review.md` or `progress.md`. Implements and validates per repo or per phase. Used for large items — on small ones the orchestrator writes the code. |
 | **Code Reviewer** | `edit: deny`, `bash: allow` | Review findings (P0/P1/P2 + verdict) | Never touches source code. Two modes: per-repo staged, cross-repo. |
 | **Debugger** | `edit: allow`, `bash: allow` | Root-cause analysis, fix spec, temporary debug instrumentation | Never commits; never touches `plan.md` or the tracking docs. At most one uncommitted candidate fix left in the tree; Developer implements and ships. |
 
@@ -97,13 +97,16 @@ them pasted into briefs.
 
 The orchestrator also handles:
 - Gathering external context (Jira, Confluence, Figma, GitHub)
-- Presenting repo/branch proposals to the user for confirmation
+- Presenting the scope and the open questions to the user in one message
+  (propose), and the repo / branch / git table before implementing (apply —
+  it waits for an answer only when something needs a decision)
 - Running the **Plan Review Gate** in `fullstack-propose`: delegating to
   Plan Reviewer, appending findings to `review.md` as
   `## Plan Review — Round <N>`, and routing P0/P1 findings back to Planner
 - Branch management across repos
 - PR creation (when `github_repos=true`)
-- Updating `progress.md` and the `review.md` header
+- Updating `progress.md`, `review.md`, and `plan.md` §Summary — the only
+  place the item's status is written
 
 > **Note**: The legacy Fresh / Reference / Iteration / Follow-up / Resume
 > mode router was removed in the explore/propose/apply/archive refactor.
@@ -147,23 +150,26 @@ sequenceDiagram
 
     Orch->>Orch: Write analysis.md, plan.md<br/>Write progress.md, review.md header<br/>Run Mermaid Compatibility Gate
 
-    Note over Orch,PR: Plan Review Gate (propose) — max 2 revision rounds
-    loop Until PASS / PASS_WITH_RISKS / NEEDS_USER_DECISION / round cap
+    Note over Orch,PR: Plan Review Gate (propose) — round 1 always runs
+    loop Again only after a P0, a user decision,<br/>or a changed contract / criterion
         Orch->>PR: Delegate: audit the written documents<br/>against the original requirements
         PR-->>Orch: Coverage matrix + findings + verdict
         Orch->>Orch: Append to review.md<br/>as ## Plan Review — Round N
         alt NEEDS_FIXES
             Orch->>Planner: Delegate: resolve P0/P1<br/>or reject with a written reason
             Planner-->>Orch: Revises sections in place, returns notes
-            Orch->>Orch: Rewrite affected sections only<br/>Re-run affected gates
+            Orch->>Orch: Write how each finding ended<br/>Re-run affected gates
         else NEEDS_USER_DECISION
             Orch->>User: Ask the open decisions
             User->>Orch: Decisions
         end
     end
 
-    Orch->>User: Confirm repos, branches, dependency order
-    User->>Orch: Confirmed
+    Orch->>User: Show repos, branches, git state, waves
+    opt Something needs a decision
+        Orch->>User: Ask everything in one prompt
+        User->>Orch: Answers
+    end
 
     Note over Orch: Step 4 — Branch management
     Orch->>Orch: Create branches in each affected repo
@@ -175,11 +181,11 @@ sequenceDiagram
         Dev-->>Orch: Summary, test results, commit message
         Orch->>Orch: Write to progress.md
 
-        Orch->>Rev: Delegate: per-repo staged review
+        Orch->>Rev: Delegate: per-repo staged review<br/>(once, after the repo's last phase)
         Rev-->>Orch: Findings (P0/P1/P2) + verdict
         Orch->>Orch: Append to review.md
 
-        alt NEEDS_FIXES (max 3 rounds)
+        alt NEEDS_FIXES (max 2 rounds at low risk, 3 at high)
             Orch->>Dev: Delegate: fix P0/P1 items
             Dev-->>Orch: Fixes applied
             Orch->>Rev: Delegate: re-review
@@ -205,7 +211,7 @@ sequenceDiagram
     Orch->>Orch: Push branches, create PRs via github-pr-create
 
     Note over Orch: Step 9 — Finalize
-    Orch->>Orch: Review completion gate<br/>Four-file consistency gate<br/>Mermaid gate<br/>Update statuses, push, commit docs
+    Orch->>Orch: Review completion gate<br/>Four-file consistency gate<br/>Mermaid gate<br/>Rewrite plan.md Summary, push, commit docs
     Orch->>User: Summary of completed work
 ```
 
@@ -220,12 +226,13 @@ flowchart TD
     C -- "tests fail" --> B
     D --> E{Code Reviewer verdict}
     E -- PASS --> F[Orchestrator: commit<br/>update progress.md<br/>graphify update]
-    E -- NEEDS_FIXES --> G{Round < 3?}
-    G -- yes --> H[Delegate to developer:<br/>fix P0/P1 only]
-    H --> B
-    G -- no --> I[Commit with residual issues noted]
+    E -- NEEDS_FIXES --> G{Only P1s, each fix<br/>proven by tests?}
+    G -- yes --> F
+    G -- no --> H{Round cap reached?}
+    H -- no --> L[Delegate to a fresh developer:<br/>fix P0/P1 only]
+    L --> B
+    H -- yes --> I[Take it to the user —<br/>a P0 never ships as a risk]
     F --> J{More repos?}
-    I --> J
     J -- yes --> A
     J -- no --> K[Cross-repo review]
 ```
@@ -267,8 +274,8 @@ no more, no less. This keeps subagent context windows small and focused.
 |----------|-----------------|------------------|
 | **Planner** | User requirements, workspace AGENTS.md repo table, gathered external context (Jira/Confluence/Figma) | Spike docs, prior work analysis |
 | **Plan Reviewer** | The **original requirements** as an artifact of record — `analysis.md` §Original Requirements / §需求原文, one `REQ<n>` id per ask in the user's own words (never the orchestrator's summary), `analysis.md` + `plan.md` as written to disk, workspace AGENTS.md repo table, round number and what changed since the last round | Repo `AGENTS.md`/`README.md`, predecessor work-item contracts, graphify results (graphify is optional; a round records `used / skipped: <reason> / n/a`) |
-| **Developer** | `plan.md`, `analysis.md`, repo AGENTS.md, repo README.md, branch name | Graphify query results, prior implementation notes |
-| **Code Reviewer** | `plan.md`, `analysis.md`, `progress.md`, diffs or staged changes | Repo conventions, predecessor contracts (Follow-up mode) |
+| **Developer** | Its slice of the plan: the repo's (or phase's) tasks, the Success Criteria they prove, the relevant `analysis.md` sections, the frozen contracts, branch name | Graphify query results, the previous phase's summary |
+| **Code Reviewer** | The same slice, the developer's summary and test result, the work-directory path; it runs the diff itself. Round 2+: only the previous round's output with each outcome, the Evidence table, and what changed | Repo conventions, predecessor contracts (successor items) |
 | **Debugger** | Error logs, stack traces, reproduction steps, affected repo context | Related bug reports, prior fix attempts |
 
 ### What to expect back
@@ -455,6 +462,31 @@ Existing work items continue to work with the new orchestration model.
 ---
 
 ## Changelog
+
+### 2026-12-15 — v1.6: size and risk are judged separately
+
+- **Who writes follows size, how deep reviews go follows risk.** One
+  switch (lean / full) decided both, so a handful of files with one new
+  contract paid for a planner, developers, and three-round loops. Small
+  items (at most 2 repos, about 15 production files) are written by the
+  orchestrator at any risk
+- **One code review per repo**, after its last phase, instead of one per
+  phase; a high-risk phase (a frozen contract, a data migration, auth)
+  keeps its own, and a very large diff is split among parallel reviewers
+- **A review round is closed by outcomes**: every P0/P1 ends in `Fixed`,
+  `Rejected`, or (P1 only) `Risk` on its own line. A second plan-review
+  round runs only after a P0, a user decision, or a changed contract or
+  criterion
+- **The status has one home**, `plan.md` §Summary. The `review.md` status
+  overview and final verdict, the Document Sync and Repo Skills lines, and
+  the open-task lists in `progress.md` are gone, with the `plan_lint`
+  checks that policed them. `--code-map` compares the Code Map with git
+  instead
+- Reviewers return what is recorded above a `---` and everything else
+  (P2 notes, verified and unverified claims) below it, so the file every
+  later agent reads stays short
+- The background and the measurements are in
+  [LIGHTWEIGHT-ROADMAP](LIGHTWEIGHT-ROADMAP.md), Round 6
 
 ### 2026-10-12 — v1.5: the sync guard covers what it declares, and says so
 

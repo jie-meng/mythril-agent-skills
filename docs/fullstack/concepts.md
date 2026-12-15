@@ -31,9 +31,9 @@ Every work item lives in its own directory under the docs repo's
 ```text
 <docs-dir>/changes/feat/<work-name>/
 ├── analysis.md    # technical thinking — why and how (spike findings too)
-├── plan.md        # requirements, repos, tasks, Success Criteria
+├── plan.md        # Summary (current status), repos, tasks, Success Criteria
 ├── progress.md    # what happened, when (dated log)
-└── review.md      # review findings, Evidence table, verdict
+└── review.md      # Evidence table, review findings and how each ended
 ```
 
 **The four-file invariant**: all four documents are created by propose and
@@ -42,7 +42,7 @@ maintained through apply. `analysis.md` is the foundation — it captures
 
 ```text
 analysis.md ──► plan.md ──► progress.md ──► review.md
-   (why)          (what)        (status)       (quality)
+   (why)          (what)        (history)      (quality)
 ```
 
 A change to an upstream document propagates to the downstream ones. A
@@ -98,10 +98,33 @@ though — pointing at an existing plan and asking for a review re-runs the
 gate alone (round N+1, scoped to what changed since the last round).
 
 A plan may be handed to apply only when every criterion in propose's
-exit-criteria checklist holds — no unresolved P0/P1, every requirement
-mapped to a criterion and a task, every frozen contract complete, every
-"existing" path verified to exist, and no unanswered
-`NEEDS_USER_DECISION`.
+exit-criteria checklist holds — no open P0, an outcome on every P1 (fixed,
+rejected with a reason, or kept as a risk), every requirement mapped to a
+criterion and a task, every frozen contract complete, every "existing" path
+verified to exist, and no unanswered `NEEDS_USER_DECISION`.
+
+### Size and risk — judged separately
+
+A planned item's tier has two parts, because they answer different
+questions:
+
+| Part | Values | Decides |
+|------|--------|---------|
+| **Size** | small (at most 2 repos and about 15 production files) / large | Who writes: the main agent, which already holds the context, or the planner and developer subagents |
+| **Risk** | low / high (a cross-repo contract, persisted data or a migration, an external API, auth or security, an architectural refactor, a spike) | How many review rounds may run, and whether a phase is reviewed on its own |
+
+They used to be one switch: any contract or second repo meant the full
+multi-agent process, even for a handful of files. Nothing is skipped in
+either direction — every item keeps its independent plan review, one
+independent code review per repo, and every gate. The conditions live in
+`fullstack-propose`'s and `fullstack-apply`'s `SKILL.md`.
+
+### One place for the status
+
+The item's current status is one line: `**Status**` in `plan.md` §Summary.
+`progress.md` says what happened and when, `review.md` what was checked and
+how each finding ended; neither repeats the status. Copies of it drifted —
+the same reason there is no lifecycle field.
 
 ### Two layers of checking, and why both exist
 
@@ -112,7 +135,7 @@ uses both:
 | Layer | Cost | Catches | Misses |
 |-------|------|---------|--------|
 | Independent review (`plan-reviewer`, `code-reviewer`) | model tokens, per round | Inventions, missing contracts, untestable criteria, dropped requirements | Anything it does not think to open |
-| `plan_lint.py` | free, instant, deterministic | Errors (block): Success Criteria ↔ Evidence drift, an unclosed review round, broken round numbering, dead task references, a missing Code Map. Warnings (fix, do not block): a code round with no Document Sync line, a stale summary, an unrecorded repo-skill index | Everything semantic |
+| `plan_lint.py` | free, instant, deterministic | Errors (block): Success Criteria ↔ Evidence drift, an unclosed review round, broken round numbering, dead task references, a missing Code Map. Warnings (fix, do not block): a Summary status left behind, unresolved `TBD` markers, more than five P2s in a round | Everything semantic |
 
 `plan_lint.py` exists because the review layer alone demonstrably leaked:
 a real work item ended a round in `NEEDS_FIXES`, applied the revisions,
@@ -130,7 +153,6 @@ whole lifecycle — plan stage and code stage — under one shape:
 ## 方案审查 — 第 N 轮              # propose (plan stage)
 ## 代码审查 — <repo> — 第 N 轮     # apply (code stage)
 ## 跨仓库一致性审查                 # apply (multi-repo)
-## 最终结论                        # closing verdict
 ```
 
 Headings carry the artifact prefix so the two round series never collide;

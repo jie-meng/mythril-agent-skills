@@ -18,7 +18,7 @@ follows [Continuing the work](#continuing-the-work).
 
 ## Current state
 
-*Updated 2026-11-29, after Round 5. Update this section in place at the
+*Updated 2026-12-15, after Round 6. Update this section in place at the
 end of every round. Everything below [History](#history) is append-only.*
 
 **Round status**
@@ -28,31 +28,45 @@ end of every round. Everything below [History](#history) is append-only.*
 | Round 1 — slim the steps | Committed (`83fd454`) |
 | Round 2 — quick-fix path | Committed (`381152f`) |
 | Round 3 — family-wide review fixes | Implemented in the working tree and validated (pytest 1322 passed, descriptions ≤ 1024, shared assets and marketplaces in sync, `fullstack-init` rehearsed on a copy of a real workspace); committed 2026-11-24 as five `[fullstack-*]` / `[plan_lint]` / `[docs]` commits. Quick fix not yet exercised on a real change |
-| Round 4 — context budget for full-tier items | Implemented in the working tree and validated (pytest 1496 passed, descriptions ≤ 1024, shared assets in sync); not yet committed, not yet exercised on a real item |
-| Round 5 — express work items replace the record-less quick fix | Implemented in the working tree and validated (pytest, descriptions ≤ 1024, shared assets and marketplaces in sync); not yet exercised on a real change |
+| Round 4 — context budget for full-tier items | Committed 2026-11-28 |
+| Round 5 — express work items replace the record-less quick fix | Committed 2026-11-29, extended until 2026-12-02 (commit target, several repos); in regular use |
+| Round 6 — fewer rounds, size and risk apart, one status | Implemented in the working tree and validated (pytest 2378 passed, descriptions ≤ 1024, shared assets and marketplaces in sync); **not yet run on a real item**, savings not measured |
 
 **How a change is routed today**
 
 | Path | When | What runs | Documents |
 |---|---|---|---|
-| **Express** (`fullstack-express`) | A bug root-caused with evidence, or a specified small feature / refactor; any number of repos; no contract / schema / external-API change; light (~≤5 production files, ~≤150 lines per repo; one review reads it all); no active owner (an archived owner does not block) | Confirm once (and choose: record — recommended — or traceless) → plan half of the record → branch → implement (+ regression test) → 1 independent code review → commit / PR → finish the record → **pending acceptance** → user accepts → `fullstack-archive` | One `record.md`: requirements, root cause / current state, approach + diagram, criteria, Code Map, verification, change log, acceptance. Traceless (user's choice): none — the commit message is the record |
-| **Lean** (propose → apply) | One repo, no cross-repo contract, no data / schema / migration, no external API | Orchestrator writes plan → plan review (1 pass + ≤1 confirmation) → orchestrator writes code → code review (1 + ≤1) | Four documents |
-| **Full** (propose → apply) | Everything else, and deep (spike) mode | Planner → plan review loop (≤3) → developer per repo in waves → per-repo code review (≤3) → cross-repo review | Four documents |
-| **Follow-up** on an active item | Feedback, log, manual-test finding, new REQ mid-implementation | Lean loop (one repo) or wave loop (several repos / contract change). **Never a new plan review** | Only the invalidated docs, plus a compact review round and a one-line Document Sync |
+| **Express** (`fullstack-express`) | A bug root-caused with evidence, or a specified small feature / refactor; any number of repos; no contract / schema / external-API change; light (about 10 production files and 300 changed production lines in all; one review reads it all); no active owner (an archived owner does not block) | Confirm once (record — recommended — or traceless; the commit target only while `express_commit_target` is not set) → plan half of the record → branch → implement (+ regression test) → 1 independent code review → commit / PR → finish the record → **pending acceptance** → user accepts → `fullstack-archive` | One `record.md`: requirements, root cause / current state, approach + diagram, criteria, Code Map, verification, change log, acceptance. Traceless (user's choice): none — the commit message is the record |
+| **Planned** (propose → apply) | Everything else, and deep (spike) mode | One message with scope and open questions → plan → plan review (round 1 always) → code → one code review per repo → cross-repo review when there are several repos. *Who writes* and *how many rounds* follow the tier below | Four documents |
+| **Follow-up** on an active item | Feedback, log, manual-test finding, new REQ mid-implementation | The same loop at the fix's own size and risk. **Never a new plan review** | Only the invalidated docs, plus a compact review round |
 
-**Full-tier agents are short-lived (Round 4):** one developer per phase
+**The tier of a planned item (Round 6)** has two parts, judged separately:
+
+| Part | Values | Decides |
+|---|---|---|
+| Size | small: at most 2 repos and about 15 production files; large: anything bigger | Small: the orchestrator writes the plan and the code. Large: planner, then one developer per repo or phase |
+| Risk | high: a cross-repo contract, persisted data / schema / migration, an external API, auth or security, an architectural refactor, a spike; low: none of them | Plan review at most 2 rounds (low) or 3 (high); code review per repo at most 2 or 3; a high-risk phase is reviewed on its own |
+
+**Agents are short-lived (Round 4):** one developer per phase
 of a large repo slice; every fix round goes to a fresh developer on a
 findings-only brief, never a resumed one; developers read their brief, not
-the whole plan; risks live only in `plan.md`; `review.md` keeps a reviewer's
-Verified list as one line.
+the whole plan; risks live only in `plan.md`.
+
+**A review round is closed by outcomes (Round 6):** every P0/P1 says on its
+own line how it ended — `Fixed`, `Rejected`, or, for a P1 only, `Risk`. A
+P0 always gets another round.
+
+**The status has one home (Round 6):** `plan.md` §Summary. `progress.md` is
+a log and `review.md` a record of checks; neither repeats it.
 
 **Rules in force across all paths:** an independent code review before
 every commit; the smallest change that meets the requirements (hardening
 becomes a follow-up candidate); reviewers do not audit bookkeeping
 wording; the debugger is skipped when the session already holds the
 root-cause evidence. `plan_lint` blocks only on broken chains (criteria ↔
-evidence, Code Map, task ids, round closure); writing-format checks
-(Document Sync line, summary freshness, repo-skills line) are warnings.
+evidence, Code Map, task ids, round closure); a summary status left behind
+is a warning. `plan_lint --code-map` compares the Code Map with git, so no
+reviewer looks for missing rows.
 
 **Workspace files:** `fullstack-init` refreshes three-way against a
 baseline of what it generated last time. Template updates reach untouched
@@ -68,14 +82,15 @@ in `fullstack.json`.
 | Express conditions and steps (**canonical** — "When Express Applies"; other places summarize and point here) | `mythril_agent_skills/skills/fullstack-express/SKILL.md` |
 | Express record gate and work-kind detector (express / full / conflict) | `mythril_agent_skills/shared/express/record_lint.py` (canonical; bundled into express and archive) |
 | Express done gate with user acceptance | `mythril_agent_skills/skills/fullstack-archive/SKILL.md` (Two Kinds, 2a-express) |
-| Rule consistency guard (express and lean-tier terms in every place that states them; express lifecycle; Round 4 context-budget rules) | `tests/test_fullstack_rule_consistency.py` |
-| Context budget: developer per phase, fresh developer per fix round, start-clean advice | `mythril_agent_skills/skills/fullstack-apply/SKILL.md` (Step 1, Full tier "Context budget", 4b–4d) |
+| Rule consistency guard (express terms in every place that states them; identical tier conditions in propose and apply; express lifecycle; context-budget rules; retired records stay retired) | `tests/test_fullstack_rule_consistency.py` |
+| Context budget: developer per phase, fresh developer per fix round, start-clean advice | `mythril_agent_skills/skills/fullstack-apply/SKILL.md` (Step 1), `references/developer-loop.md` ("Context budget", 4a–4d) |
 | Developer reading scope, evidence tests on the real path, differential checks for ports | `mythril_agent_skills/skills/fullstack-init/agents/developer.md` |
 | Mechanism verification in planning and plan review | `fullstack-init/agents/planner.md`, `plan-reviewer.md`; `fullstack-propose/SKILL.md` 4c |
 | Workspace `AGENTS.md` rules, incl. Docs-Code Lockstep routing (active planned owner / active express owner / express / work item) | `mythril_agent_skills/skills/fullstack-init/scripts/workspace_init.py` (`generate_agents_md`) |
 | Three-way workspace refresh | `mythril_agent_skills/skills/fullstack-init/scripts/workspace_init.py` (`three_way`, `merge_agents_md_report`, `install_agents`, `bootstrap_workspace`) |
-| Express routing, escalation fold of `record.md`, tier table, debugger skip, smallest-change rule | `mythril_agent_skills/skills/fullstack-propose/SKILL.md` (How this skill works, Step 3, 4b, 4c) |
-| Apply entry points, lean loop, wave loop | `mythril_agent_skills/skills/fullstack-apply/SKILL.md` (Step 1, Step 4) |
+| Express routing, escalation fold of `record.md`, tier tables, the one scope-and-questions message, when a second plan-review round runs, debugger skip, smallest-change rule | `mythril_agent_skills/skills/fullstack-propose/SKILL.md` (How this skill works, Step 3, 4b, 4c, 4.5 "Depth") |
+| Apply entry points, tier tables, small-item loop, when a review is closed, high-risk phases and very large diffs | `mythril_agent_skills/skills/fullstack-apply/SKILL.md` (Step 1, Step 4) |
+| Large items: developer briefs, parallel repos, fix rounds | `mythril_agent_skills/skills/fullstack-apply/references/developer-loop.md` |
 | Follow-up loop, no plan re-review, compact rounds | `mythril_agent_skills/skills/fullstack-apply/references/follow-up.md` |
 | Plan-review round caps and briefs | `mythril_agent_skills/skills/fullstack-propose/references/plan-review-rounds.md` |
 | Reviewer and planner behavior (copied into workspaces by `fullstack-init`) | `mythril_agent_skills/skills/fullstack-init/agents/{plan-reviewer,planner,code-reviewer,debugger,developer}.md` |
@@ -83,9 +98,8 @@ in `fullstack.json`.
 | Document templates | `mythril_agent_skills/shared/plan/document-templates.md`, `review-formats.md` (canonical; split per part and language) |
 | Next-step recommendations, capturing findings as issues | `mythril_agent_skills/skills/fullstack-explore/SKILL.md` (Step 7) |
 
-**Known caveat:** a workspace picks up Rounds 2–3 (agent rules, the new
-Lockstep routing, the three-way baseline) only after `fullstack-init` is
-re-run there. The first re-run lists sections that differ from the
+**Known caveat:** a workspace picks up a round's agent rules and Lockstep
+table only after `fullstack-init` is re-run there. The first re-run lists sections that differ from the
 template under `Review once`; merge them from `.agents/init-pending/`.
 
 ## Continuing the work
@@ -449,27 +463,102 @@ the quick fix had.
 routing and code-reviewer rule) and `skills-setup` to install
 `fullstack-express`.
 
+### Round 6 — fewer rounds, size and risk apart, one status (2026-12-15)
+
+**Trigger.** Not one heavy run but the accumulated history: session logs
+and the archived items of three workspaces. The question was which steps
+still earn their cost now that models are stronger.
+
+**Measures**
+
+| Measure | Value |
+|---|---|
+| Average tokens per run | propose 31M (full) / 9.5M (lean); apply 67M / 24M; express 14M |
+| `plan_lint` runs | 750, of which 136 failed; 38 of those failed by design — before the first plan review, or right after a rejection |
+| Plan-review round 2, after a round 1 with only P1s | 36 items: no P0, a new P1 in 8 |
+| Plan-review round 2, after a round 1 with a P0 | found more in 52% |
+| Code-review P0/P1 that were a missing Code Map row or a stale document | about 36% |
+| Code Maps that list every file the item committed | 84 of 214 |
+| Requests one code reviewer makes | level off near 21 above ~350 changed lines, however large the diff |
+| Full-tier items within 15 production files and 2 repos | 20 of 42 |
+| Mermaid lint failures | 10% without reading `MERMAID-RULES.md` first, 22% after reading it |
+| Express: "where to commit?" | 7 answers, all the default branch |
+| Express: reviews ending in `NEEDS_FIXES`, per item | 0.7 (up to 5 files), 1.0 (6–10), 2.4 (11 or more) |
+
+**Changes**
+
+- **Gate timing.** `plan_lint --stage pre-review` leaves out what only the
+  coming round can supply, so a first review no longer starts with a
+  guaranteed failure.
+- **One code review per repo**, after its last phase, instead of one per
+  phase. A high-risk phase keeps its own review, because later phases build
+  on it. A diff over ~800 production lines is split among 2–4 parallel
+  reviewers and recorded as one round.
+- **A second plan-review round is conditional:** after a P0, after a user
+  decision, or when a fix changed a contract, a criterion, or the repo list.
+- **Rounds close by outcomes** written on each finding's own line, for
+  planned items and express alike. The separate closure record is gone
+  (older ones are still accepted).
+- **The Code Map is checked by a script** — `plan_lint --code-map <repo>`
+  compares it with git before each review and at the end.
+- **Size and risk are judged apart.** Size decides who writes, risk how deep
+  the reviews go. `full-tier.md` became `developer-loop.md`.
+- **One status.** `plan.md` §Summary. Gone: the `review.md` status overview,
+  final verdict, commit tables, and the reviewer's P2 and verified lists;
+  the Document Sync and Repo Skills lines with `plan_lint` checks 10, 13,
+  and 14; the open-task and blocker lists in `progress.md`.
+- **Fewer stops.** Propose confirms the scope and asks its questions in one
+  message. Apply shows its table and starts when every repo is `READY` and
+  matches the plan.
+- **Express:** a saved `express_commit_target` is used, not asked about; init
+  no longer saves a target nobody chose; the light guide went from ~5 files
+  to ~10 files / ~300 lines for all repos together; `SKILL.md` went from
+  31 KB to 22 KB, with the acceptance loop in `references/`.
+- **Diagrams:** three drawing rules plus the lint replace reading
+  `MERMAID-RULES.md` up front.
+
+**Kept on purpose:** the three independent reviews (plan, per-repo code,
+cross-repo); requirements verbatim under `REQ` ids; `SC` ids with one
+Evidence row each; frozen contracts; the Code Map; `compute_waves.py` and
+`git_preflight.py`; a planner and a fresh developer per phase for large
+items; apply in a fresh session.
+
+**Older items keep working.** `lean` reads as small and low risk, `full` as
+large and high risk, and the retired sections are ignored. Over 401 real
+planned items the result of `plan_lint` changed for one, correctly: it had
+been archived with a P0 closed as a known risk.
+
+**Not measured.** The expected savings are derived from the history above;
+no item has run on the new rules yet. Replay three or four archived plans
+and compare the findings with the P0/P1 recorded at the time before relying
+on the lighter rounds.
+
+**Rollout note.** Run `skills-setup`, then re-run `fullstack-init` in each
+workspace (all five agent files, the Lockstep table, the README).
+
 ---
 
 ## Open items
 
 Candidates for the next round, roughly in order of expected payoff:
 
-1. **Measure Round 4 on a real full-tier item.** Record the per-agent
-   token table from Round 4 again. Expected: the developer's average
-   context well under 150K, fix rounds near 2M each. If a phase-sized
-   developer still passes ~250K, phases are too coarse; tighten the
-   planner's sizing guidance.
-2. **Code Map by script.** The planner predicts a full Code Map, and the
-   orchestrator later hand-patches it (13 rows in the Round 4 run). A
-   `plan_lint` mode that merges `git show --name-only` over a round's
-   commits into the table would remove both LLM passes; the planner would
-   then list only the files the design depends on.
-3. **Lean-tier plan review.** For a lean item whose requirements are
+1. **Measure Round 6.** First replay 3–4 archived plans (see Round 6), then
+   record the per-agent token table from Round 4 on a real item of each
+   kind: small with high risk, and large. Watch for a P0/P1 that surfaces
+   in the cross-repo review or in the user's testing and that a per-phase
+   review or a second plan-review round would have caught — that is the
+   signal to tighten a condition again. If a phase-sized developer still
+   passes ~250K of context, phases are too coarse.
+2. **Let the script write the Code Map.** `plan_lint --code-map` names the
+   missing rows, and the orchestrator still writes them. A mode that adds
+   the path rows itself would leave only the symbols and the description to
+   the model; the planner would then list only the files the design depends
+   on.
+3. **Plan review of small, low-risk items.** When the requirements are
    unambiguous, the independent plan review mostly re-checks what the code
-   review will check. Measure how often lean plan reviews raise a P0/P1
-   that the code review would not have caught. If that is rare, make the
-   lean plan review opt-in.
+   review will check. Measure how often it raises a P0/P1 that the code
+   review would not have caught. If that is rare, make it opt-in for these
+   items.
 4. **Stale workspaces.** Re-running `fullstack-init` is now safe, but
    nothing tells the user it is due. Record a template digest in the
    baseline, and have `check_workspace.py` (or the init skill itself)
@@ -477,22 +566,18 @@ Candidates for the next round, roughly in order of expected payoff:
    change something.
 5. **`plan_lint` prose-matching.** Round 5 gave the lighter work-item
    shape its own small linter and taught archive and `--find` about it.
-   `plan_lint` itself still carries ~1600 lines of prose-matching for the
-   four-document layout; Round 3 only lowered format checks to warnings.
-6. **Confirmation stops.** Propose Step 3 and apply Step 2 each stop for
-   confirmation. When apply follows directly from an approved propose in
-   the same session with an unchanged repo list, the second stop could be
-   skipped.
-7. **Express calibration.** The "small" guide (~5 production files,
-   ~150 lines) and the 40–80 line record target are first guesses.
-   Revisit them after a handful of real express items: escalations
-   mid-way mean the guide is too loose, planned items that could have been
-   express mean it is too tight, and records that grow past ~100 lines
-   mean the template asks for too much.
-8. **Retire `fullstack-docs-migration`.** It is a one-time migrator from
+   `plan_lint` itself still carries ~1800 lines, most of them
+   prose-matching for the four-document layout. Round 6 removed three
+   format checks and added the Code Map comparison.
+6. **Express calibration.** The light guide (~10 production files, ~300
+   lines) rests on 28 reviewed items, with few between 200 and 800 lines.
+   Revisit it after more of them: escalations mid-way or third review rounds
+   mean the guide is too loose, planned items that could have been express
+   mean it is too tight.
+7. **Retire `fullstack-docs-migration`.** It is a one-time migrator from
    the pre-`changes/` layout. Once no workspace on the old layout remains,
    mark it deprecated and later remove it, so it stops costing upkeep.
-9. **Remaining prose duplication.** The consistency test pins key terms
+8. **Remaining prose duplication.** The consistency test pins key terms
    only. The document-update table still appears in the workspace
    `AGENTS.md` and in `follow-up.md`; if it drifts again, generate one from
    the other.
@@ -503,6 +588,6 @@ Before calling a round done, run it on a real item. Record the result in
 that round's entry using the same measures as Round 2's table: first-diff
 size, document size, review rounds by kind, confirmation stops, time to
 the first code, and which review findings were real defects versus
-bookkeeping — plus, for full-tier items, the per-agent token table
+bookkeeping — plus, for large items, the per-agent token table
 from Round 4 (calls, input, cache-read share, average and peak context). A slimming change is a regression if it
 removes a check that caught a real defect in the previous measurement.
