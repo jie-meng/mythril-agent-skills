@@ -1,0 +1,175 @@
+mythril_agent_skills/skills/fullstack-express/scripts/plan_lint.py
+  s_5bb123ce6245d3::t_298ef3a67d7efe 68-71,83-94,105-114,227-233,244,1304,1314-1335
+  s_5bb123ce6245d3::t_288d6d454d6995 1362-1367,1392-1396,1400-1401
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 16-25,127-145,148,150-151,161-166,178-179,192,256-257,265-281,297-302,483-517,519-523,525-539,543-600,892-893,895-896,899,914,918-920,924-925,1019,1021-1026,1029-1030,1061-1063,1065,1067-1069,1074-1075,1139,1200,1407-1550,1723-1740,1790-1791,1800-1803
+mythril_agent_skills/skills/fullstack-init/agents/code-reviewer.md
+  s_5bb123ce6245d3::t_ed407763f7f101 45-49,74-78,123,217-218
+  s_5bb123ce6245d3::t_57e2e3b5603eb6 20,57-58,165-167,170,172,178-181,189-191,205-206,219-221
+mythril_agent_skills/skills/fullstack-propose/references/template-review.en.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 8-10,14-17,28-32,36-39,46,63,72-76,123-124,128-131
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 83-85,88-90,93-97,141-143
+  s_5bb123ce6245d3::t_e521e4fccb0a90 77
+mythril_agent_skills/skills/fullstack-apply/references/cross-repo-review.md
+  s_5bb123ce6245d3::t_ed407763f7f101 47-49
+  s_5bb123ce6245d3::t_c5b4fb1571addf 42-45
+  s_5bb123ce6245d3::t_8cb66737ac1992 9
+mythril_agent_skills/skills/fullstack-propose/references/template-plan.en.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3,5-12,33,35,142-146
+  s_5bb123ce6245d3::t_2333ed97a154fa 147
+mythril_agent_skills/skills/fullstack-apply/references/developer-loop.md
+  s_5bb123ce6245d3::t_c5b4fb1571addf 1,3-6,9-12,27,38-39,70-77,82-86,92-93
+  s_5bb123ce6245d3::t_bee0ec56cb5847 78-79,87-88
+mythril_agent_skills/skills/fullstack-propose/scripts/plan_lint.py
+  s_5bb123ce6245d3::t_298ef3a67d7efe 68-71,83-94,105-114,227-233,244,1304,1314-1335
+  s_5bb123ce6245d3::t_288d6d454d6995 1362-1367,1392-1396,1400-1401
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 16-25,127-145,148,150-151,161-166,178-179,192,256-257,265-281,297-302,483-517,519-523,525-539,543-600,892-893,895-896,899,914,918-920,924-925,1019,1021-1026,1029-1030,1061-1063,1065,1067-1069,1074-1075,1139,1200,1407-1550,1723-1740,1790-1791,1800-1803
+mythril_agent_skills/skills/fullstack-apply/references/template-progress.zh.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3-10,20,24-25
+mythril_agent_skills/shared/plan/review-formats.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3-4,11,13-19,22-27,30-36,38-42,44,48,50,52-53,55,57,74,76,78-79,81,83,96-99,101,103-107,109-110,113-133,135,159-169,171,173-174,180,184,188,191-194,201,205,209,212-213
+mythril_agent_skills/skills/fullstack-propose/references/template-rules.zh.md
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 111,113-114,116-122,124,126-128,130-133
+mythril_agent_skills/skills/fullstack-propose/references/template-progress.en.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3-10,19,23-24
+mythril_agent_skills/skills/fullstack-propose/references/review-formats.zh.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3-4,11,13-19,22-27,30-36,38,40-42,45-46,48,50,52-53,55,57,69-72,74,76-88,90-98,111-121,123,125-126,132,136,140,143-144
+mythril_agent_skills/skills/fullstack-propose/references/template-analysis.zh.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 43-46,147-150
+mythril_agent_skills/skills/fullstack-propose/references/spike-mode.md
+  s_5bb123ce6245d3::t_5d8eaf395af8a3 4
+mythril_agent_skills/skills/fullstack-propose/references/template-review.zh.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 9-10,14-16,26-27,29,34-37,45,62,71-74,118-119,123-126
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 81-82,85-87,90-93,136-138
+  s_5bb123ce6245d3::t_9eab1736b5cbc8 75
+tests/test_plan_lint.py
+  s_5bb123ce6245d3::t_288d6d454d6995 901-910
+  s_5bb123ce6245d3::t_0db49232442cbd 1255-1256
+  s_5bb123ce6245d3::t_3cad38115fd492 5-6,621,625-626,629,633-645,649-650,652-658,660-664,666-669,671,673-676,678-679,1141,1227-1229,1234,1237,1239-1246,1248-1249,1251-1253,1258-1270,1272,1274-1280,1282-1283,1468,1500
+  s_5bb123ce6245d3::t_3240cc7b345e88 18-20,22,34-35,40,1254,1539-1661,1663-1788
+  s_5bb123ce6245d3::t_728061515a4bf8 1662
+  s_5bb123ce6245d3::t_c0691e5ff65d48 1257
+mythril_agent_skills/shared/plan/document-templates.md
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 1094-1096,1099-1101,1104-1108,1154-1155,1158-1160,1163-1166,1210-1212,1234,1236-1237,1239-1245,1247,1249-1251,1253-1256
+  s_5bb123ce6245d3::t_ca9866f66872e8 1039
+  s_5bb123ce6245d3::t_4468548a0983cc 137,139-146,168,170,277-282,305,307,400-402,420-427,437,441-442,455,459-460,527-532,644-647,751-756,884-887,994-996,1000-1003,1020-1021,1025-1027,1036,1038,1041,1046-1049,1057,1074,1083-1088,1118,1135,1144-1147,1192-1193,1197-1200
+  s_5bb123ce6245d3::t_d7ef2d583a64d5 1148
+mythril_agent_skills/skills/fullstack-init/agents/planner.md
+  s_5bb123ce6245d3::t_ed407763f7f101 38-42
+  s_5bb123ce6245d3::t_57e2e3b5603eb6 3
+mythril_agent_skills/skills/fullstack-apply/references/template-progress.en.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3-10,19,23-24
+mythril_agent_skills/skills/fullstack-propose/references/template-rules.en.md
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 111,113-114,116-122,124,126-128,130-133
+mythril_agent_skills/skills/fullstack-propose/references/plan-review-rounds.md
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 1,3-5,7,9,11-13,15-19,25-43,45-49
+  s_5bb123ce6245d3::t_5d8eaf395af8a3 6,44
+mythril_agent_skills/skills/fullstack-propose/references/review-only.md
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 36-39
+tests/test_fullstack_rule_consistency.py
+  s_5bb123ce6245d3::t_fe37cef5112358 194
+  s_5bb123ce6245d3::t_c061fcfabeca55 4-6,8,144-145,147,149-183,191-193,195-222,227,235-236
+mythril_agent_skills/skills/fullstack-init/SKILL.md
+  s_5bb123ce6245d3::t_298ef3a67d7efe 244,299
+mythril_agent_skills/skills/fullstack-propose/SKILL.md
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 100,103,315-320,350,381-390,392-398,401,431-432,460
+  s_5bb123ce6245d3::t_bee0ec56cb5847 433-436
+  s_5bb123ce6245d3::t_c599bebc9c6bdb 490-493
+  s_5bb123ce6245d3::t_5d8eaf395af8a3 26,54-62,64-65,67-72,75-78,86,93,98,192,194-196,206,209-210,212-214,216-219,221-228,235-243,247,253-254,256-257,265,271,276,331-333,354-359,374-375,391,399-400,411,427-428,453
+mythril_agent_skills/skills/fullstack-apply/scripts/plan_lint.py
+  s_5bb123ce6245d3::t_298ef3a67d7efe 68-71,83-94,105-114,227-233,244,1304,1314-1335
+  s_5bb123ce6245d3::t_288d6d454d6995 1362-1367,1392-1396,1400-1401
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 16-25,127-145,148,150-151,161-166,178-179,192,256-257,265-281,297-302,483-517,519-523,525-539,543-600,892-893,895-896,899,914,918-920,924-925,1019,1021-1026,1029-1030,1061-1063,1065,1067-1069,1074-1075,1139,1200,1407-1550,1723-1740,1790-1791,1800-1803
+mythril_agent_skills/skills/fullstack-propose/references/template-plan.zh.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3,5-12,34,36,129-131
+mythril_agent_skills/skills/fullstack-init/scripts/workspace_init.py
+  s_5bb123ce6245d3::t_298ef3a67d7efe 611-613,648,662-663,1289-1291,1433-1435,1528-1529,1656-1658
+mythril_agent_skills/skills/fullstack-propose/references/template-analysis.en.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 43-48,154-159
+mythril_agent_skills/skills/fullstack-apply/references/template-plan.zh.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3,5-12,34,36,129-131
+mythril_agent_skills/skills/fullstack-apply/references/review-formats.zh.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3-4,11,13-19,22-27,30-36,38,40-42,45-46,48,50,52-53,55,57,69-72,74,76-88,90-98,111-121,123,125-126,132,136,140,143-144
+mythril_agent_skills/skills/fullstack-apply/SKILL.md
+  s_5bb123ce6245d3::t_57e2e3b5603eb6 315-317
+  s_5bb123ce6245d3::t_1a408778b6c531 375-379,423-425
+  s_5bb123ce6245d3::t_22258d502b90fc 28,43-51,53-54,71,144-154,158,186,201,204-209,221-224,226,269-273,275-276,305,307,309,311-314,320-322,325-349,368-371,389-390,395-399,414-415,433,472-473
+  s_5bb123ce6245d3::t_c599bebc9c6bdb 56-59,391-392,487-490
+  s_5bb123ce6245d3::t_ed407763f7f101 76,310,318,351-352,354-356,358-362,372-374,382,417-422
+  s_5bb123ce6245d3::t_bee0ec56cb5847 323-324,381,384-388
+  s_5bb123ce6245d3::t_48df4468f1f680 319,350,380,383
+mythril_agent_skills/skills/fullstack-propose/references/template-progress.zh.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3-10,20,24-25
+mythril_agent_skills/skills/fullstack-apply/references/template-rules.en.md
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 111,113-114,116-122,124,126-128,130-133
+mythril_agent_skills/shared/plan/plan_lint.py
+  s_5bb123ce6245d3::t_a780a919c56787 1407-1471,1474,1476-1480,1483-1488,1498-1504,1506,1509-1550,1723-1740,1790-1791,1800-1803
+  s_5bb123ce6245d3::t_3cad38115fd492 227-229,233,1317-1318
+  s_5bb123ce6245d3::t_288d6d454d6995 1362-1367,1392-1396,1400-1401
+  s_5bb123ce6245d3::t_ab7b9ad54c4193 1472-1473,1475,1481-1482,1489-1497,1505,1507-1508
+  s_5bb123ce6245d3::t_307525a9004145 68-71,83-94,105-114,230-232,244,1304,1314-1316,1319-1335
+  s_5bb123ce6245d3::t_b99169826784ed 21-25,256-257,265-275,277-278,280-281,297-302,483-517,519-523,525-539,543-600,892-893,895-896,899,914,918-920,924-925,1019,1021-1026,1029-1030,1061-1063,1065,1067-1069,1074-1075,1139,1200
+  s_5bb123ce6245d3::t_2ab64c68b44d7c 16-20,127-145,148,150-151,161-166,178-179,192,276,279
+mythril_agent_skills/skills/fullstack-apply/references/pr-creation.md
+  s_5bb123ce6245d3::t_355ef70cf0b6b8 43-44,47-49,52-54,59-61
+  s_5bb123ce6245d3::t_ed407763f7f101 11
+mythril_agent_skills/skills/fullstack-apply/references/template-review.en.md
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 83-85,88-90,93-97,141-143
+  s_5bb123ce6245d3::t_ca9866f66872e8 8-10,14-17,28-32,36-39,46,63,72-76,123-124,128-131
+  s_5bb123ce6245d3::t_758555f28c74cc 77
+mythril_agent_skills/skills/fullstack-init/agents/plan-reviewer.md
+  s_5bb123ce6245d3::t_57e2e3b5603eb6 30-31,97,144-145,210-213,218,251-264
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 43-45,174-175
+mythril_agent_skills/skills/fullstack-propose/references/interrogation.md
+  s_5bb123ce6245d3::t_5d8eaf395af8a3 3,9-10,54-56,58-59
+mythril_agent_skills/skills/fullstack-init/agents/developer.md
+  s_5bb123ce6245d3::t_57e2e3b5603eb6 3
+  s_5bb123ce6245d3::t_ed407763f7f101 62-64
+mythril_agent_skills/skills/fullstack-apply/references/review-formats.en.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3-4,11,13-19,22-27,30-36,38,40-42,44-45,47,49,51-52,54,56,69-72,74,76-83,85-88,90-98,111-121,123,125-126,131,135,139,142-144
+mythril_agent_skills/skills/fullstack-propose/references/review-formats.en.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3-4,11,13-19,22-27,30-36,38,40-42,44-45,47,49,51-52,54,56,69-72,74,76-83,85-88,90-98,111-121,123,125-126,131,135,139,142-144
+mythril_agent_skills/skills/fullstack-apply/references/follow-up.md
+  s_5bb123ce6245d3::t_c5b4fb1571addf 11-13,27-28,30-32,35-36,63-64,66,69-70,73,84-86
+  s_5bb123ce6245d3::t_8cb66737ac1992 14-15,26,87-89,93-96
+  s_5bb123ce6245d3::t_ed407763f7f101 62,68
+mythril_agent_skills/skills/fullstack-apply/references/template-analysis.en.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 43-48,154-159
+mythril_agent_skills/skills/fullstack-apply/references/template-review.zh.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 9-10,14-16,26-27,29,34-37,45,62,71-74,118-119,123-126
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 81-82,85-87,90-93,136-138
+  s_5bb123ce6245d3::t_508f811f09eb9b 75
+mythril_agent_skills/skills/fullstack-apply/references/template-plan.en.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 3,5-12,33,35,142-146
+  s_5bb123ce6245d3::t_8afb5342e2db7d 147
+tests/test_plan_templates_lint.py
+  s_5bb123ce6245d3::t_c061fcfabeca55 112-116
+  s_5bb123ce6245d3::t_fe37cef5112358 18-21,142-177
+  s_5bb123ce6245d3::t_288d6d454d6995 118-119,121,124-126,129,135-141
+  s_5bb123ce6245d3::t_52e8bcb9cd7385 117
+mythril_agent_skills/skills/fullstack-apply/references/template-rules.zh.md
+  s_5bb123ce6245d3::t_3df5a2745d9ec7 111,113-114,116-122,124,126-128,130-133
+mythril_agent_skills/skills/fullstack-explore/SKILL.md
+  s_5bb123ce6245d3::t_298ef3a67d7efe 97-100
+mythril_agent_skills/skills/fullstack-apply/references/no-vcs-repos.md
+  s_5bb123ce6245d3::t_ed407763f7f101 14-16
+  s_5bb123ce6245d3::t_8cb66737ac1992 17
+  s_5bb123ce6245d3::t_c5b4fb1571addf 21-24
+mythril_agent_skills/skills/fullstack-apply/references/template-analysis.zh.md
+  s_5bb123ce6245d3::t_ca9866f66872e8 43-46,147-150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "810964adfb8175e70ced49934fec28c0de8eecec",
+  "prompts": {},
+  "sessions": {
+    "s_5bb123ce6245d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e568d361-4d12-476c-9249-00148e888dd7",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
