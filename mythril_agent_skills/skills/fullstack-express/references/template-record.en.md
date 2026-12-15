@@ -16,13 +16,23 @@ Writing rules:
 - **Only what this change needs.** No background tutorials, no process log
   (subagent runs, gate output) — that stays in the session.
 - **A diagram someone can read at a glance.** One diagram, about 12 nodes
-  at most; nodes named after real functions / files; mark a changed node
-  in its label text (`"bar() — changed"`) when the diagram also shows
-  unchanged ones. No colors or styling (`classDef`, `:::`, `style`, a
-  theme) unless the user asks. Read `references/MERMAID-RULES.md` before
-  drawing.
-- **The Repositories table is the scope.** One row per repo the change touches — one repo or several, the record has the same shape. Rows in the order the repos are changed and committed (a callee before its caller). Branch, commit, and PR are per repo, so they live in this table, not the header. Every Code Map row is in a repo the table lists.
-  Commit and PR stay `pending` until Step 7; then Commit is the sha (several comma-separated; `—` for a repo without git) and PR the URL (`— (trunk)` when committed straight to the default branch, `— (skipped)` when no PR was created).
+  at most, named after real functions / files; `flowchart TB` unless the
+  chain is at most 4 nodes. Double-quote every label and `subgraph` title
+  that holds more than plain words, and break lines with `<br/>`, never
+  `\n`. No colors or styling (`classDef`, `:::`, `style`, a theme) unless
+  the user asks; mark a changed node in its label text
+  (`"bar() — changed"`) when the diagram also shows unchanged ones. Then run
+  `mermaid_lint.py`: its `ERROR:` lines say how to fix.
+- **The Repositories table is the scope.** One row per repo the change
+  touches, in the order they are changed and committed (a callee before its
+  caller); every Code Map row is in a repo it lists. Commit and PR stay
+  `pending` until Step 7; then Commit is the sha (several comma-separated;
+  `—` for a repo without git) and PR the URL (`— (trunk)` when committed
+  straight to the default branch, `— (skipped)` when no PR was created).
+- **Each P0 / P1 of a review round says how it ended**, on its own sub-line:
+  `**Fixed**: <what changed; the test that proves it>` or `**Rejected**:
+  <why>`. The verdict stays as the reviewer wrote it. Only the user can
+  leave a P1 open: `**Risk**: <their decision>`.
 - Title the second section by type: `fix` → `## Root Cause`;
   `feat` / `refactor` → `## Current State`.
 
@@ -90,7 +100,8 @@ why, in place of the block above:>
 
 **Tests**: `<test command>` → <passed | failed | unknown (no run command documented) | none>
 **Code Review**:
-- Round 1 (<YYYY-MM-DD>): <PASS | PASS_WITH_RISKS | NEEDS_FIXES> — <one line: what was checked, what was found>
+- Round 1 (<YYYY-MM-DD>): <PASS | PASS_WITH_RISKS | NEEDS_FIXES> — <one line: what was checked>
+  - [P1] <what was found — one line per P0 / P1, none → drop it> — **Fixed**: <what changed; the test that proves it>
 
 **Left open**: <issues outside the review's scope, optional follow-up hardening — or "—">
 
@@ -114,8 +125,5 @@ The `## User Acceptance` line:
   stays `Pending`, and a Change Log entry records the user's decision; the
   archive report says so plainly.
 
-Changes during acceptance (user feedback, a pasted log, PR comments): add
-a dated Change Log entry; when the Approach or the diagram is no longer
-true, **rewrite** them — never append a note that contradicts the body; a
-new ask becomes the next `REQ<n>` with its `SC<n>` and Verification row;
-the Code Review list gets the new round.
+Changes during acceptance (user feedback, a pasted log, PR comments) update
+the same record: see `acceptance-loop.md`.

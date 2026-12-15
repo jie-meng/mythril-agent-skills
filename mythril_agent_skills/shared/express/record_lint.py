@@ -2,10 +2,9 @@
 """Lint an express work item's `record.md`, or tell a work item's kind.
 
 An express work item is a lightweight change — in one repo or several —
-tracked by a single
-document, `record.md`, instead of the four documents of a planned work
-item (`analysis.md`, `plan.md`, `progress.md`, `review.md`). Both kinds
-live under `changes/<type>/<name>/` and are archived the same way; the
+tracked by a single document, `record.md`, instead of the four documents
+of a planned work item (`analysis.md`, `plan.md`, `progress.md`,
+`review.md`). Both kinds live under `changes/<type>/<name>/` and are archived the same way; the
 files in the directory are what tells them apart:
 
 | Directory holds                  | KIND     |
@@ -29,8 +28,15 @@ Stages (what must already be true):
   table lists. One repo or several, the record has the same shape.
 - `done` — after the code is committed (and again at archive time):
   everything in `plan`, plus valid Code Map rows, a Verification row for
-  every criterion with no `❌`, a closing code-review verdict, a dated
-  Change Log entry, and a User Acceptance section.
+  every criterion with no `❌`, a closed code review, a dated Change Log
+  entry, and a User Acceptance section.
+
+The newest review round is closed by a `PASS` / `PASS_WITH_RISKS` verdict,
+or, when it ended in `NEEDS_FIXES`, by the outcome on each finding under
+it: every `- [P1]` is **Fixed**, **Rejected**, or (with the user's
+consent, reported as a WARN) a **Risk**, and no `- [P0]` is open — only a
+rejection closes a P0, a fixed one needs another round. The labels are
+the ones `plan_lint.py` reads in `review.md`.
 
 User acceptance is reported, never failed on: the record waits for the
 user at `pending` by design, and archiving decides what to do with it.
@@ -126,6 +132,29 @@ PENDING_CELL_RE = re.compile(
 LEGACY_REPO_FIELD_RE = re.compile(
     r"\*\*\s*(?:仓库|Repos?|Repository)\s*\*\*\s*[:：]", re.IGNORECASE
 )
+
+# One review round: `- 第 1 轮（<date>）：<verdict> —— …` / `- Round 1 (<date>): …`.
+ROUND_LINE_RE = re.compile(
+    r"^[ \t]*[-*][ \t]*(?:\*\*)?[ \t]*(?:第[ \t]*\d+[ \t]*轮|Round[ \t]*\d+)",
+    re.IGNORECASE,
+)
+# A finding under a round and the label that says how it ended. The same
+# patterns as plan_lint.py, which an install of fullstack-archive does not
+# bundle; tests/test_record_lint.py keeps the two in step.
+_LABEL_END = r"\s*(?:[(（][^)）*\n]*[)）])?\s*[:：。.]?\s*\*\*"
+FIXED_RE = re.compile(
+    r"\*\*\s*(?:Fixed|Fix applied|已修复|已修订|已修|已解决|已采纳)" + _LABEL_END,
+    re.IGNORECASE,
+)
+REJECTED_RE = re.compile(
+    r"\*\*\s*(?:Rejected|已拒绝)" + _LABEL_END, re.IGNORECASE
+)
+BECAME_RISK_RE = re.compile(
+    r"\*\*\s*(?:Risk|转为风险)" + _LABEL_END + r"(.*)",
+    re.IGNORECASE | re.DOTALL,
+)
+FINDING_START_RE = re.compile(r"^(\s*)[-*]\s*\[P([0-9])\]")
+LIST_ITEM_RE = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s")
 
 STAGES = ("plan", "done")
 
@@ -411,22 +440,78 @@ def parse_verification_rows(text: str) -> dict[str, str]:
     return results
 
 
+def _review_prose(text: str) -> str:
+    """Return the Verification section without its table rows.
+
+    Table rows hold criterion evidence, which may quote a test runner's
+    own "PASS"; only the review lines outside the table carry verdicts.
+    """
+    body = find_section_body(text, VERIFICATION_HEADINGS) or ""
+    return "\n".join(
+        line for line in body.splitlines() if not line.strip().startswith("|")
+    )
+
+
+def review_rounds(text: str) -> list[str]:
+    """Return each code-review round — its line and what is listed under
+    it — oldest first."""
+    rounds: list[list[str]] = []
+    for line in _review_prose(text).splitlines():
+        if ROUND_LINE_RE.match(line):
+            rounds.append([line])
+        elif rounds:
+            rounds[-1].append(line)
+    return ["\n".join(lines) for lines in rounds]
+
+
 def latest_verdict(text: str) -> str | None:
     """Return the newest code-review verdict in the Verification section.
 
-    Review rounds are listed oldest first, so the last verdict token in
-    the section is the newest one.
+    The verdict opens its round; a later "PASS" in the same round is the
+    outcome of a finding quoting a test, not a verdict. A record without
+    round lines falls back to the last verdict token in the section.
     """
-    body = find_section_body(text, VERIFICATION_HEADINGS)
-    if body is None:
-        return None
-    # Table rows hold criterion evidence, which may quote a test runner's
-    # own "PASS"; only the review lines outside the table carry verdicts.
-    prose = "\n".join(
-        line for line in body.splitlines() if not line.strip().startswith("|")
-    )
-    found = VERDICT_RE.findall(prose)
+    rounds = review_rounds(text)
+    if rounds:
+        match = VERDICT_RE.search(rounds[-1])
+        return match.group(1) if match else None
+    found = VERDICT_RE.findall(_review_prose(text))
     return found[-1] if found else None
+
+
+def parse_findings(round_body: str) -> list[tuple[str, str]]:
+    """Return (severity, whole text) for every `- [P<n>]` finding.
+
+    A finding runs from its bullet to the next bullet at the same or a
+    shallower indent, the next heading, or a paragraph that follows a
+    blank line at that indent — so an outcome written on a wrapped line or
+    in a sub-bullet still belongs to its finding.
+    """
+    findings: list[tuple[str, list[str]]] = []
+    indent: int | None = None
+    after_blank = False
+    for line in round_body.splitlines():
+        start = FINDING_START_RE.match(line)
+        if start:
+            indent = len(start.group(1))
+            findings.append((start.group(2), [line]))
+            after_blank = False
+            continue
+        if indent is None:
+            continue
+        if not line.strip():
+            after_blank = True
+            continue
+        depth = len(line) - len(line.lstrip())
+        ends = line.lstrip().startswith("#") or (
+            depth <= indent and (after_blank or LIST_ITEM_RE.match(line))
+        )
+        after_blank = False
+        if ends:
+            indent = None
+            continue
+        findings[-1][1].append(line)
+    return [(severity, "\n".join(lines).strip()) for severity, lines in findings]
 
 
 def acceptance_state(text: str) -> str:
@@ -584,6 +669,82 @@ def _check_code_map_rows(rows: list[dict[str, str]]) -> list[Finding]:
     return findings
 
 
+def _check_review(text: str) -> list[Finding]:
+    """The newest code-review round is closed — by its verdict, or after
+    `NEEDS_FIXES` by the outcome of every blocking finding under it."""
+    verdict = latest_verdict(text)
+    if verdict in CLOSING_VERDICTS:
+        return []
+    rounds = review_rounds(text)
+    if verdict is None:
+        return [
+            Finding(
+                "ERROR",
+                (
+                    "the newest review round states"
+                    if rounds
+                    else "Verification records"
+                )
+                + " no code-review verdict — the independent review is mandatory",
+            )
+        ]
+    prefix = f"the newest code-review verdict is {verdict}"
+    if verdict != "NEEDS_FIXES":
+        return [
+            Finding(
+                "ERROR",
+                f"{prefix} — only PASS / PASS_WITH_RISKS closes the review",
+            )
+        ]
+    blocking = [
+        f for f in parse_findings(rounds[-1] if rounds else "") if f[0] in ("0", "1")
+    ]
+    if not blocking:
+        return [
+            Finding(
+                "ERROR",
+                f"{prefix} and no '- [P0]' / '- [P1]' finding is listed under "
+                "it — list each with how it ended, or run another round",
+            )
+        ]
+    findings: list[Finding] = []
+    for severity, finding in blocking:
+        if REJECTED_RE.search(finding):
+            continue
+        if severity == "0":
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"{prefix} with an open P0 — a P0 fix is verified by "
+                    "another round, and a P0 never closes as a known risk: "
+                    + finding[:80],
+                )
+            )
+            continue
+        if FIXED_RE.search(finding):
+            continue
+        risk = BECAME_RISK_RE.search(finding)
+        if risk and risk.group(1).strip(" \t\n:：—-"):
+            findings.append(
+                Finding(
+                    "WARN",
+                    "a P1 is left open as a risk — only the user can accept "
+                    "that: " + finding[:80],
+                )
+            )
+            continue
+        findings.append(
+            Finding(
+                "ERROR",
+                f"{prefix} and a P1 states no outcome — end it with "
+                "'**Fixed**: <what changed; the test that proves it>' / "
+                "'**已修复**：…' or '**Rejected**: <why>' / '**已拒绝**：…': "
+                + finding[:80],
+            )
+        )
+    return findings
+
+
 def _check_done_stage(text: str) -> list[Finding]:
     """Checks that hold once the change is implemented and reviewed."""
     findings: list[Finding] = []
@@ -622,23 +783,7 @@ def _check_done_stage(text: str) -> list[Finding]:
                         "✅ / ❌ / ⚠️",
                     )
                 )
-        verdict = latest_verdict(text)
-        if verdict is None:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    "Verification records no code-review verdict — the "
-                    "independent review is mandatory",
-                )
-            )
-        elif verdict not in CLOSING_VERDICTS:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    f"the newest code-review verdict is {verdict} — only "
-                    "PASS / PASS_WITH_RISKS closes the review",
-                )
-            )
+        findings.extend(_check_review(text))
 
     log = find_section_body(text, CHANGE_LOG_HEADINGS)
     if log is None:

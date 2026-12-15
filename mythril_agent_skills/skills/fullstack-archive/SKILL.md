@@ -5,7 +5,7 @@ description: >
   record.md from fullstack-express) — by moving its directory from
   changes/TYPE/ to changes/archive/YYYY-MM-DD-TYPE-NAME/; the directory
   location is its lifecycle state. Refuses unfinished work (failing Success
-  Criteria, a NEEDS_FIXES verdict, an express item the user has not
+  Criteria, an open code review, an express item the user has not
   accepted) unless an override is recorded. Triggers: "fullstack archive",
   "archive it", "归档", "验收通过，归档", "做完了", "ship it", "merged", "收尾".
   NOT for workspace issues: issues/ belongs to fullstack-issue-archive; on a
@@ -145,7 +145,7 @@ Then identify the work item:
 
    ```
    fix/voice-empty-playback   (express · pending acceptance)
-   feat/dark-mode             (full)
+   feat/dark-mode             (planned)
    ```
 3. **If the named item is already archived**, report that it's already
    in the archive and stop.
@@ -163,8 +163,8 @@ directory name — and determine the kind (see "Two Kinds of Work Item").
 | Check | Done when | Not done when |
 |-------|-----------|---------------|
 | Success Criteria | every criterion in `plan.md` has an Evidence row in `review.md` marked `✅ Pass` / `✅ 通过`, or is explicitly waived (`⚠️ Skipped` / `⚠️ 跳过`) with a documented reason the user has accepted | any `❌ Fail` / `❌ 未通过`, `待核验` / `Pending`, missing row, or an unaccepted `⚠️ Skipped` / `⚠️ 跳过` |
-| Review verdict | the newest code-review verdict (the last `### Verdict` / `### 结论`, or the Status Overview's latest verdict) is `PASS` or `PASS_WITH_RISKS` | `NEEDS_FIXES`, `NEEDS_USER_DECISION`, or no verdict at all |
-| Open work | `progress.md` ends in a completed state (merged / shipped / done) | an open blocker, an in-progress tail, or an unresolved decision |
+| Code review | the newest code-review round (the last `### Verdict` / `### 结论`; an older item may state it only in a Status Overview) is closed: `PASS` / `PASS_WITH_RISKS`, or `NEEDS_FIXES` with no P0 open and every P1 marked **Fixed** / **Rejected** / **Risk** (`已修复` / `已拒绝` / `转为风险`) on its own line | `NEEDS_FIXES` with a finding that does not say how it ended, `FAIL`, `NEEDS_USER_DECISION`, or no code-review verdict at all |
+| Open work | `plan.md` §Summary says done, every task is ticked or dropped with a reason, and whatever it still lists under "needed from you" has happened (ask in one question when you cannot tell); an older item says this at the end of `progress.md` | in progress, an open blocker, or an unresolved decision |
 
 If any row is "not done", **STOP** — report `NOT DONE` with the failing
 checks and do not archive. Ask the user to finish the work or to
@@ -188,7 +188,7 @@ python3 SKILL_PATH/scripts/record_lint.py <work-dir>
 
 | Check | Done when | Not done when |
 |-------|-----------|---------------|
-| Record | `STATUS=PASS` — every criterion has a `✅` Verification row (a `⚠️` row needs a reason the user accepted), the newest review verdict (`VERDICT=`) is `PASS` / `PASS_WITH_RISKS`, the Change Log has an entry | `STATUS=FAIL` — report its `ERROR:` lines |
+| Record | `STATUS=PASS` — every criterion has a `✅` Verification row (a `⚠️` row needs a reason the user accepted), the newest review round is closed (`VERDICT=NEEDS_FIXES` passes only when every finding says how it ended), the Change Log has an entry | `STATUS=FAIL` — report its `ERROR:` lines |
 | **User acceptance** | `ACCEPTANCE=accepted` — `## 用户验收` / `## User Acceptance` reads `已通过` / `Accepted` with a date and the user's words | `ACCEPTANCE=pending` or `missing` |
 | Open work | the newest Change Log entry is not an open fix round or an unresolved decision | an in-progress tail |
 
@@ -334,7 +334,7 @@ From: <docs-dir>/changes/<type>/<work-name>/
 To:   <docs-dir>/changes/archive/YYYY-MM-DD-<type>-<work-name>/
 Date: <YYYY-MM-DD>
 
-record.md: lint PASS | verdict <PASS | PASS_WITH_RISKS>
+record.md: lint PASS | verdict <VERDICT=, plus "all findings fixed or rejected" after NEEDS_FIXES>
 Accepted: <YYYY-MM-DD — "<the user's words>" | NO — archived by override>
 
 Notes:
@@ -365,8 +365,8 @@ Notes:
 - Never overwrite an existing archive directory — fail hard on collision.
 - Never reopen an archived directory. Successors are new work items.
 - The 2a done gate is blocking: never archive an item with failing
-  Success Criteria or a `NEEDS_FIXES` / `NEEDS_USER_DECISION` review verdict,
-  or an express item the user has not accepted. An informed override must be
+  Success Criteria or an open code review, or an express item the user has
+  not accepted. An informed override must be
   recorded before the move — in `progress.md`, or in an express item's
   `record.md` Change Log.
 - Never write an express item's acceptance without the user's own words.

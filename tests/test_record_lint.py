@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from mythril_agent_skills.shared.express import record_lint
 from mythril_agent_skills.shared.express.record_lint import (
     acceptance_state,
     has_diagram_or_exemption,
@@ -21,8 +22,10 @@ from mythril_agent_skills.shared.express.record_lint import (
     parse_code_map_rows,
     parse_criteria_ids,
     parse_verification_rows,
+    review_rounds,
     work_kind,
 )
+from mythril_agent_skills.shared.plan import plan_lint
 
 PLAN_HALF_ZH = """# 空语音消息点击播放崩溃
 
@@ -377,6 +380,114 @@ class TestDoneStage:
     def test_unknown_stage_raises(self):
         with pytest.raises(ValueError):
             lint_record(RECORD_ZH, "archive")
+
+
+ROUND_2_ZH = "- 第 2 轮（2026-11-29）：PASS —— 已覆盖\n"
+
+
+class TestRoundClosedByOutcomes:
+    """A `NEEDS_FIXES` round closes when every finding says how it ended."""
+
+    def _record(self, *findings: str) -> str:
+        assert ROUND_2_ZH in RECORD_ZH
+        return RECORD_ZH.replace(
+            ROUND_2_ZH, "".join(f"  - {finding}\n" for finding in findings)
+        )
+
+    def test_fixed_p1_closes(self):
+        text = self._record(
+            "[P1] `VoicePlayer.kt:41` — 缺少 null 分支 — "
+            "**已修复**：提前返回；`emptyUrl` 测试 PASS"
+        )
+        assert _errors(text) == []
+        # The verdict stays what the reviewer wrote, whatever a fix quotes.
+        assert lint_record(text).verdict == "NEEDS_FIXES"
+
+    def test_rejected_p1_closes(self):
+        text = self._record("[P1] 缺少 null 分支 — **已拒绝**：调用方已保证非空")
+        assert _errors(text) == []
+
+    def test_english_labels_close(self):
+        text = self._record(
+            "[P1] a — **Fixed**: guard added; `empty` test",
+            "[P1] b — **Rejected**: the caller guarantees it",
+        )
+        assert _errors(text) == []
+
+    def test_p2_needs_no_outcome(self):
+        text = self._record("[P1] a — **已修复**：x", "[P2] 命名可以更清楚")
+        assert _errors(text) == []
+
+    def test_p1_without_outcome_fails(self):
+        text = self._record("[P1] a — **已修复**：x", "[P1] 缺少 null 分支")
+        assert [e for e in _errors(text) if "states no outcome" in e]
+
+    def test_fixed_p0_still_needs_a_round(self):
+        text = self._record("[P0] 会丢数据 — **已修复**：加了事务")
+        assert any("open P0" in e for e in _errors(text))
+
+    def test_rejected_p0_closes(self):
+        text = self._record("[P0] 会丢数据 — **已拒绝**：该表只读")
+        assert _errors(text) == []
+
+    def test_risk_warns_and_needs_a_reason(self):
+        text = self._record("[P1] 极端并发下会重复提示 — **转为风险**：用户接受")
+        assert _errors(text) == []
+        assert any("only the user can accept" in w for w in _warnings(text))
+        empty = self._record("[P1] 极端并发下会重复提示 — **转为风险**：")
+        assert any("states no outcome" in e for e in _errors(empty))
+
+    def test_findings_of_an_older_round_do_not_count(self):
+        text = RECORD_ZH.replace(
+            ROUND_2_ZH,
+            "  - [P1] a — **已修复**：x\n- 第 2 轮（2026-11-29）：NEEDS_FIXES —— 又一处\n",
+        )
+        assert any("no '- [P0]' / '- [P1]' finding" in e for e in _errors(text))
+
+    def test_fail_verdict_never_closes(self):
+        text = self._record("[P1] a — **已修复**：x").replace(
+            "：NEEDS_FIXES", "：FAIL"
+        )
+        assert any("only PASS / PASS_WITH_RISKS" in e for e in _errors(text))
+
+    def test_round_without_a_verdict_fails(self):
+        text = RECORD_ZH.replace("：PASS —— 已覆盖", "：已覆盖")
+        assert any("newest review round states no" in e for e in _errors(text))
+
+    def test_rounds_are_split_oldest_first(self):
+        rounds = review_rounds(RECORD_ZH)
+        assert [r.splitlines()[0][:7] for r in rounds] == ["- 第 1 轮", "- 第 2 轮"]
+
+
+class TestOutcomeLabelsMatchPlanLint:
+    """`review.md` and `record.md` close findings with the same labels.
+
+    fullstack-archive bundles record_lint.py without plan_lint.py, so the
+    parsing is duplicated; this keeps both copies saying the same thing.
+    """
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "FIXED_RE",
+            "REJECTED_RE",
+            "BECAME_RISK_RE",
+            "FINDING_START_RE",
+            "LIST_ITEM_RE",
+        ],
+    )
+    def test_patterns_are_identical(self, name: str):
+        ours, theirs = getattr(record_lint, name), getattr(plan_lint, name)
+        assert (ours.pattern, ours.flags) == (theirs.pattern, theirs.flags)
+
+    def test_findings_are_read_the_same_way(self):
+        body = (
+            "- Round 1: NEEDS_FIXES — two\n"
+            "  - [P1] a wrapped\n    line — **Fixed**: x\n"
+            "  - [P0] b\n    - **Rejected**: y\n"
+            "\n**Left open**: — \n"
+        )
+        assert record_lint.parse_findings(body) == plan_lint.parse_findings(body)
 
 
 class TestParsers:

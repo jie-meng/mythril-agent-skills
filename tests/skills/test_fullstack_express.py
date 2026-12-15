@@ -56,6 +56,15 @@ class TestTemplateMatchesLinter:
         assert self.lint(_template_record(lang), "done").acceptance == "pending"
 
     @pytest.mark.parametrize("lang", ["en", "zh"])
+    def test_template_finding_states_an_outcome_the_linter_reads(self, lang: str):
+        from record_lint import FIXED_RE, parse_findings, review_rounds
+
+        (review_round,) = review_rounds(_template_record(lang))
+        ((severity, finding),) = parse_findings(review_round)
+        assert severity == "1"
+        assert FIXED_RE.search(finding)
+
+    @pytest.mark.parametrize("lang", ["en", "zh"])
     def test_template_diagram_passes_mermaid_lint(self, lang: str):
         from mermaid_lint import extract_mermaid_blocks, lint_block
 
