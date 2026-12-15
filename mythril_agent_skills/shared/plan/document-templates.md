@@ -134,16 +134,16 @@ caveats, or audit detail.
 
 ## `plan.md`
 
-### Status is the directory location — no Status field
+### Two kinds of status
 
-The lifecycle state of a work item is expressed by its directory
-location, NOT a text field. Active work lives in
-`<docs-dir>/changes/<type>/<work-name>/`; archived work lives in
-`<docs-dir>/changes/archive/YYYY-MM-DD-<type>-<work-name>/`. Do NOT
-add a lifecycle `**Status**:` metadata field beside Type / Branch /
-Created. The Summary's `**Status**` line below is a one-line progress
-note for readers (phase, tier, latest verdict); no skill reads it to
-decide whether the work is active or archived.
+Whether the item is active or finished is its **directory**:
+`<docs-dir>/changes/<type>/<work-name>/` is active,
+`<docs-dir>/changes/archive/YYYY-MM-DD-<type>-<work-name>/` is archived. Do
+not add a lifecycle `**Status**:` field beside Type / Branch / Created.
+
+Where the item stands is the **Summary's `**Status**` line**, and only
+there: `review.md` holds what was checked and `progress.md` what happened,
+and neither repeats the current position.
 
 <!-- lang:en -->
 ### English
@@ -165,9 +165,9 @@ decide whether the work is active or archived.
 
 **In plain words**: <what will be different once this ships — one line a non-engineer can read, no ids; include the biggest remaining risk when there is one>
 
-**Status**: <planning | ready to implement | in progress | done> — <lean | full> tier — <one-line latest verdict, e.g. plan review round 2 PASS>
+**Status**: <planning | ready to implement | in progress | done> — <small | large>, <low | high> risk — <one-line latest verdict, e.g. plan review round 2 PASS>
 
-**Decisions needed from you**: <none; or one line each: question → options → our recommendation>
+**Needed from you**: <none; or one line each: a decision (question → options → our recommendation), or something only you can do>
 
 **Not solved here**: <explicit exclusions, pending verifications, residual risks — one line each>
 
@@ -274,6 +274,12 @@ where it was resolved. Rows are never deleted; the partition keeps the
 live exposure readable at a glance.)
 ```
 
+**The Summary is the only place the item's status is written.** Rewrite it
+when a review returns a verdict, a requirement changes, implementation
+starts, and at the end — the current position only; history stays in
+`progress.md` and `review.md`. At the end it says what shipped, what is
+not solved, and what is left for the user.
+
 <!-- /lang -->
 
 <!-- lang:zh -->
@@ -296,9 +302,9 @@ live exposure readable at a glance.)
 
 **大白话**：<上线之后哪里会变得不一样——一行给不写代码的人看的话，不引用编号；有残留风险就带一句最大的风险。>
 
-**状态**：<规划中 | 审查通过待实施 | 实施中 | 已完成>——<lean | full> 档——<一行最新结论，如：方案审查第 2 轮 PASS>
+**状态**：<规划中 | 审查通过待实施 | 实施中 | 已完成>——<小 | 大>规模、<低 | 高>风险——<一行最新结论，如：方案审查第 2 轮 PASS>
 
-**需要你决策的事**：<无；或每条一行：问题 → 选项 → 我们的推荐>
+**需要你做的事**：<无；或每条一行：要你决定的（问题 → 选项 → 我们的推荐），或只有你能做的>
 
 **没解决的事**：<明确排除项、待验证项、残留风险——每条一行>
 
@@ -391,11 +397,9 @@ fullstack-apply 在每一轮把预测路径换成实际改动路径。后来的�
 分区让"现在还悬着什么"一眼可读。）
 ```
 
-Update timing for the summary（`## 摘要` / `## Summary`）: rewrite it when
-the plan-review verdict changes, when requirements change, and at
-implementation close-out. History stays in `progress.md` / `review.md` —
-this section states only the current position. 方案审查结论变化、需求变更、
-实施收尾时更新；历史留在 progress/review，本节只写当前。
+**摘要是整个工作项唯一写状态的地方。** 有新的审查结论、需求变了、开始实施、收尾时，
+都直接改写它，只写当前情况；历史留在 `progress.md` 和 `review.md`。收尾时它要说清：
+交付了什么、没解决什么、还需要用户做什么。
 
 <!-- /lang -->
 
@@ -413,14 +417,14 @@ When this work item inherits from an archived predecessor, add a
 
 ## `progress.md`
 
-`progress.md` is a **dated log**. Every meaningful change — kickoff,
-per-repo completion, review-driven fixes, user feedback, follow-up
-edits — is recorded as a `### <date>` section. Each entry **opens with a
-bold result line** (`**Result**:` / `**结果**：`) — the decision-maker's
-first line — and **closes with a process-notes tail**
-(`（Process notes: …）` / `（过程记录：…）`) holding AI-workflow detail.
-Git history is the authoritative record of code changes; this file is
-the human-readable narrative that ties changes to decisions.
+`progress.md` is a **dated log**, newest entry last: planning, each repo's
+completion, review-driven fixes, user feedback, follow-up edits. It repeats
+neither the current status (`plan.md` §Summary) nor the open tasks
+(`plan.md`'s checkboxes). Each entry **opens with a bold result line**
+(`**Result**:` / `**结果**：`) — the decision-maker's first line — and
+**closes with a process-notes tail** (`（Process notes: …）` /
+`（过程记录：…）`) holding AI-workflow detail. Git is the authoritative record
+of code changes; this file ties them to decisions.
 
 <!-- lang:en -->
 ### English
@@ -428,37 +432,14 @@ the human-readable narrative that ties changes to decisions.
 ```markdown
 # Progress: <Work Name>
 
-**Last updated**: <date>
-
-**Branch**: <branch-name>
-
-## Completed Steps
-
-(none yet)
-
-## In Progress
-
-- [ ] <current step>
-
-## Blocked
-
-(none)
-
 ## Change Log
 
-### <date> — Started
+### <date> — <Planned | what happened>
 
 **Result**: <one or two plain sentences: what happened and where things stand now — the decision-maker's first line>
-- Created work plan
-- Identified affected repos: <list>
-- Created branches in: <list>
-（Process notes: <subagent runs, gate output, wording syncs — AI workflow detail>）
-
-### <date> — <what happened>
-
-**Result**: <one or two plain sentences: what happened and where things stand now>
 - <what was done, why, and the result>
-（Process notes: <AI workflow detail>）
+- <repo>: `<short sha>` <commit subject>   (one line per commit of this entry)
+（Process notes: <subagent runs, gate output, wording syncs — AI workflow detail>）
 ```
 
 <!-- /lang -->
@@ -469,37 +450,14 @@ the human-readable narrative that ties changes to decisions.
 ```markdown
 # 进度：<工作名称>
 
-**最后更新**：<date>
-
-**分支**：<branch-name>
-
-## 已完成
-
-（暂无）
-
-## 进行中
-
-- [ ] <当前步骤>
-
-## 阻塞
-
-（无）
-
 ## 变更记录
 
-### <date> — 启动
+### <date> — <完成规划 | 发生了什么>
 
 **结果**：<一两句人话：发生了什么、现在状态如何——给决策者的第一行>
-- 创建工作计划
-- 确定涉及仓库：<list>
-- 创建分支：<list>
-（过程记录：<子代理运行情况、门禁输出、措辞同步等 AI 工作流细节>）
-
-### <date> — <发生了什么>
-
-**结果**：<一两句人话：发生了什么、现在状态如何>
 - <做了什么、为什么、结果如何>
-（过程记录：<AI 工作流细节>）
+- <repo>：`<短 sha>` <提交标题>（本条记录产生的每个提交一行）
+（过程记录：<子代理运行情况、门禁输出、措辞同步等 AI 工作流细节>）
 ```
 
 <!-- /lang -->
@@ -566,13 +524,12 @@ ask; `plan.md` and `review.md` cite the ids.
 
 ### Clarifications
 
-Question/answer record from the Step 3.5 requirements interrogation — one
-row per question asked before planning, `Q1..Qn`, numbered per work item
-and never reused. An unanswered row is allowed, but its resolution must
-live elsewhere: an `A<n>` row in `plan.md` §Risks / Open Questions, or a
-`NEEDS_USER_DECISION` — never a silent assumption. When the gate was
-skipped, this subsection may be omitted; the skip reason recorded in
-`progress.md` is the record.
+The questions asked before planning and their answers — one row per
+question, `Q1..Qn`, numbered per work item and never reused. An unanswered
+row is allowed, but its resolution must live elsewhere: an `A<n>` row in
+`plan.md` §Risks / Open Questions, or a `NEEDS_USER_DECISION` — never a
+silent assumption. When nothing was asked, this subsection may be omitted;
+the reason recorded in `progress.md` is the record.
 
 | Q | Question | Recommendation | User answer | Plan impact |
 |---|----------|----------------|-------------|-------------|
@@ -684,10 +641,10 @@ flowchart TB
 
 ### 澄清记录
 
-Step 3.5 追问门的问答记录——规划前问过的每个问题一行，`Q1..Qn` 按工作项编号、
-不复用。允许出现未答行，但它的归宿必须在别处：`plan.md` §风险 / 待确认问题 的
-`A<n>` 行，或 `NEEDS_USER_DECISION`——不允许静默假设。追问门被跳过时，本节可以
-省略；`progress.md` 里记录的跳过原因就是记录。
+规划前问过的问题和回答——每个问题一行，`Q1..Qn` 按工作项编号、不复用。允许出现
+未答行，但它的归宿必须在别处：`plan.md` §风险 / 待确认问题 的 `A<n>` 行，或
+`NEEDS_USER_DECISION`——不允许静默假设。一个问题都没问时，本节可以省略；
+`progress.md` 里记录的原因就是记录。
 
 | Q | 问题 | 推荐答案 | 用户回答 | 对方案的影响 |
 |---|------|---------|---------|-------------|
@@ -791,13 +748,12 @@ that never cites a declared id.
 
 ### Clarifications
 
-Question/answer record from the Step 3.5 requirements interrogation — one
-row per question asked before planning, `Q1..Qn`, numbered per work item
-and never reused. An unanswered row is allowed, but its resolution must
-live elsewhere: an `A<n>` row in `plan.md` §Risks / Open Questions, or a
-`NEEDS_USER_DECISION` — never a silent assumption. When the gate was
-skipped, this subsection may be omitted; the skip reason recorded in
-`progress.md` is the record.
+The questions asked before planning and their answers — one row per
+question, `Q1..Qn`, numbered per work item and never reused. An unanswered
+row is allowed, but its resolution must live elsewhere: an `A<n>` row in
+`plan.md` §Risks / Open Questions, or a `NEEDS_USER_DECISION` — never a
+silent assumption. When nothing was asked, this subsection may be omitted;
+the reason recorded in `progress.md` is the record.
 
 | Q | Question | Recommendation | User answer | Plan impact |
 |---|----------|----------------|-------------|-------------|
@@ -925,10 +881,10 @@ review.md 都引用编号（`R<n>` 留给风险表）。引用了未声明的编
 
 ### 澄清记录
 
-Step 3.5 追问门的问答记录——规划前问过的每个问题一行，`Q1..Qn` 按工作项编号、
-不复用。允许出现未答行，但它的归宿必须在别处：`plan.md` §风险 / 待确认问题 的
-`A<n>` 行，或 `NEEDS_USER_DECISION`——不允许静默假设。追问门被跳过时，本节可以
-省略；`progress.md` 里记录的跳过原因就是记录。
+规划前问过的问题和回答——每个问题一行，`Q1..Qn` 按工作项编号、不复用。允许出现
+未答行，但它的归宿必须在别处：`plan.md` §风险 / 待确认问题 的 `A<n>` 行，或
+`NEEDS_USER_DECISION`——不允许静默假设。一个问题都没问时，本节可以省略；
+`progress.md` 里记录的原因就是记录。
 
 | Q | 问题 | 推荐答案 | 用户回答 | 对方案的影响 |
 |---|------|---------|---------|-------------|
@@ -1035,29 +991,16 @@ sequenceDiagram
 ```markdown
 # Review: <Work Name>
 
-This file is the work item's falsification record. Canonical order:
-status overview (updated in place) → Evidence (seeded here, filled by
-code review, closed at finalization) → plan review rounds
-(fullstack-propose) → code review rounds and the cross-repo check
-(fullstack-apply) → closing verdict.
-
-## Status Overview (updated in place; all rounds and evidence below are append-only)
-
-**Latest verdict**: <plan review PASS_WITH_RISKS (round N) | done — final verdict at the end of this file>
-
-**Review rounds**: <plan review N rounds; code review M rounds (repo names)>
-
-**Active risks**: <N items, one line each: id (plain-language description, how it is being followed up)>
-
-**Open decisions**: <none | list>
+What was checked, what was found, and how each finding ended. Rounds are
+appended in order and never rewritten. The item's current status is in
+`plan.md` §Summary.
 
 ## Evidence
 
-Seeded by fullstack-propose with one row per Success Criterion from
-plan.md, keyed by its `SC<n>` id (all `待核验` / `Pending`); each repo's code review fills its
-rows, finalization closes the rest. A
-criterion without a row here is a criterion nobody verified —
-`plan_lint.py` fails the handoff and the finalization gate on it.
+One row per Success Criterion of plan.md, keyed by its `SC<n>` id: seeded
+as `Pending` with the plan, filled by each repo's code review, closed at
+the end. A criterion without a row here is a criterion nobody verified —
+`plan_lint.py` fails the item on it.
 
 | Success Criterion | Result | Evidence |
 |-------------------|--------|----------|
@@ -1074,25 +1017,14 @@ criterion without a row here is a criterion nobody verified —
 ```markdown
 # 审查：<工作名称>
 
-本文件是该工作项的证伪记录。规范顺序：状态速览（原地更新）→ 证据核验
-（此处预填，代码审查逐仓库填写，收尾补齐）→ 方案审查轮次（fullstack-propose）→ 代码审查
-轮次与跨仓库审查（fullstack-apply）→ 最终结论。
-
-## 状态速览（本节原地更新；其下所有轮次与证据 append-only）
-
-**最新结论**：<方案审查 PASS_WITH_RISKS（第 N 轮）| 已完成——最终结论见文末>
-
-**审查轮次**：<方案审查 N 轮；代码审查 M 轮（repo 名）>
-
-**活风险**：<N 项，每项一行：编号（人话描述，怎么跟进）>
-
-**待决策**：<无 | 列表>
+这里记录查了什么、发现了什么、每条发现怎么了结的。各轮按顺序追加，写完不再改写。
+工作项的当前状态看 `plan.md` §摘要。
 
 ## 证据核验
 
-由 fullstack-propose 预填：plan.md 中每条成功标准一行，首列写它的 `SC<n>` 编号（全部标 `待核验`），
-各仓库代码审查时填写对应证据，收尾阶段补齐其余。这里没有行的成功标准就是没人核验的标准——
-`plan_lint.py` 会在交付门与收尾门上报错。
+plan.md 的每条成功标准一行，首列写它的 `SC<n>` 编号：定方案时先填 `待核验`，各仓库
+代码审查时填写证据，收尾时补齐。这里没有行的成功标准就是没人核验的标准——
+`plan_lint.py` 会报错。
 
 | 成功标准 | 结果 | 证据 |
 |---------|------|------|
@@ -1101,18 +1033,20 @@ criterion without a row here is a criterion nobody verified —
 | SC3 | ⚠️ 跳过 | <测试未运行 — 无框架或无已记录的运行命令> |
 ```
 
-The per-round review section format and cross-repo review format are
-defined in `review-formats.<lang>.md`.
+<!-- /lang -->
+
+The formats of the code-review rounds and the cross-repo review are in
+`review-formats.<lang>.md`.
 
 ---
-
-<!-- /lang -->
 
 ## Plan review round
 
 Written by **fullstack-propose** (Step 4.5), one section per round, before
-any implementation starts. The plan-reviewer subagent returns the content; the
-orchestrator appends it. Section labels follow the work item's language.
+any implementation starts. The orchestrator records the coverage matrix,
+the P0/P1 findings, and the verdict. The reviewer's P2 notes and its lists
+of verified claims stay in its return: every later agent re-reads this
+file. Section labels follow the work item's language.
 
 <!-- lang:en -->
 ### English
@@ -1120,19 +1054,9 @@ orchestrator appends it. Section labels follow the work item's language.
 ```markdown
 ## Plan Review — Round <N> — <date>
 
-### Scope Reviewed
-
-- Documents: analysis.md, plan.md — <what changed since the last round, if N > 1>
-- Requirements source: `analysis.md` §Original Requirements + §Clarifications
-  (REQ ids + Q ids) — <plus Jira KEY / Confluence page when one exists>
-- Codebase verification: <repos inspected> — graphify: used | skipped: <reason> | n/a
+**Scope**: <the whole plan | what changed since round N-1> — graphify: used | skipped: <reason> | n/a
 
 ### Requirements Coverage
-
-One row per `REQ` id declared in `analysis.md` §Original Requirements —
-`plan_lint.py` fails the round when a declared REQ is missing here, and
-when a REQ cited here was never declared. Use the ids, not a paraphrase:
-`R<n>` belongs to plan.md's risk table, `REQ<n>` to the requirements.
 
 | Requirement | Covered by criterion | Delivered by task | Status |
 |-------------|---------------------|-------------------|--------|
@@ -1145,19 +1069,9 @@ when a REQ cited here was never declared. Use the ids, not a paraphrase:
 - [P0] <doc/section> — <issue> — impact: <what breaks> — fix: <what would resolve it>
 - [P1] <doc/section> — <issue> — impact: <rework cost> — fix: <...>
 
-### Verified
-
-<One line: how many claims were checked and of which kinds (paths, symbols,
-contracts, mechanisms). The full list stays in the reviewer's return; it
-is not copied here — every later agent re-reads this file.>
-
-### Unverified
-
-- <what could not be checked, and what would be needed>
-
 ### Verdict
 
-<PASS | PASS_WITH_RISKS | NEEDS_FIXES | NEEDS_USER_DECISION> — <summary>
+<PASS | PASS_WITH_RISKS | NEEDS_FIXES | NEEDS_USER_DECISION> — <summary, including what could not be verified>
 
 ### Open Decisions (NEEDS_USER_DECISION only)
 
@@ -1166,41 +1080,32 @@ is not copied here — every later agent re-reads this file.>
 | <question> | A / B | <product or policy call> | yes/no |
 ```
 
+The coverage matrix has one row per `REQ` id of `analysis.md` §Original
+Requirements: `plan_lint.py` fails a declared `REQ` that no round rows, and
+a cited one that was never declared. Use the ids, not a paraphrase: `R<n>`
+belongs to plan.md's risk table, `REQ<n>` to the requirements. A round that
+changed no requirement, criterion, or task leaves the matrix out.
+
 Verdict meanings: `PASS` (implementable as written), `PASS_WITH_RISKS`
 (no open P0/P1, risks listed), `NEEDS_FIXES` (P0/P1 the planner can
 resolve alone), `NEEDS_USER_DECISION` (blocking item only a human can
 choose). `FAIL` is a code-review verdict and does not apply to a plan.
 
-When the planner rejects a finding, the orchestrator records the
-rejection in the same round:
+**Every P0/P1 states its outcome.** After the round, the orchestrator
+appends to the finding's own line how it ended; the reviewer's text and
+verdict stay as written:
 
 ```markdown
-- [P0] <issue> — **Rejected**: <the planner's rationale>
+- [P1] <issue> — **Fixed**: <what changed, and where>
+- [P1] <issue> — **Rejected**: <why the finding does not hold>
+- [P1] <issue> — **Risk**: R1
 ```
 
-A finding dropped during revision without a `Rejected:` line is
-treated as a new P0 in the next round.
-
-**Closing a loop that did not converge.** When the loop stops on a
-`NEEDS_FIXES` round — the lean confirmation pass still finds issues, the
-full loop reached its 3-pass cap, or the rounds oscillate — the
-orchestrator appends a closure record right after that round instead of
-rewriting the reviewer's verdict. Every open P1/P2 first becomes an
-`R<n>` row in `plan.md` §Risks. An open P0 is never closed this way: fix
-it and re-review, or escalate it as `NEEDS_USER_DECISION`. `plan_lint.py`
-accepts a `NEEDS_FIXES` last round only when this record follows it.
-
-```markdown
-## Plan Review Closure — <date>
-
-**Why**: <lean confirmation pass not converged | loop cap reached (3 passes) | oscillation>
-
-**Residual**: <R3, R4> — <one line each: the open finding, now a risk in plan.md>
-
-### Verdict
-
-PASS_WITH_RISKS — closed by the orchestrator; the residual risks above stay open
-```
+`Risk` is for a P1 left open: it becomes a row of `plan.md` §Risks. A P0 is
+fixed and re-reviewed, or rejected — never turned into a risk. With no P0
+open and an outcome on every P1, a `NEEDS_FIXES` round is closed;
+otherwise `plan_lint.py` fails the item. A finding without an outcome was
+dropped silently: the next round treats it as a P0.
 
 <!-- /lang -->
 
@@ -1210,17 +1115,9 @@ PASS_WITH_RISKS — closed by the orchestrator; the residual risks above stay op
 ```markdown
 ## 方案审查 — 第 <N> 轮 — <date>
 
-### 审查范围
-
-- 文档：analysis.md、plan.md — <与上一轮的差异>
-- 需求来源：analysis.md §需求原文 + §澄清记录（REQ ids + Q ids）— <有 Jira / Confluence 时附编号>
-- 代码核验：<检查的仓库> — graphify：已用 | 跳过：<理由> | 无
+**范围**：<整份方案 | 与第 N-1 轮的差异> —— graphify：已用 | 跳过：<理由> | 无
 
 ### 需求覆盖
-
-`analysis.md` §需求原文 里每个 `REQ` 编号一行——声明了却在这里缺行，
-或这里引用了未声明的编号，`plan_lint.py` 都会报错。用编号，不要用转述：
-`R<n>` 是 plan.md 风险表的编号，`REQ<n>` 才是需求的编号。
 
 | 需求 | 对应成功标准 | 对应任务 | 状态 |
 |------|------------|---------|------|
@@ -1233,18 +1130,9 @@ PASS_WITH_RISKS — closed by the orchestrator; the residual risks above stay op
 - [P0] <文档/章节> — <问题> — 影响：<会出什么错> — 建议：<如何解决>
 - [P1] <文档/章节> — <问题> — 影响：<返工成本> — 建议：<...>
 
-### 已核验
-
-<一行：核验了多少条论断、哪几类（路径、符号、契约、机制）。完整清单留在审查代理的
-返回里，不抄进本文件——之后每个代理都要重读它。>
-
-### 未核验
-
-- <无法核验的内容及所需条件>
-
 ### 结论
 
-<PASS | PASS_WITH_RISKS | NEEDS_FIXES | NEEDS_USER_DECISION> — <总结>
+<PASS | PASS_WITH_RISKS | NEEDS_FIXES | NEEDS_USER_DECISION> — <总结，写明哪些没能核验>
 
 ### 待决策事项（仅 NEEDS_USER_DECISION）
 
@@ -1253,37 +1141,29 @@ PASS_WITH_RISKS — closed by the orchestrator; the residual risks above stay op
 | <问题> | A / B | <产品或策略选择> | 是/否 |
 ```
 
+需求覆盖表对 `analysis.md` §需求原文 里的每个 `REQ` 编号各有一行：声明了却没有任何
+一轮列出，或引用了未声明的编号，`plan_lint.py` 都会报错。用编号，不要用转述：`R<n>`
+是 plan.md 风险表的编号，`REQ<n>` 才是需求的编号。没有改动需求、标准或任务的轮次
+可以省略这张表。
+
 结论含义：`PASS`（可直接实施）、`PASS_WITH_RISKS`（无未决 P0/P1，风险
 已列明）、`NEEDS_FIXES`（planner 可自行修复的 P0/P1）、
 `NEEDS_USER_DECISION`（阻塞项只能由人决定）。`FAIL` 属于代码审查结论，
 不适用于方案。
 
-planner 拒绝某条问题时，orchestrator 在同一轮记录：
+**每条 P0/P1 都要写明处理结果。** 这一轮结束后，orchestrator 在该问题自己的那一行
+末尾补上它是怎么了结的；审查代理的原文和结论保持不变：
 
 ```markdown
-- [P0] <问题> — **已拒绝**：<planner 的理由>
+- [P1] <问题> — **已修复**：<改了什么、在哪里>
+- [P1] <问题> — **已拒绝**：<为什么这条不成立>
+- [P1] <问题> — **转为风险**：R1
 ```
 
-未经 `已拒绝` 标注即在修订中消失的问题，在下一轮按新的 P0 处理。
-
-**未收敛时如何收口。** 循环停在一个 `NEEDS_FIXES` 轮次上时——lean 档确认轮
-仍有问题、full 档到了 3 轮上限、或轮次来回震荡——orchestrator 在该轮之后
-追加一段收口记录，而不是改写审查代理给出的结论。先把每条未解决的 P1/P2
-写成 `plan.md` §风险 中的一行 `R<n>`。未解决的 P0 永远不能这样收口：修掉
-再审，或升级为 `NEEDS_USER_DECISION`。只有后面跟着这段记录时，
-`plan_lint.py` 才接受最后一轮是 `NEEDS_FIXES`。
-
-```markdown
-## 方案审查收口 — <date>
-
-**原因**：<lean 确认轮未收敛 | 达到循环上限（3 轮）| 轮次震荡>
-
-**残留**：<R3、R4> — <每条一行：未解决的问题，已记为 plan.md 中的风险>
-
-### 结论
-
-PASS_WITH_RISKS — 由 orchestrator 收口；上述残留风险继续跟踪
-```
+`转为风险` 用于暂不解决的 P1：它成为 `plan.md` §风险 里的一行。P0 只能修复后再审，
+或被拒绝，永远不能转为风险。没有未决的 P0、每条 P1 都写明了处理结果，
+`NEEDS_FIXES` 的这一轮就算收口；否则 `plan_lint.py` 会报错。没写处理结果的问题等于
+被悄悄丢掉，下一轮按 P0 处理。
 
 <!-- /lang -->
 
@@ -1309,14 +1189,15 @@ it. Record it above the first plan-review round, clearly labelled:
 
 ### Reconciliation after a revision (MANDATORY)
 
-Planner revisions touch one document at a time and the chain drifts.
-After applying revisions, sync in the same edit:
+Revisions touch one document at a time and the chain drifts. Sync in the
+same edit:
 
 | Revision | Must also update |
 |----------|------------------|
-| Success Criteria added / renamed / removed | the `## Evidence` table rows in `review.md` |
-| A task added / removed / rescoped | the affected-task list in the round's 修订 section |
-| Any round or revision | a dated section in `progress.md` |
+| Success Criteria added / renamed / removed | the `## Evidence` rows in `review.md` |
+| A requirement added or reworded | its criterion and task |
+| Scope, status, or an open decision | `plan.md` §Summary |
+| Every revision | the outcome on each finding it answers; a dated `progress.md` entry |
 | A diagram | re-run the Mermaid gate |
 | The repositories table | re-run the DAG gate |
 
@@ -1326,10 +1207,9 @@ Then run the consistency gate:
 python3 SKILL_PATH/scripts/plan_lint.py <docs-dir>/changes/<type>/<work-name>
 ```
 
-`STATUS=PASS` is required before the plan may be reported ready. It
-reports an unclosed review (last round ending in `NEEDS_FIXES`), an
-Evidence row missing for a criterion, broken round numbering, and task
-ids that no longer exist.
+`STATUS=PASS` is required before the plan may be reported ready. Before
+another review round, add `--stage pre-review`: it leaves out what only
+that round can supply (an open review, coverage rows for new `REQ`s).
 
 ---
 
@@ -1351,49 +1231,26 @@ shape of the change without reading wall-of-text rationale.
 | Timeline | mermaid `gantt` or numbered list |
 | Component relationships | mermaid `classDiagram` or `erDiagram` |
 
-### Mermaid 10.2.3 compatibility
+### Drawing a diagram
 
-Every diagram MUST parse and render correctly on Mermaid 10.2.3.
+Every diagram must render on Mermaid 10.2.3. Three rules prevent almost
+every failure:
 
-**The full rule set lives in [`MERMAID-RULES.md`](MERMAID-RULES.md)** —
-shared canonical source kept in sync across all skills. Read that file
-end-to-end before authoring any new diagram. The two most common traps:
+1. **Shape** — `flowchart TB`, unless the chain is at most 4 nodes; about
+   12 nodes in all, named after real services, files, or functions.
+2. **Text** — double-quote every label and `subgraph` title that holds more
+   than plain words, and break lines with `<br/>`, never `\n`:
+   `A["xxx-api<br/>(Domain API)"] -->|"step (x)"| B`.
+3. **Style** — no colors or styling (`classDef`, `:::`, `style`, themes)
+   unless the user asked; mark a changed node in its label text.
 
-1. **Unquoted parens / brackets / curlies in edge labels.** Wrap
-   the label in double quotes. Same rule for `subgraph` titles.
+Then run the gate on every file whose diagram you wrote or edited:
 
-   - Bad: `A -->|step (x)| B`
-   - Good: `A -->|"step (x)"| B`
+```bash
+python3 SKILL_PATH/scripts/mermaid_lint.py <file>...
+```
 
-2. **Literal `\n` inside `flowchart` / `graph` node labels, edge
-   labels, or subgraph titles.** On Mermaid 10.2.3 + GitHub + many
-   other renderers, `\n` renders as the two characters `\` and `n`
-   instead of a line break. Always use `<br/>` for line breaks
-   (and wrap in double quotes because the surrounding text usually
-   contains `(` or `)`).
-
-   - Bad: `A[xxx-api\n(Domain API)]`
-   - Good: `A["xxx-api<br/>(Domain API)"]`
-
-   This rule applies to flowchart-family diagrams only — sequence
-   diagrams have separate rendering and are out of scope.
-
-After writing, run the **Mermaid Compatibility Gate**:
-`python3 SKILL_PATH/scripts/mermaid_lint.py <file>...` on every
-just-written or just-edited file.
-The script accepts multiple files in one call. If `STATUS=FAIL`, read
-each `ERROR:` line, apply the suggested fix from
-[`MERMAID-RULES.md`](MERMAID-RULES.md), save, and re-run until
-`STATUS=PASS`. Do NOT proceed to the next step with `STATUS=FAIL`
-standing.
-
-The gate runs whenever a mermaid-bearing doc is just written:
-1. After writing `analysis.md` for the first time (propose Step 4)
-2. After review-driven fixes that updated `analysis.md` (apply)
-3. Once on resume, to confirm prior sessions did not leave broken
-   diagrams behind
-
-If the script cannot be run, fall back to manual
-review against [`MERMAID-RULES.md`](MERMAID-RULES.md). Skipping the
-gate entirely is NOT an acceptable shortcut — broken diagrams block
-human reviewers.
+Each `ERROR:` line names the fix; apply it and re-run until `STATUS=PASS`,
+and never go on with `STATUS=FAIL` — a broken diagram blocks the reader.
+Open [`MERMAID-RULES.md`](MERMAID-RULES.md) only when an error is unclear,
+or to check by hand when the script cannot run.

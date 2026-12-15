@@ -94,10 +94,10 @@ navigation, not the answer.
    keys, and topic keywords.
 
 For each match, skim headings and first paragraphs; read deeply only the
-relevant sections. High-signal sections: `plan.md` §Summary, repositories
-table, Code Map, Success Criteria; `analysis.md` problem / root cause /
-affected repos; `review.md` §Status Overview and Evidence table. An
-express item (a directory holding only `record.md`, from
+relevant sections. High-signal sections: `plan.md` §Summary (the item's
+current status), repositories table, Code Map, Success Criteria;
+`analysis.md` problem / root cause / affected repos; `review.md` Evidence
+table. An express item (a directory holding only `record.md`, from
 `fullstack-express`) keeps all of that in one file: Root Cause / Current
 State, Approach and its diagram, Code Map, Verification.
 

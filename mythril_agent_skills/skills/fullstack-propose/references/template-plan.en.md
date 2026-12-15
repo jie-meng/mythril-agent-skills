@@ -1,15 +1,15 @@
 ## `plan.md`
 
-### Status is the directory location — no Status field
+### Two kinds of status
 
-The lifecycle state of a work item is expressed by its directory
-location, NOT a text field. Active work lives in
-`<docs-dir>/changes/<type>/<work-name>/`; archived work lives in
-`<docs-dir>/changes/archive/YYYY-MM-DD-<type>-<work-name>/`. Do NOT
-add a lifecycle `**Status**:` metadata field beside Type / Branch /
-Created. The Summary's `**Status**` line below is a one-line progress
-note for readers (phase, tier, latest verdict); no skill reads it to
-decide whether the work is active or archived.
+Whether the item is active or finished is its **directory**:
+`<docs-dir>/changes/<type>/<work-name>/` is active,
+`<docs-dir>/changes/archive/YYYY-MM-DD-<type>-<work-name>/` is archived. Do
+not add a lifecycle `**Status**:` field beside Type / Branch / Created.
+
+Where the item stands is the **Summary's `**Status**` line**, and only
+there: `review.md` holds what was checked and `progress.md` what happened,
+and neither repeats the current position.
 
 ### English
 
@@ -30,9 +30,9 @@ decide whether the work is active or archived.
 
 **In plain words**: <what will be different once this ships — one line a non-engineer can read, no ids; include the biggest remaining risk when there is one>
 
-**Status**: <planning | ready to implement | in progress | done> — <lean | full> tier — <one-line latest verdict, e.g. plan review round 2 PASS>
+**Status**: <planning | ready to implement | in progress | done> — <small | large>, <low | high> risk — <one-line latest verdict, e.g. plan review round 2 PASS>
 
-**Decisions needed from you**: <none; or one line each: question → options → our recommendation>
+**Needed from you**: <none; or one line each: a decision (question → options → our recommendation), or something only you can do>
 
 **Not solved here**: <explicit exclusions, pending verifications, residual risks — one line each>
 
@@ -138,6 +138,12 @@ reused; review rounds and the coverage matrix cite it.>
 where it was resolved. Rows are never deleted; the partition keeps the
 live exposure readable at a glance.)
 ```
+
+**The Summary is the only place the item's status is written.** Rewrite it
+when a review returns a verdict, a requirement changes, implementation
+starts, and at the end — the current position only; history stays in
+`progress.md` and `review.md`. At the end it says what shipped, what is
+not solved, and what is left for the user.
 
 
 

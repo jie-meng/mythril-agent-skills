@@ -25,7 +25,7 @@ Implement a planned work item in a workspace initialized by
 ├── analysis.md   # why and how (may include spike findings)
 ├── plan.md       # Summary, Success Criteria, repos, Code Map, tasks
 ├── progress.md   # dated change log
-└── review.md     # plan review rounds + code review rounds + Evidence table
+└── review.md     # Evidence table + plan and code review rounds
 ```
 
 This skill does NOT plan. No work directory for the request → tell the
@@ -40,16 +40,23 @@ follow-ups belong to `fullstack-express` too.
 
 ## How this skill works
 
-| | Lean tier | Full tier |
-|---|---|---|
-| **When** | The tier `plan.md` §Summary records as lean (single repo, no cross-repo contract, no data/schema/migration or external-API change) | Everything else |
-| **Who writes code** | You, directly in the repo | **developer** subagents, one per repo, repos of a wave in parallel |
-| **Review** | 1 independent **code-reviewer** pass + at most 1 confirmation | Per-repo code-reviewer (≤3 rounds) + one cross-repo review |
+The tier in `plan.md` §Summary has two parts. Size decides who writes the
+code; risk decides how deep the reviews go:
 
-Both tiers keep: an independent code review before every commit, the
-Success Criteria gate, `plan_lint`, the Mermaid gate, and documents updated
-in the same pass as code. Lean drops the developer hand-off — for one repo
-it costs a full context rebuild and buys no parallelism.
+| Size | When | Who writes the code |
+|---|---|---|
+| **Small** | At most 2 repos and about 15 production files in the Code Map (tests, docs, and assets do not count) | You, repo by repo — you already hold the plan, and a developer would have to rebuild it |
+| **Large** | Anything bigger | **developer** subagents, one per repo or phase, the repos of a wave in parallel |
+
+| Risk | When | Code review |
+|---|---|---|
+| **High** | Any of: a cross-repo contract; a persisted-data, schema, or migration change; an external API (one consumed outside the repo); auth or security; an architectural refactor; deep (spike) mode | One per repo, up to 3 rounds; a high-risk phase is reviewed and committed on its own |
+| **Low** | None of them — a single repo, or several that share no new or changed contract | One per repo, plus at most one confirmation |
+
+At any size and risk: an independent code review before every commit, one
+cross-repo review when there are several repos, every gate of Step 6, and
+documents updated in the same pass as the code — the user never has to ask
+for them.
 
 **Reading discipline — load only what the current step needs.**
 
@@ -61,12 +68,12 @@ it costs a full context rebuild and buys no parallelism.
 | `references/template-rules.<lang>.md` | Writing document prose or the final report |
 | `references/review-formats.<lang>.md` | Writing a code review or cross-repo section in `review.md` |
 | `references/cross-repo-review.md` | After the final wave of a multi-repo item |
-| `references/full-tier.md` | Step 4, only at full tier |
+| `references/developer-loop.md` | Step 4, only for a large item |
 | `references/pr-creation.md` | Step 7, only when `github_repos=true` |
 | `references/no-vcs-repos.md` | A repo in scope has no git metadata |
 | `references/follow-up.md` | Feedback, a log, or a fix request on an implemented item; resuming |
 | `references/lessons-learned.md` | Step 8, only when a lesson clears its value bar |
-| `references/MERMAID-RULES.md` | Before editing a diagram |
+| `references/MERMAID-RULES.md` | Only when a `mermaid_lint` error is unclear — the drawing rules are in `template-rules` |
 
 `SKILL_PATH` is this skill's installed directory. `<lang>` is `en` or `zh`.
 
@@ -134,18 +141,21 @@ starting: every orchestration step re-sends that history, and the work
 directory is the complete handoff.
 
 **Read what you need, not everything.** Read `plan.md` and `analysis.md` in
-full — they are the spec. From `review.md` read §Status Overview and the
-Evidence table; from `progress.md` the latest entries. Open older review
-rounds or log entries only when a step needs them; the history is on disk.
+full — they are the spec, and the Summary's status line is the item's
+current position. From `review.md` read the Evidence table and the newest
+round; from `progress.md` the latest entry. Open older rounds or entries
+only when a step needs them; the history is on disk.
 
-**Tier.** Use the tier recorded in `plan.md` §Summary. Run full when none is
-recorded, the user asks for full, or the work has outgrown lean (a second
-repo, a cross-repo contract, persisted data / schema / migration, an API
-consumed outside the repo). Record an upgrade in `progress.md`.
+**Tier.** Use the size and risk in the Summary's status line. An older
+item's `lean` means small and low risk; its `full` means large and high
+risk. None recorded → decide by the tables above. An explicit user request
+wins. Work that outgrows either part (a third repo, a cross-repo contract,
+persisted data) moves up: update the status line and note it in
+`progress.md`.
 
 Partially complete → see "Resuming" in `references/follow-up.md`.
 
-## Step 2 — Confirm Repos, Branches, and Waves
+## Step 2 — Check Repos, Branches, and Waves
 
 For multi-repo items, first compute the waves (do not layer repos by eye —
 transitive dependencies and cycles hide there):
@@ -173,8 +183,7 @@ python3 SKILL_PATH/scripts/git_preflight.py <repo> --target <branch>
   `main`; `default_guessed` → mark it `(guessed)` in the table.
 - `ON_TARGET=true` (resumed work) → no git question for that repo.
 
-Then present, even when confident, and wait for confirmation — one table
-for all repos, never a stop per repo:
+Then show one table for all repos, never one per repo:
 
 ```
 Based on the plan, I'll modify these repositories:
@@ -189,13 +198,15 @@ Git (default branch · state):
   3. web/         dev  · ⚠ on feat/Old-Thing, 3 uncommitted files (src/a.ts, …)
 
 Wave plan:  W1 shared-lib → W2 api → W3 web
-Tier: full
-
-Does this look correct?
+Tier: large, high risk
 ```
 
-For each repo whose `ISSUES` names `not_on_default` or `dirty`, ask in
-the same prompt (the host's choice prompt when it has one — e.g.
+**Stop only when there is something to decide.** Every repo `READY` or
+`NO_GIT`, the repos and branches the ones `plan.md` records, and nothing
+open under the Summary's "needed from you" → say "starting" under the table
+and continue in the same turn: the user confirmed this scope when it was
+planned and has now asked for it. Otherwise ask everything in one prompt
+and wait (the host's choice prompt when it has one — e.g.
 `AskUserQuestion`, one question per repo and issue, at most 4 per call —
 otherwise numbered lists in one message), the recommended option first:
 
@@ -207,8 +218,12 @@ otherwise numbered lists in one message), the recommended option first:
   `git stash push -u -m "fullstack-apply: <work-name>"`, and the final
   report reminds the user to `git stash pop` · **Stop — I'll handle
   them**: the run stops before any branch is created.
+- **A default branch that is guessed or has diverged from its remote** —
+  which branch to start from.
+- **A repo or branch that differs from the plan, or a decision the plan
+  still leaves to the user** — state it and ask.
 
-Never decide either on your own; any other answer → stop.
+Never decide any of these on your own; any other answer → stop.
 
 **Docs repo preflight** — the documents are written from here on:
 
@@ -251,10 +266,14 @@ A repo without git metadata → read `references/no-vcs-repos.md`.
 
 ## Step 4 — Implement
 
-### The implementer checklist (both tiers)
+Take the repos in the wave order of Step 2; a single repo is one wave. A
+wave is a barrier: the next starts only when every repo of the current one
+has committed.
 
-Whoever writes the code — you at lean, the developer at full — inside the
-repo:
+### The implementer checklist
+
+Whoever writes the code — you on a small item, the developer on a large
+one — inside the repo:
 
 1. Read the repo's `AGENTS.md` (mandatory conventions), then `README.md`
    (build / test / lint). `AGENTS.md` wins where both speak.
@@ -283,62 +302,100 @@ repo:
    documented) | none`), any drift from a frozen contract, a commit message
    in the repo's convention.
 
-### Lean loop (one repo)
+### Small item — you write the code
 
-1. Run the implementer checklist yourself.
-2. **Independent review** — delegate to a fresh **code-reviewer**
-   subagent, mode per-repo, with: the repo's tasks and the Success Criteria
-   it proves (quote them), the relevant `analysis.md` section paths, your
-   change summary and test result, and the work-dir path. It runs
-   `git diff --cached` itself. Never self-review when a subagent is
-   available — you wrote the code and carry its assumptions.
-3. `NEEDS_FIXES` → fix. If every finding is P1 and each fix is proven by
+For each wave:
+
+1. Run the implementer checklist yourself, one repo after another.
+2. Bring the documents up to the diff ("Before each review" below).
+3. **Independent review** — delegate each repo to a fresh
+   **code-reviewer** subagent, all repos of the wave in one turn, mode
+   per-repo, with: the repo's tasks and the Success Criteria it proves
+   (quote them), the relevant `analysis.md` section paths, your change
+   summary and test result, the repo skills you followed, and the work-dir
+   path. It runs `git diff --cached` itself. Never self-review when a
+   subagent is available — you wrote the code and carry its assumptions.
+4. `NEEDS_FIXES` → fix. If every finding is P1 and each fix is proven by
    tests / lint / build, re-run those instead of a review round. A P0, or a
-   fix nothing mechanical proves, gets **one** confirmation review — a
-   fresh code-reviewer on the round-2+ brief below. Still open after it →
-   escalate to the user (a P0 never closes as a known risk).
-4. `PASS` / `PASS_WITH_RISKS` → commit and bookkeep (4e).
+   fix nothing mechanical proves, gets a confirmation review — a fresh
+   code-reviewer on the round-2+ brief below; one at low risk, up to two at
+   high. Still open after it → escalate to the user (a P0 never closes as a
+   known risk). `FAIL` → stop that repo and take it to the user.
+5. The review is closed (below) → record and commit (4e), then the wave
+   gate.
 
-### Full tier — the wave loop
+### Large item — developers write the code
 
-**Read `references/full-tier.md`.** Repos run in dependency waves from
-`compute_waves.py`; a wave is a barrier (the next starts only when every
-repo of the current one has committed). Each repo — or each phase of a
-large repo slice — gets a fresh **developer** subagent, then its own
-per-repo code review (≤3 rounds) and commit (4e below); fix rounds go to
-a fresh developer. You write only the tracking documents, commits, and
-PRs. After the final wave's gate → Step 5.
+**Read `references/developer-loop.md`**; it replaces the five steps above.
+Each repo — or each phase of a large repo slice — gets a fresh
+**developer** subagent, the repos of a wave in parallel; fix rounds go to
+a fresh developer. Phases only stage: the repo is reviewed and committed
+after its last one. You write only the tracking documents, commits, and
+PRs.
 
-### Reviews and commits (both tiers)
+### Reviews and commits (any size)
+
+**One review per repo**, once everything it has to do is staged. Two
+exceptions:
+
+- **A high-risk phase** — it builds a frozen contract, migrates persisted
+  data, or changes auth or security — is reviewed and committed on its own,
+  before the work that builds on it.
+- **A very large diff** — over about 800 changed production lines (`git
+  diff --cached --stat`) — is split by module among 2–4 fresh reviewers in
+  parallel, because one reviewer reads about the same amount however large
+  the diff is. Each brief names the files it owns and lists the rest, so a
+  call that crosses the split is still followed. Record their output as
+  **one** round; the strictest verdict counts.
+
+**Before each review — the documents catch up with the diff.** With the
+repo's change staged:
+
+```bash
+python3 SKILL_PATH/scripts/plan_lint.py --code-map <repo> <work-dir>
+```
+
+Add a Code Map row (path, symbols, what changed) for every `UNMAPPED:`
+line and re-run until `STATUS=PASS`. A diff that moved a responsibility,
+changed a call order, added or removed a component, or altered a contract
+has made `analysis.md` false: rewrite that section and its diagram now.
+The reviewer then spends its attention on behavior, not on missing rows.
 
 If the host cannot load `code-reviewer`, use any fresh-context read-only
 subagent with the agent file as its brief; failing that, self-review and
 **say so in `review.md`**.
 
-**Round 2+ briefs (both tiers).** Every re-review runs as a **fresh**
-code-reviewer on ONLY: the previous round's output, the `review.md` §Status
-Overview, the Evidence table, this round's change list, and the instruction
-to read the staged diff. No document history — it lives on disk.
+**Round 2+ briefs.** Every re-review runs as a **fresh** code-reviewer on
+ONLY: the previous round's output with each finding's outcome, the Evidence
+table, this round's change list, and the instruction to read the staged
+diff. No document history — it lives on disk.
 
-**4e. Commit and bookkeep, per repo, as each passes** (never hold a green
-repo hostage to a red sibling):
+**When a review is closed.** `PASS` / `PASS_WITH_RISKS`, or `NEEDS_FIXES`
+with no P0 open and, on every P1's own line in `review.md`, its outcome:
+`**Fixed**: <what changed; the test that proves it>`, `**Rejected**:
+<why>`, or — only for a P1 the user accepted after the last round —
+`**Risk**: R<n>`, a row of `plan.md` §Risks (`**已修复**：` / `**已拒绝**：`
+/ `**转为风险**：`). Never rewrite the reviewer's text or verdict, and never
+commit a repo whose review is open.
 
-1. `git commit -m "<message>"` — the developer's message reconciled with
-   repo convention. One commit per repo per round unless `plan.md`
-   schedules phases or the user asks.
-2. `progress.md` — commit summary and verdict (`**Result**:` / `**结果**：`
-   first line, process notes in the tail; see the template).
-3. `plan.md` Code Map — merge the round's actual paths (union of
-   `git show --name-only` over every commit of the round). Rows from earlier
-   rounds stay; unplanned touched files go in.
-4. `review.md` — the round's `**Document Sync**` / `**文档同步**` line (one
-   clause per document: what changed or why nothing did), and for a repo
-   that ships `.agents/skills/`, the `**Repo Skills**` / `**仓库技能**` line
-   listing every indexed skill and which were read. A round that moved a
-   responsibility, changed a call order, or altered a contract has
-   invalidated `analysis.md` — rewrite that section now. Formats:
-   `review-formats.<lang>.md`.
+**4e. Record and commit, per repo, as each review closes** (never hold a
+green repo hostage to a red sibling):
+
+1. `review.md` — the round (format: `review-formats.<lang>.md`) with every
+   outcome, and the reviewer's Evidence rows copied into the one table at
+   the top.
+2. `git commit -m "<message>"` — in the repo's convention. One commit per
+   review, unless the user asks for more.
+3. `progress.md` — a dated entry: the result first (`**Result**:` /
+   `**结果**：`), then the commit line; see the template.
+4. `plan.md` — tick the repo's tasks; §Summary's status line, the only
+   place the status is written, says where the implementation stands.
 5. `graphify_check.py <repo>` → if present, `graphify update` in the repo.
+
+**Wave gate — before the next wave.** Every repo of this wave is committed,
+not merely done, and each frozen contract it owns was compared with what
+was built: drift is fixed upstream now, or frozen as an explicit amendment
+in `analysis.md` that the downstream work follows.
 
 ## Step 5 — Cross-Repo Consistency Review (multi-repo only)
 
@@ -354,13 +411,18 @@ fails.
 1. Bring the documents to their final state: `analysis.md` updated in
    place if the approach, structure, or flow changed (the dated note goes
    in `progress.md`), the final `progress.md` entry, `plan.md` tasks
-   checked off and §Summary refreshed to the final state, the Evidence
-   table closed, and `review.md` §Status Overview refreshed.
+   checked off, the Evidence table closed, and §Summary rewritten to the
+   final state: what shipped, what is not solved, what is left for the user.
 2. Run the gates — all must pass; fix and re-run, never reason around one:
-   - **Review completion** — `review.md` has a code-review verdict
-     (`### Verdict` / `### 结论`) for every repo, and a cross-repo verdict for
-     multi-repo items. A plan-review verdict does not count — it predates the
-     code.
+   - **Review completion** — `review.md` has a closed code review
+     (`### Verdict` / `### 结论`; "When a review is closed", Step 4) for every
+     repo, and a cross-repo verdict for multi-repo items. A plan-review
+     verdict does not count — it predates the code.
+   - **Code Map** — per repo, over everything the item committed:
+     `python3 SKILL_PATH/scripts/plan_lint.py --code-map <repo> --range
+     <base>...HEAD <work-dir>` → `STATUS=PASS` (`<base>`: the branch Step 3
+     branched from). Drop an `UNTOUCHED:` row — a planned path nothing
+     changed — unless an earlier merged round changed it.
    - **Success Criteria** — every criterion is `✅ Pass` with evidence,
      `❌ Fail`, or waived with a documented reason. A criterion only a test
      run can prove, with no verified run, is `⚠️ Skipped (no verified test run
@@ -368,9 +430,7 @@ fails.
      its Evidence row in the same edit.
    - **Documents match the code** — `analysis.md`'s approach, structure, flow,
      and diagrams describe what was committed (contradicted sections are
-     rewritten, not annotated); `plan.md` tasks match `progress.md`; the Code
-     Map covers every changed file; every code-review round carries its
-     Document Sync (and Repo Skills) line.
+     rewritten, not annotated); `plan.md` tasks match what shipped.
    - **Mermaid** — `python3 SKILL_PATH/scripts/mermaid_lint.py <file>...` on
      every work-dir file with a ` ```mermaid ` block → `STATUS=PASS`.
    - **Consistency** — `python3 SKILL_PATH/scripts/plan_lint.py <work-dir>` →
@@ -409,8 +469,8 @@ hard-won design rationale, or a corrected recurring mistake: read
 
 ## Error Handling
 
-- Test failures → fix them yourself (lean) or a fresh developer on a fix
-  brief (full: `references/full-tier.md` 4c); non-obvious failures →
+- Test failures → fix them yourself (small) or a fresh developer on a fix
+  brief (large: `references/developer-loop.md` 4c); non-obvious failures →
   debugger first, never "try and see".
 - Environment setup fails → follow the repo README; if still failing, note
   it in `progress.md` and ask.
@@ -421,21 +481,13 @@ hard-won design rationale, or a corrected recurring mistake: read
 
 ## Guardrails
 
-- Implements, never plans. No work directory → `fullstack-propose`, unless
-  the request qualifies for `fullstack-express`.
-- Every commit is preceded by an independent code review; a red repo never
-  releases its dependents and never blocks independent siblings.
-- Waves come from `compute_waves.py`; structural errors send the item back
-  to `fullstack-propose`. One agent per repo at a time.
-- Code and documents move in the same pass, attested per round; the user
-  never has to ask for the documents a second time.
-- Never finalize with a failing gate or a silently dropped Success
-  Criterion.
 - Git state comes from `git_preflight.py`, never guessed. Never stash,
   discard, switch branches over uncommitted files, merge, rebase, or
   force-push without the user's answer.
-- The docs repo has no feature branches. Never reopen an archived work
-  directory — successors are `-vN` items via `fullstack-propose`.
+- Never commit a repo without a closed independent review, and never
+  finalize with a failing gate or a silently dropped Success Criterion.
+- Never reopen an archived work directory — successors are `-vN` items via
+  `fullstack-propose`.
 - Requirements: Python 3.10+; `jira`, `confluence`, `gh-operations`,
   `figma` as needed; `github-pr-create` + authenticated `gh` when
   `github_repos=true`.

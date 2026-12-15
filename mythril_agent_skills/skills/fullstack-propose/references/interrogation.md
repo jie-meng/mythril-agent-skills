@@ -1,12 +1,13 @@
 # Requirements Interrogation — question format, modes, records
 
-Read this when Step 3.5 of `SKILL.md` decides the gate runs. It holds the
+Read this when Step 3 of `SKILL.md` has a question to ask. It holds the
 question format, the plain-words rules, standard vs. grill mode, and how
 the answers are recorded.
 
 ## One round, at most five questions
 
-Ask `Q1..Qn` with `n <= 5`, all in one message. Each question carries:
+Ask `Q1..Qn` with `n <= 5`, all inside the Step 3 message that presents
+the repos, work type, name, and tier. Each question carries:
 
 | Part | Content |
 |------|---------|
@@ -50,11 +51,12 @@ lives in `references/template-rules.<lang>.md`
 | `Q2 — persisted schema backward-compatibility strategy` | `Q2 — Old app versions must keep working? For example: the settings file gets a new format, and a phone still running the old build must still open settings. Recommendation: keep the old format readable — the old build just won't show the new setting. This is cheap to change later.` |
 | `Q3 — rollout 是否保留 feature flag 以支持回滚` | `Q3 — 上线后发现问题，怎么退回来？比如：加一个设置页里的开关，出问题关掉几秒就恢复；不加就得重新发版，可能等一两天。推荐：加开关（多半天工作量，换一个能秒回退的保险）。` |
 
-- **Standard mode** — at most two rounds. A second round runs only when an
-  answer opens a new plan-shaping decision, and it asks that new frontier
-  only.
+- **Standard mode** — the Step 3 message is the round. One more runs only
+  when an answer opens a new plan-shaping decision, and it asks that new
+  frontier only, without repeating the scope the user already confirmed.
 - **Grill mode** — the user said "grill me", "拷问我", "盘问我", or
-  "别急着给方案". No round cap and no five-question cap: ask the current
+  "别急着给方案". The first round still rides in the Step 3 message. No
+  round cap and no five-question cap: ask the current
   frontier, wait for the answers, recompute the frontier from them, repeat
   until no plan-shaping decision is left. Stop on decisions, not on a
   count.

@@ -2,9 +2,8 @@
 
 Covers Success-Criteria ↔ Evidence-row reconciliation, plan-review closure
 and round numbering, task-id references (review→plan and plan→task-list),
-placeholder detection, the Code
-Map reverse index, the per-round document-sync attestation, the summary's
-freshness against the newest plan-review round, and the CLI
+placeholder detection, the Code Map reverse index, the freshness of the
+summary's status line, sections only older items carry, and the CLI
 contract (lint mode and `--find` lookup mode) used by the fullstack
 skills.
 """
@@ -16,7 +15,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+from mythril_agent_skills.shared.plan import plan_lint
 from mythril_agent_skills.shared.plan.plan_lint import (
+    compare_code_map,
     detect_verdict,
     discover_docs_dir,
     find_in_docs_dir,
@@ -28,10 +31,13 @@ from mythril_agent_skills.shared.plan.plan_lint import (
     parse_code_map_rows,
     parse_coverage_rows,
     parse_evidence_rows,
+    parse_findings,
+    parse_numstat,
     parse_plan_review_rounds,
     parse_req_ids,
     parse_sc_ids,
     parse_task_ids,
+    repo_names,
 )
 
 
@@ -612,173 +618,65 @@ class TestCheckCodeMap:
 
 
 # ---------------------------------------------------------------------------
-# Check 10 — document-sync attestation
+# Retired checks 10, 13, 14 — sections only older items carry
 # ---------------------------------------------------------------------------
 
-ATTESTATION = (
-    "**文档同步**：`analysis.md` —— 目标架构图随之更新；"
-    "`plan.md` —— 无（仅实现细节）；`progress.md` —— 新增当日条目；"
-    "`review.md` —— 本节"
-)
 
-
-def _code_round(repo: str, round_no: int, attestation: str = "") -> str:
-    """One `## 代码审查` section, optionally carrying the attestation."""
+def _code_round(repo: str, round_no: int, extra: str = "") -> str:
+    """One `## 代码审查` section, with `extra` appended to it."""
     return (
         f"\n## 代码审查 — {repo} — 第 {round_no} 轮 — 2026-09-2{round_no}\n\n"
-        "### 结论\n\nPASS — 无阻塞。\n\n"
-        "### 提交记录\n\n| Hash | Message |\n|---|---|\n| `abc1234` | feat: x |\n\n"
-        "### 文档同步\n\n" + (attestation + "\n" if attestation else "")
+        "### 结论\n\nPASS — 无阻塞。\n\n" + extra
     )
 
 
-class TestDocumentSync:
-    def test_plan_only_item_is_silent(self, tmp_path: Path):
-        findings = lint_work_dir(_work_dir(tmp_path, PLAN_OK, REVIEW_OK))
-        assert not [f for f in findings if "文档同步" in f.message]
-
-    def test_newest_round_without_attestation_is_a_warning(self, tmp_path: Path):
-        findings = lint_work_dir(
-            _work_dir(tmp_path, PLAN_OK, REVIEW_OK + _code_round("api", 1))
-        )
-        assert any(
-            "newest code review round" in m for m in _warnings(findings)
-        )
-
-    def test_older_rounds_are_not_back_filled(self, tmp_path: Path):
-        # two rounds, neither attested: only the newest is demanded
-        review = REVIEW_OK + _code_round("api", 1) + _code_round("api", 2)
-        findings = lint_work_dir(_work_dir(tmp_path, PLAN_OK, review))
-        missing = [m for m in _warnings(findings) if "文档同步" in m]
-        assert len(missing) == 1
-        assert "第 2 轮" in missing[0]
-
-    def test_earlier_rounds_need_no_backfill(self, tmp_path: Path):
-        review = REVIEW_OK + _code_round("api", 1) + _code_round("api", 2, ATTESTATION)
-        findings = lint_work_dir(_work_dir(tmp_path, PLAN_OK, review))
-        assert not [f for f in findings if "文档同步" in f.message]
-
-    def test_round_after_the_first_attestation_must_attest(self, tmp_path: Path):
-        review = (
-            REVIEW_OK
-            + _code_round("api", 1, ATTESTATION)
-            + _code_round("web", 1)
-            + _code_round("web", 2)
-        )
-        findings = lint_work_dir(_work_dir(tmp_path, PLAN_OK, review))
-        errors = _warnings(findings)
-        assert any(
-            "changes code but carries no" in m and "web — 第 1 轮" in m
-            for m in errors
-        )
-        assert any("newest code review round" in m for m in errors)
-
-    def test_attestation_naming_three_of_four_is_a_warning(self, tmp_path: Path):
-        partial = ATTESTATION.replace("`progress.md` —— 新增当日条目；", "")
-        findings = lint_work_dir(
-            _work_dir(tmp_path, PLAN_OK, REVIEW_OK + _code_round("api", 1, partial))
-        )
-        errors = _warnings(findings)
-        assert any("omits progress.md" in m for m in errors)
-
-    def test_heading_without_line_is_not_an_attestation(self, tmp_path: Path):
-        review = REVIEW_OK + _code_round("api", 1).replace(
-            "### 文档同步\n\n", "### 文档同步\n\n本轮改了些东西。\n\n"
-        )
-        findings = lint_work_dir(_work_dir(tmp_path, PLAN_OK, review))
-        assert any(
-            "newest code review round" in m for m in _warnings(findings)
-        )
-
-
-# ---------------------------------------------------------------------------
-# Check 14 — repo skills index
-# ---------------------------------------------------------------------------
-
-REPO_SKILLS_LINE = (
-    "### 仓库技能\n\n"
-    "**仓库技能**：deploy-helper、release-helper —— deploy-helper 与本轮相关并已加载\n\n"
+# What a round written before the retirement looks like: a commit table, a
+# Repo Skills line naming one of two skills, and a Document Sync line that
+# answers three of the four documents.
+OLD_ROUND_TAIL = (
+    "### 提交记录\n\n| Hash | Message |\n|---|---|\n| `abc1234` | feat: x |\n\n"
+    "### 仓库技能\n\n**仓库技能**：deploy-helper —— 已加载\n\n"
+    "### 文档同步\n\n**文档同步**：`analysis.md` —— 无；`plan.md`；"
+    "`review.md` —— 本节\n"
+)
+OLD_STATUS_OVERVIEW = (
+    "## 状态速览\n\n"
+    "**最新结论**：方案审查 PASS（第 1 轮）\n\n"
+    "**审查轮次**：方案审查 4 轮（同一循环，上限 3 轮）\n\n"
 )
 
 
-def _workspace_work_dir(tmp_path: Path, skills: list[str]) -> Path:
-    """Create a work dir inside a workspace whose `api` repo ships skills."""
-    root = tmp_path / "ws"
-    work = root / "docs" / "changes" / "fix" / "demo"
-    work.mkdir(parents=True)
-    (root / "fullstack.json").write_text(
-        '{"docs_dir": "docs"}', encoding="utf-8"
-    )
-    for skill in skills:
-        skill_md = root / "api" / ".agents" / "skills" / skill / "SKILL.md"
-        skill_md.parent.mkdir(parents=True)
-        skill_md.write_text(f"---\nname: {skill}\n---\n", encoding="utf-8")
-    return work
+class TestRetiredSections:
+    """The three self-attested records are gone; no item is asked for them."""
 
-
-def _lint_in_workspace(work: Path, review: str) -> list:
-    (work / "plan.md").write_text(PLAN_OK, encoding="utf-8")
-    (work / "review.md").write_text(review, encoding="utf-8")
-    return lint_work_dir(work)
-
-
-class TestRepoSkills:
-    def test_missing_line_is_a_warning(self, tmp_path: Path):
-        work = _workspace_work_dir(tmp_path, ["deploy-helper", "release-helper"])
-        review = REVIEW_OK + _code_round("api", 1, ATTESTATION)
-        errors = _warnings(_lint_in_workspace(work, review))
-        assert any(
-            "Repo Skills" in message and "deploy-helper" in message
-            for message in errors
+    def _workspace(self, tmp_path: Path) -> Path:
+        """A work dir in a workspace whose `api` repo ships two skills."""
+        root = tmp_path / "ws"
+        work = root / "docs" / "changes" / "fix" / "demo"
+        work.mkdir(parents=True)
+        (root / "fullstack.json").write_text(
+            '{"docs_dir": "docs"}', encoding="utf-8"
         )
+        for skill in ("deploy-helper", "release-helper"):
+            skill_md = root / "api" / ".agents" / "skills" / skill / "SKILL.md"
+            skill_md.parent.mkdir(parents=True)
+            skill_md.write_text(f"---\nname: {skill}\n---\n", encoding="utf-8")
+        return work
 
-    def test_line_covering_every_indexed_skill_passes(self, tmp_path: Path):
-        work = _workspace_work_dir(tmp_path, ["deploy-helper", "release-helper"])
-        review = (
-            REVIEW_OK
-            + _code_round("api", 1, ATTESTATION)
-            + REPO_SKILLS_LINE
-        )
-        errors = _errors(_lint_in_workspace(work, review))
-        assert not [message for message in errors if "Repo Skills" in message]
-
-    def test_partial_line_names_the_missing_skill(self, tmp_path: Path):
-        work = _workspace_work_dir(tmp_path, ["deploy-helper", "release-helper"])
-        partial = "### 仓库技能\n\n**仓库技能**：deploy-helper —— 已加载\n\n"
-        review = REVIEW_OK + _code_round("api", 1, ATTESTATION) + partial
-        errors = _warnings(_lint_in_workspace(work, review))
-        assert any("release-helper" in message for message in errors)
-
-    def test_repo_without_skills_is_silent(self, tmp_path: Path):
-        work = _workspace_work_dir(tmp_path, [])
-        review = REVIEW_OK + _code_round("api", 1, ATTESTATION)
-        errors = _errors(_lint_in_workspace(work, review))
-        assert not [message for message in errors if "Repo Skills" in message]
-
-    def test_legacy_heading_repo_is_recognized(self, tmp_path: Path):
-        work = _workspace_work_dir(tmp_path, ["deploy-helper"])
-        review = (
-            REVIEW_OK
-            + "\n## api — Review Round 1 — 2026-09-21\n\n### 结论\n\nPASS\n\n"
-            + "### 文档同步\n\n"
-            + ATTESTATION
-            + "\n"
-        )
-        errors = _warnings(_lint_in_workspace(work, review))
-        assert any(
-            "Repo Skills" in message and "deploy-helper" in message
-            for message in errors
-        )
-
-    def test_work_dir_outside_a_workspace_is_silent(self, tmp_path: Path):
+    def test_a_round_without_attestations_is_clean(self, tmp_path: Path):
+        work = self._workspace(tmp_path)
         findings = lint_work_dir(
-            _work_dir(tmp_path, PLAN_OK, REVIEW_OK + _code_round("api", 1, ATTESTATION))
+            _work_dir(work, PLAN_OK, REVIEW_OK + _code_round("api", 1))
         )
-        assert not [
-            message
-            for message in _errors(findings)
-            if "Repo Skills" in message
-        ]
+        assert findings == []
+
+    def test_an_older_item_still_lints_clean(self, tmp_path: Path):
+        work = self._workspace(tmp_path)
+        review = REVIEW_OK.replace(
+            "# 审查：demo\n\n", "# 审查：demo\n\n" + OLD_STATUS_OVERVIEW, 1
+        )
+        review += _code_round("api", 1, OLD_ROUND_TAIL) + _code_round("api", 2)
+        assert lint_work_dir(_work_dir(work, PLAN_OK, review)) == []
 
 
 # ---------------------------------------------------------------------------
@@ -1000,6 +898,16 @@ class TestDiscoverDocsDir:
         docs = _docs_dir_with(tmp_path, {"feat/x": PLAN_OK})
         assert discover_docs_dir(docs / "changes/feat/x") == docs.resolve()
 
+    def test_unreadable_sibling_directory_is_skipped(self, tmp_path: Path):
+        locked = tmp_path / "locked"
+        locked.mkdir()
+        locked.chmod(0)
+        try:
+            (tmp_path / "work" / "changes" / "feat").mkdir(parents=True)
+            assert discover_docs_dir(tmp_path) == tmp_path / "work"
+        finally:
+            locked.chmod(0o700)
+
     def test_returns_none_when_nothing_matches(self, tmp_path: Path):
         assert discover_docs_dir(tmp_path) is None
 
@@ -1074,14 +982,6 @@ class TestFindCli:
 # look up, and never let a weak row pass as ownership
 # ---------------------------------------------------------------------------
 
-ATTESTATION_WRAPPED = (
-    "**文档同步**：`analysis.md` —— 目标架构图随之更新；\n"
-    "`plan.md` —— 无（仅实现细节）；`progress.md` —— 新增当日条目；\n"
-    "`review.md` —— 本节\n"
-)
-ATTESTATION_NAMES_ONLY = (
-    "**文档同步**：`analysis.md` `plan.md` `progress.md` `review.md`"
-)
 CODE_MAP_MULTI_PATH = """## 代码地图（Code Map）
 
 | 仓库 | 路径 | 符号 | 改了什么 |
@@ -1110,42 +1010,6 @@ CODE_MAP_ROOT_FILE = """## 代码地图（Code Map）
 
 def _warnings(findings) -> list[str]:
     return [f.message for f in findings if f.level == "WARN"]
-
-
-class TestAttestationFormat:
-    def test_template_wrapped_paragraph_is_read(self, tmp_path: Path):
-        """The shipped template soft-wraps its clauses; that must count."""
-        findings = lint_work_dir(
-            _work_dir(
-                tmp_path,
-                PLAN_OK,
-                REVIEW_OK + _code_round("api", 1, ATTESTATION_WRAPPED),
-            )
-        )
-        assert not [f for f in findings if "文档同步" in f.message]
-
-    def test_four_bare_names_are_not_an_answer(self, tmp_path: Path):
-        findings = lint_work_dir(
-            _work_dir(
-                tmp_path,
-                PLAN_OK,
-                REVIEW_OK + _code_round("api", 1, ATTESTATION_NAMES_ONLY),
-            )
-        )
-        assert any("no clause" in m for m in _warnings(findings))
-
-    def test_legacy_review_round_heading_is_still_a_code_round(
-        self, tmp_path: Path
-    ):
-        """A follow-up round inherits the item's own heading style."""
-        review = (
-            REVIEW_OK
-            + "\n## api — Review Round 3 — 2026-09-28\n\n"
-            "### Verdict\n\nPASS — no blockers.\n"
-        )
-        findings = lint_work_dir(_work_dir(tmp_path, PLAN_OK, review))
-        named = [m for m in _warnings(findings) if "newest code review round" in m]
-        assert named and "Review Round 3" in named[0]
 
 
 class TestCodeMapRowQuality:
@@ -1216,33 +1080,6 @@ class TestFindOwnershipStrength:
         assert "no Code Map owns this" in result.stdout
 
 
-class TestAttestationLocation:
-    """A round that only quotes the label has not attested anything."""
-
-    QUOTING_TABLE = (
-        "\n## 代码审查 — api — 第 5 轮 — 2026-09-28\n\n"
-        "### 结论\n\nPASS — 无阻塞。\n\n"
-        "| # | 缺陷 | 证据 |\n|---|---|---|\n"
-        "| D2 | 空话可满足声明 | `**文档同步**：analysis.md plan.md progress.md "
-        "review.md` → PASS |\n"
-    )
-
-    def test_table_quote_does_not_count_as_attestation(self, tmp_path: Path):
-        findings = lint_work_dir(_work_dir(tmp_path, PLAN_OK, REVIEW_OK + self.QUOTING_TABLE))
-        named = [m for m in _warnings(findings) if "newest code review round" in m]
-        assert named and "第 5 轮" in named[0]
-
-    def test_real_paragraph_after_a_quoting_table_is_read(self, tmp_path: Path):
-        review = (
-            REVIEW_OK
-            + self.QUOTING_TABLE
-            + "\n### 文档同步\n\n"
-            + ATTESTATION_WRAPPED
-        )
-        findings = lint_work_dir(_work_dir(tmp_path, PLAN_OK, review))
-        assert not [f for f in findings if "文档同步" in f.message]
-
-
 # ---------------------------------------------------------------------------
 # Check 11 — plan.md task references resolve to its own task list
 # ---------------------------------------------------------------------------
@@ -1301,7 +1138,7 @@ class TestTaskRefsInPlan:
 
 
 # ---------------------------------------------------------------------------
-# Check 12 — plan.md's summary reflects the newest plan-review round
+# Check 12 — the status line of plan.md's summary is not left behind
 # ---------------------------------------------------------------------------
 
 FRESH_STATUS = "**状态**：第 1 轮方案审查 PASS，规划完成。"
@@ -1387,121 +1224,63 @@ class TestSummaryFreshness:
         )
         assert not [m for m in _errors(findings) if "newest plan-review" in m]
 
-    def test_code_review_round_ends_the_check(self, tmp_path: Path):
-        # Once code review starts, the status line reports implementation and
-        # the live plan-review position is review.md's status overview — a
-        # summary that no longer names the round is not drift.
+    def test_code_review_round_ends_the_plan_round_check(self, tmp_path: Path):
+        # Once code review starts, the status line reports implementation;
+        # a summary that no longer names the plan round is not drift.
         findings = lint_work_dir(
             _work_dir(
                 tmp_path,
                 PLAN_STALE_SUMMARY,
-                REVIEW_TWO_ROUNDS + _code_round("api", 1, ATTESTATION),
+                REVIEW_TWO_ROUNDS + _code_round("api", 1),
             )
         )
-        assert not [m for m in _errors(findings) if "newest plan-review" in m]
+        assert not [m for m in _warnings(findings) if "newest plan-review" in m]
 
-
-# ---------------------------------------------------------------------------
-# Check 13 — the same-loop plan-review pass count in the status overview
-# ---------------------------------------------------------------------------
-
-
-def _plan_for_round(total: int) -> str:
-    """PLAN_OK whose summary names the final plan-review round."""
-    return PLAN_OK.replace(
-        FRESH_STATUS,
-        f"**状态**：第 {total} 轮方案审查 PASS，规划完成。",
+    @pytest.mark.parametrize(
+        "status",
+        [
+            "**状态**：审查通过待实施——小规模、低风险——方案审查第 1 轮 PASS",
+            "**状态**：规划中——小规模、低风险",
+            "**Status**: ready to implement — small, low risk — round 1 PASS",
+            "**Status**: planning — large, high risk",
+        ],
     )
-
-
-def _review_with_loop_line(rounds_line: str, total: int) -> str:
-    """A review with `total` closed rounds and `rounds_line` in its overview."""
-    review = REVIEW_OK
-    for number in range(2, total + 1):
-        review += (
-            f"\n## 方案审查 — 第 {number} 轮 — 2026-09-2{number}\n\n"
-            "### 结论\n\nPASS — no blocking findings.\n"
+    def test_planning_status_after_a_code_review_is_a_warning(
+        self, tmp_path: Path, status: str
+    ):
+        plan = PLAN_OK.replace(FRESH_STATUS, status)
+        findings = lint_work_dir(
+            _work_dir(tmp_path, plan, REVIEW_OK + _code_round("api", 1))
         )
-    overview = (
-        "## 状态速览\n\n"
-        f"**最新结论**：方案审查 PASS（第 {total} 轮）\n\n"
-        f"**审查轮次**：{rounds_line}\n\n"
-        "**活风险**：无\n\n"
-        "**待决策**：无\n\n"
+        assert len(findings) == 1
+        assert "code has been reviewed" in _warnings(findings)[0]
+
+    @pytest.mark.parametrize(
+        "status",
+        [
+            "**状态**：实施中——小规模、低风险——规划中提出的 3 个问题已全部解决",
+            "**状态**：已完成——大规模、高风险——3 个仓库全部合入",
+            "**Status**: in progress — small, low risk — planning took 2 rounds",
+            "**Status**: done — small, low risk — shipped in 2 repos",
+        ],
     )
-    return review.replace("# 审查：demo\n\n", "# 审查：demo\n\n" + overview, 1)
-
-
-class TestLoopCap:
-    def _findings(self, tmp_path: Path, rounds_line: str, total: int):
-        return lint_work_dir(
-            _work_dir(
-                tmp_path,
-                _plan_for_round(total),
-                _review_with_loop_line(rounds_line, total),
-            )
+    def test_status_that_moved_on_is_silent(self, tmp_path: Path, status: str):
+        plan = PLAN_OK.replace(FRESH_STATUS, status)
+        findings = lint_work_dir(
+            _work_dir(tmp_path, plan, REVIEW_OK + _code_round("api", 1))
         )
+        assert findings == []
 
-    def test_four_passes_in_one_loop_warn(self, tmp_path: Path):
-        findings = self._findings(
-            tmp_path, "方案审查 4 轮（同一循环，上限 3 轮）", 4
+    def test_legacy_round_heading_is_still_a_code_round(self, tmp_path: Path):
+        """A follow-up round inherits the item's own heading style."""
+        plan = PLAN_OK.replace(FRESH_STATUS, "**状态**：规划中——第 1 轮 PASS")
+        review = (
+            REVIEW_OK
+            + "\n## api — Review Round 3 — 2026-09-28\n\n"
+            "### Verdict\n\nPASS — no blockers.\n"
         )
-        assert _errors(findings) == []
-        assert any(
-            "one loop" in m and "cap 3" in m for m in _warnings(findings)
-        )
-
-    def test_range_of_three_same_loop_passes_stays_silent(
-        self, tmp_path: Path
-    ):
-        findings = self._findings(
-            tmp_path, "方案审查 4 轮（第 2–4 轮同一循环，上限 3 轮）", 4
-        )
-        assert not any("one loop" in m for m in _warnings(findings))
-
-    def test_full_width_tilde_range_stays_silent(self, tmp_path: Path):
-        # CJK input methods emit U+FF5E for the range dash.
-        findings = self._findings(
-            tmp_path, "方案审查 4 轮（第 2～4 轮同一循环，上限 3 轮）", 4
-        )
-        assert _errors(findings) == []
-        assert not any("one loop" in m for m in _warnings(findings))
-
-    def test_full_width_hyphen_range_stays_silent(self, tmp_path: Path):
-        # CJK input methods emit U+FF0D for the range dash.
-        findings = self._findings(
-            tmp_path, "方案审查 4 轮（第 2－4 轮同一循环，上限 3 轮）", 4
-        )
-        assert _errors(findings) == []
-        assert not any("one loop" in m for m in _warnings(findings))
-
-    def test_three_same_loop_passes_stay_silent(self, tmp_path: Path):
-        findings = self._findings(
-            tmp_path, "方案审查 3 轮（同一循环，已达上限 3 轮）", 3
-        )
-        assert not any("one loop" in m for m in _warnings(findings))
-
-    def test_total_four_without_the_annotation_stays_silent(
-        self, tmp_path: Path
-    ):
-        findings = self._findings(tmp_path, "方案审查 4 轮。", 4)
-        assert not any("one loop" in m for m in _warnings(findings))
-
-    def test_english_range_stays_silent(self, tmp_path: Path):
-        findings = self._findings(
-            tmp_path,
-            "plan review 4 rounds (rounds 2–4 same loop, cap 3)",
-            4,
-        )
-        assert not any("one loop" in m for m in _warnings(findings))
-
-    def test_english_four_same_loop_passes_warn(self, tmp_path: Path):
-        findings = self._findings(
-            tmp_path, "plan review 4 rounds (same loop, cap 3)", 4
-        )
-        assert any(
-            "one loop" in m and "cap 3" in m for m in _warnings(findings)
-        )
+        findings = lint_work_dir(_work_dir(tmp_path, plan, review))
+        assert any("code has been reviewed" in m for m in _warnings(findings))
 
 
 # ---------------------------------------------------------------------------
@@ -1686,12 +1465,7 @@ CODE_ROUND_FOLLOW_UP = """
 
 ### 结论
 
-PASS — 夜间静默已实现。
-
-### 文档同步
-
-**文档同步**：`analysis.md` —— 追加 REQ3；`plan.md` —— 新增 SC3；
-`progress.md` —— 新条目；`review.md` —— 本轮
+PASS — 夜间静默已实现（REQ3，对应 SC3）。
 """
 
 FOLLOW_UP_COVERAGE = """
@@ -1723,7 +1497,7 @@ class TestFollowUpRequirementCoverage:
         assert parse_coverage_rows(review) == {"REQ1", "REQ2", "REQ3"}
 
     def test_prose_mention_in_code_round_is_not_coverage(self, tmp_path: Path):
-        """REQ3 named in the Document Sync line is not a matrix row."""
+        """REQ3 named in the round's verdict is not a matrix row."""
         review = REVIEW_COV + CODE_ROUND_FOLLOW_UP
         assert "REQ3" in review
         assert parse_coverage_rows(review) == {"REQ1", "REQ2"}
@@ -1762,3 +1536,253 @@ class TestFindFalseOwners:
         docs = _docs_dir_with(tmp_path, {"feat/a": _plan_with(self.CODE_MAP_INDEX)})
         hits, _, _ = find_in_docs_dir(docs, "api/src/index.ts")
         assert len(hits) == 1
+
+
+# ---------------------------------------------------------------------------
+# Check 2 — a P1-only round closes when every P1 states its outcome
+# ---------------------------------------------------------------------------
+
+
+def _unconverged(outcome: str, severity: str = "P1") -> str:
+    """REVIEW_UNCONVERGED with `outcome` appended to its one finding."""
+    return REVIEW_UNCONVERGED.replace(
+        "- [P1] plan.md §成功标准 — SC2 的阈值没写 — 影响：返工 — 建议：写上",
+        f"- [{severity}] plan.md §成功标准 — SC2 的阈值没写 — 影响：返工{outcome}",
+    )
+
+
+class TestParseFindings:
+    def test_wrapped_line_and_sub_bullet_belong_to_the_finding(self):
+        body = (
+            "- [P0] first line\n  wrapped line\n  - sub-bullet\n"
+            "- [P1] second\nlazy wrap\n"
+        )
+        assert parse_findings(body) == [
+            ("0", "- [P0] first line\n  wrapped line\n  - sub-bullet"),
+            ("1", "- [P1] second\nlazy wrap"),
+        ]
+
+    def test_paragraph_heading_and_plain_bullet_end_a_finding(self):
+        for tail in ("\nAfterwards.\n", "### Verdict\n", "- a plain bullet\n"):
+            assert parse_findings("- [P1] x\n" + tail) == [("1", "- [P1] x")]
+
+    def test_indented_paragraph_after_a_blank_line_still_belongs(self):
+        body = "- [P1] x\n\n  **Fixed**: y\n"
+        assert parse_findings(body) == [("1", "- [P1] x\n  **Fixed**: y")]
+
+
+class TestRoundClosedByOutcomes:
+    def _lint(self, tmp_path: Path, review: str, plan: str = PLAN_WITH_RISK):
+        return lint_work_dir(_work_dir(tmp_path, plan, review))
+
+    @pytest.mark.parametrize(
+        "outcome",
+        [
+            " — **已修复**：补上阈值",
+            " — **Fixed**: threshold added",
+            " — **Fix applied:** threshold added",
+            " — **已修复（契约侧）**：补上阈值",
+            " — **已拒绝**：接口已有默认值",
+            " — **Rejected**: covered by SC1",
+            " — **转为风险**：R1",
+            " — **Risk**: R1",
+            "\n  **已修复**：写在折行上",
+            "\n  - **已修复**：写在子项上",
+        ],
+    )
+    def test_p1_with_an_outcome_closes_the_round(self, tmp_path: Path, outcome: str):
+        assert _errors(self._lint(tmp_path, _unconverged(outcome))) == []
+
+    @pytest.mark.parametrize(
+        "text",
+        ["", " — **Fixed-size buffer** 太小", " — 服务端 rejected 了请求", " — **未修复**"],
+    )
+    def test_p1_without_an_outcome_stays_open(self, tmp_path: Path, text: str):
+        errors = _errors(self._lint(tmp_path, _unconverged(text)))
+        assert any("1 P1 finding(s) state no outcome" in m for m in errors)
+
+    def test_fixed_p0_still_needs_another_round(self, tmp_path: Path):
+        review = _unconverged(" — **已修复**：补上", severity="P0")
+        errors = _errors(self._lint(tmp_path, review))
+        assert any("open P0" in m for m in errors)
+
+    def test_rejected_p0_closes(self, tmp_path: Path):
+        review = _unconverged(" — **已拒绝**：接口已存在", severity="P0")
+        assert _errors(self._lint(tmp_path, review)) == []
+
+    def test_p0_rejected_only_in_prose_stays_open(self, tmp_path: Path):
+        review = _unconverged(" — 上游会返回 rejected", severity="P0")
+        errors = _errors(self._lint(tmp_path, review))
+        assert any("open P0" in m for m in errors)
+
+    def test_risk_must_be_declared_in_the_plan(self, tmp_path: Path):
+        errors = _errors(self._lint(tmp_path, _unconverged(" — **转为风险**：R7")))
+        assert any("does not declare (R7)" in m for m in errors)
+
+    def test_risk_without_an_id_is_an_error(self, tmp_path: Path):
+        errors = _errors(self._lint(tmp_path, _unconverged(" — **转为风险**：以后再说")))
+        assert any("no R<n> cited" in m for m in errors)
+
+    def test_round_without_readable_findings_stays_open(self, tmp_path: Path):
+        review = _unconverged("").replace("- [P1] ", "- 问题：")
+        errors = _errors(self._lint(tmp_path, review))
+        assert any("lists no '- [P0]' / '- [P1]' finding" in m for m in errors)
+
+    def test_outcomes_do_not_close_needs_user_decision(self, tmp_path: Path):
+        review = _unconverged(" — **已修复**：补上").replace(
+            "NEEDS_FIXES — one P1", "NEEDS_USER_DECISION — one P1"
+        )
+        errors = _errors(self._lint(tmp_path, review))
+        assert any("plan review is not closed" in m for m in errors)
+
+
+# ---------------------------------------------------------------------------
+# --stage pre-review — the gate before a round checks only what can hold
+# ---------------------------------------------------------------------------
+
+REVIEW_NOT_STARTED = REVIEW_OK.split("## 方案审查")[0]
+
+
+class TestPreReviewStage:
+    def _lint(self, tmp_path: Path, review: str, plan: str = PLAN_OK, stage=None):
+        work_dir = _work_dir(tmp_path, plan, review, ANALYSIS_REQS)
+        return lint_work_dir(work_dir, stage or "pre-review")
+
+    def test_passes_before_round_one(self, tmp_path: Path):
+        """A finished plan nobody has reviewed yet has nothing to fix."""
+        assert self._lint(tmp_path, REVIEW_NOT_STARTED) == []
+        assert _errors(self._lint(tmp_path, REVIEW_NOT_STARTED, stage="final"))
+
+    def test_passes_before_round_two(self, tmp_path: Path):
+        review = REVIEW_COV.replace("PASS — 无阻塞问题。", "NEEDS_FIXES — 一处 P0。")
+        assert self._lint(tmp_path, review) == []
+        assert _errors(self._lint(tmp_path, review, stage="final"))
+
+    def test_other_errors_still_fail(self, tmp_path: Path):
+        plan = PLAN_OK.replace("**没解决的事**：无", "**没解决的事**：见 T9")
+        review = REVIEW_NOT_STARTED.replace("| SC2 | 待核验 | |\n", "")
+        errors = _errors(self._lint(tmp_path, review, plan))
+        assert any("SC2" in m for m in errors)
+        assert any("T9" in m for m in errors)
+
+    def test_undeclared_requirement_still_fails(self, tmp_path: Path):
+        review = REVIEW_COV.replace("| REQ2 |", "| REQ9 |")
+        errors = _errors(self._lint(tmp_path, review))
+        assert any("REQ9" in m for m in errors)
+
+    def test_round_without_a_verdict_still_fails(self, tmp_path: Path):
+        review = REVIEW_COV.replace("PASS — 无阻塞问题。", "还没写。")
+        errors = _errors(self._lint(tmp_path, review))
+        assert any("has no verdict" in m for m in errors)
+
+
+# ---------------------------------------------------------------------------
+# --code-map — changed files the map does not list
+# ---------------------------------------------------------------------------
+
+CODE_MAP_ROWS = [
+    {"repository": "api", "path": "src/a.py", "symbols": "", "change": ""},
+    {"repository": "api", "path": "api/src/b.py", "symbols": "", "change": ""},
+    {"repository": "web", "path": "src/c.py", "symbols": "", "change": ""},
+]
+
+
+class TestParseNumstat:
+    def test_paths_with_spaces_and_unicode(self):
+        text = "1\t0\tsrc/a b.py\x003\t2\tdocs/说明.md\x00"
+        assert parse_numstat(text) == ["src/a b.py", "docs/说明.md"]
+
+    def test_binary_files_are_left_out(self):
+        assert parse_numstat("-\t-\timg/logo.png\x00") == []
+
+    def test_empty(self):
+        assert parse_numstat("") == []
+
+
+class TestCompareCodeMap:
+    def _run(self, changed, touched=None, names=("api",)):
+        return compare_code_map(
+            CODE_MAP_ROWS, list(names), changed, touched or changed
+        )
+
+    def test_listed_files_match_with_or_without_the_repo_prefix(self):
+        assert self._run(["src/a.py", "src/b.py"]) == ([], [])
+
+    def test_unlisted_file_is_unmapped(self):
+        assert self._run(["src/a.py", "src/b.py", "src/new.py"])[0] == ["src/new.py"]
+
+    def test_another_repos_row_does_not_cover_the_file(self):
+        assert self._run(["src/c.py"])[0] == ["src/c.py"]
+
+    def test_same_file_name_in_another_directory_is_unmapped(self):
+        assert self._run(["lib/a.py"])[0] == ["lib/a.py"]
+
+    def test_row_the_diff_never_touched(self):
+        assert self._run(["src/a.py"])[1] == ["api/src/b.py"]
+
+    def test_deleted_file_counts_as_touched(self):
+        changed, touched = ["src/a.py"], ["src/a.py", "src/b.py"]
+        assert self._run(changed, touched) == ([], [])
+
+
+class TestRepoNames:
+    def test_workspace_relative_name_comes_first(self, tmp_path: Path):
+        (tmp_path / "fullstack.json").write_text("{}", encoding="utf-8")
+        repo = tmp_path / "packages" / "ui"
+        work_dir = tmp_path / "docs" / "changes" / "feat" / "x"
+        repo.mkdir(parents=True)
+        work_dir.mkdir(parents=True)
+        assert repo_names(repo, work_dir) == ["packages/ui", "ui"]
+
+    def test_directory_name_outside_a_workspace(self, tmp_path: Path):
+        repo = tmp_path / "api"
+        repo.mkdir()
+        assert repo_names(repo, tmp_path / "item") == ["api"]
+
+
+class TestRunCodeMap:
+    """The mode's output and exit codes; git itself is stubbed out."""
+
+    def _run(self, tmp_path: Path, monkeypatch, changed, touched, commits=None):
+        monkeypatch.setattr(
+            plan_lint, "_changed_files", lambda *_: (changed, touched)
+        )
+        repo = tmp_path / "api"
+        repo.mkdir(exist_ok=True)
+        return plan_lint.run_code_map(repo, tmp_path, commits)
+
+    def test_unmapped_file_fails(self, tmp_path: Path, monkeypatch, capsys):
+        _work_dir(tmp_path, PLAN_OK, REVIEW_OK)
+        new = ["src/preferences/dark_mode.py", "src/new.py"]
+        assert self._run(tmp_path, monkeypatch, new, new) == 1
+        out = capsys.readouterr().out.splitlines()
+        assert out[:2] == ["STATUS=FAIL", "CHANGED=2  UNMAPPED=1"]
+        assert out[2:] == ["UNMAPPED: api | src/new.py"]
+
+    def test_express_record_is_read(self, tmp_path: Path, monkeypatch, capsys):
+        (tmp_path / "record.md").write_text(CODE_MAP_BLOCK, encoding="utf-8")
+        listed = ["src/preferences/dark_mode.py"]
+        assert self._run(tmp_path, monkeypatch, listed, listed) == 0
+        assert capsys.readouterr().out.startswith("STATUS=PASS")
+
+    def test_untouched_rows_only_with_a_range(
+        self, tmp_path: Path, monkeypatch, capsys
+    ):
+        _work_dir(tmp_path, PLAN_OK, REVIEW_OK)
+        assert self._run(tmp_path, monkeypatch, [], ["img/a.png"]) == 0
+        assert "UNTOUCHED" not in capsys.readouterr().out
+        assert self._run(tmp_path, monkeypatch, [], ["img/a.png"], "a...b") == 0
+        out = capsys.readouterr().out
+        assert "UNTOUCHED: api | src/preferences/dark_mode.py" in out
+
+    def test_nothing_to_compare_is_not_a_pass(
+        self, tmp_path: Path, monkeypatch, capsys
+    ):
+        _work_dir(tmp_path, PLAN_OK, REVIEW_OK)
+        assert self._run(tmp_path, monkeypatch, [], []) == 2
+        assert "nothing is staged" in capsys.readouterr().err
+
+    def test_missing_map_exits_2(self, tmp_path: Path, monkeypatch, capsys):
+        _work_dir(tmp_path, PLAN_NO_CODE_MAP, REVIEW_OK)
+        assert self._run(tmp_path, monkeypatch, ["a.py"], ["a.py"]) == 2
+        assert "no Code Map table" in capsys.readouterr().err

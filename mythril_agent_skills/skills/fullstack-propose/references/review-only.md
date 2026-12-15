@@ -33,9 +33,10 @@ NOT re-run Steps 1–4 — the plan already exists. Run the gate alone:
    inputs Step 4.5 specifies.
 6. **Handle the verdict** exactly as Step 4.5 does: `PASS` /
    `PASS_WITH_RISKS` → report with the Step 5 template; `NEEDS_FIXES` →
-   the planner revises the affected sections only, then round N+2;
-   `NEEDS_USER_DECISION` → ask the user. Re-run the Mermaid gate if a
-   diagram changed and the DAG gate if the repositories table changed.
+   the affected sections are revised, every P0/P1 gets its outcome, and
+   the Depth rule decides whether round N+2 runs; `NEEDS_USER_DECISION` →
+   ask the user. Re-run the Mermaid gate if a diagram changed and the DAG
+   gate if the repositories table changed.
 7. **Commit the docs repo** (the review rounds are part of the record)
    and report using the Step 5 template. Run `plan_lint.py` first — the
    consistency gate applies to a re-review exactly as it does to Step 4.5.

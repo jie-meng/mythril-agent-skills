@@ -6,7 +6,7 @@ Skip this step for single-repo work. For multi-repo, this is **the one
 global barrier** of the whole implementation: after the final wave's
 gate, delegate to the **code-reviewer** subagent in cross-repo mode to
 verify changes are consistent across all affected repos. Per-repo
-staged reviews (4d) never substitute for it — each saw only its own
+staged reviews never substitute for it — each saw only its own
 diff; integration defects live between diffs.
 
 ## 5a. Brief the code-reviewer (cross-repo mode)
@@ -39,10 +39,11 @@ checked.
 If P0/P1 cross-repo issues are found:
 1. Fix upstream repo first, then downstream (topological order — the
    wave plan from Step 2 is the order).
-2. For each repo needing fixes, go through its scoped developer →
-   code-reviewer loop again (4b–4d in `references/full-tier.md`, then
-   4e in `SKILL.md`). Fixes to MUTUALLY
-   INDEPENDENT repos may fan out in parallel, exactly like a normal
-   wave.
+2. For each repo needing fixes, go through its implement → review → commit
+   loop again (`SKILL.md` Step 4: a small item's fixes are yours, a large
+   item's go to a fresh developer). Fixes to MUTUALLY INDEPENDENT repos may
+   fan out in parallel, exactly like a normal wave.
 3. Re-run the cross-repo review after all fix repos pass.
-4. Max 2 fix rounds — if issues persist, record as residual.
+4. Max 2 fix rounds. A P1 that persists becomes a risk (`**Risk**: R<n>`
+   on its line, a row in `plan.md` §Risks); a P0 that persists stops the
+   item and goes to the user.

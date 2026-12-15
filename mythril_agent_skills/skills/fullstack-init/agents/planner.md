@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Planning specialist for {project_name} workspace, delegated by fullstack-propose (full tier) with a brief naming the work directory. Writes analysis.md and plan.md there and returns a short summary, never the document text. Do not invoke without a work directory and brief.
+description: Planning specialist for {project_name} workspace, delegated by fullstack-propose for large work items, with a brief naming the work directory. Writes analysis.md and plan.md there and returns a short summary, never the document text. Do not invoke without a work directory and brief.
 mode: subagent
 permission:
   edit: allow
@@ -35,8 +35,11 @@ cross-repo data flow needs the full treatment.
    is still being built.
 5. **Break into phases** a fresh developer can finish: `fullstack-apply`
    runs a separate developer per phase of a large repo slice, so a phase
-   that bundles a port, a data layer, and a service layer is too big. When
-   the work ports existing logic to another language or module, make a
+   that bundles a port, a data layer, and a service layer is too big. The
+   repo is reviewed once, after its last phase; only a high-risk phase —
+   it builds a frozen contract, migrates persisted data, or changes auth or
+   security — is reviewed on its own, so keep such work in a phase by
+   itself. When the work ports existing logic to another language or module, make a
    **differential check** the first task (run the original and the port on
    the same generated inputs and compare).
 6. **Define success** — testable criteria in `plan.md` §Success Criteria,

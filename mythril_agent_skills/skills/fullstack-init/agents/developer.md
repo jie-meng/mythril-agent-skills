@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Implementation agent for {project_name} workspace. Delegated by fullstack-apply (full tier) with a one-repo or one-phase brief; implements against frozen contracts, follows repo conventions, stages without committing, and returns a summary for the orchestrator.
+description: Implementation agent for {project_name} workspace. Delegated by fullstack-apply for large work items, with a one-repo or one-phase brief; implements against frozen contracts, follows repo conventions, stages without committing, and returns a summary for the orchestrator.
 mode: subagent
 permission:
   edit: allow
@@ -59,9 +59,9 @@ reaches a commit through the orchestrator and the code-review loop.
 ## Handoff
 
 Return a summary to the orchestrator with: what changed in each repo,
-**the files you touched as repo-relative paths** (the orchestrator
-refreshes `plan.md`'s Code Map from it — a changed file nobody listed
-cannot be traced back to this work item later), how to verify each change,
+**each file you touched — repo-relative path, main symbols, what changed in
+a few words** (the orchestrator turns these into `plan.md`'s Code Map rows
+without re-reading your diff), how to verify each change,
 test results, the recommended commit message, and any issues encountered.
 The orchestrator commits, updates `progress.md`, and hands off to
 code-reviewer.

@@ -1,15 +1,15 @@
 ## `plan.md`
 
-### Status is the directory location — no Status field
+### Two kinds of status
 
-The lifecycle state of a work item is expressed by its directory
-location, NOT a text field. Active work lives in
-`<docs-dir>/changes/<type>/<work-name>/`; archived work lives in
-`<docs-dir>/changes/archive/YYYY-MM-DD-<type>-<work-name>/`. Do NOT
-add a lifecycle `**Status**:` metadata field beside Type / Branch /
-Created. The Summary's `**Status**` line below is a one-line progress
-note for readers (phase, tier, latest verdict); no skill reads it to
-decide whether the work is active or archived.
+Whether the item is active or finished is its **directory**:
+`<docs-dir>/changes/<type>/<work-name>/` is active,
+`<docs-dir>/changes/archive/YYYY-MM-DD-<type>-<work-name>/` is archived. Do
+not add a lifecycle `**Status**:` field beside Type / Branch / Created.
+
+Where the item stands is the **Summary's `**Status**` line**, and only
+there: `review.md` holds what was checked and `progress.md` what happened,
+and neither repeats the current position.
 
 
 ### Chinese
@@ -31,9 +31,9 @@ decide whether the work is active or archived.
 
 **大白话**：<上线之后哪里会变得不一样——一行给不写代码的人看的话，不引用编号；有残留风险就带一句最大的风险。>
 
-**状态**：<规划中 | 审查通过待实施 | 实施中 | 已完成>——<lean | full> 档——<一行最新结论，如：方案审查第 2 轮 PASS>
+**状态**：<规划中 | 审查通过待实施 | 实施中 | 已完成>——<小 | 大>规模、<低 | 高>风险——<一行最新结论，如：方案审查第 2 轮 PASS>
 
-**需要你决策的事**：<无；或每条一行：问题 → 选项 → 我们的推荐>
+**需要你做的事**：<无；或每条一行：要你决定的（问题 → 选项 → 我们的推荐），或只有你能做的>
 
 **没解决的事**：<明确排除项、待验证项、残留风险——每条一行>
 
@@ -126,11 +126,9 @@ fullstack-apply 在每一轮把预测路径换成实际改动路径。后来的�
 分区让"现在还悬着什么"一眼可读。）
 ```
 
-Update timing for the summary（`## 摘要` / `## Summary`）: rewrite it when
-the plan-review verdict changes, when requirements change, and at
-implementation close-out. History stays in `progress.md` / `review.md` —
-this section states only the current position. 方案审查结论变化、需求变更、
-实施收尾时更新；历史留在 progress/review，本节只写当前。
+**摘要是整个工作项唯一写状态的地方。** 有新的审查结论、需求变了、开始实施、收尾时，
+都直接改写它，只写当前情况；历史留在 `progress.md` 和 `review.md`。收尾时它要说清：
+交付了什么、没解决什么、还需要用户做什么。
 
 
 ### Successor addition

@@ -5,29 +5,16 @@
 ```markdown
 # Review: <Work Name>
 
-This file is the work item's falsification record. Canonical order:
-status overview (updated in place) → Evidence (seeded here, filled by
-code review, closed at finalization) → plan review rounds
-(fullstack-propose) → code review rounds and the cross-repo check
-(fullstack-apply) → closing verdict.
-
-## Status Overview (updated in place; all rounds and evidence below are append-only)
-
-**Latest verdict**: <plan review PASS_WITH_RISKS (round N) | done — final verdict at the end of this file>
-
-**Review rounds**: <plan review N rounds; code review M rounds (repo names)>
-
-**Active risks**: <N items, one line each: id (plain-language description, how it is being followed up)>
-
-**Open decisions**: <none | list>
+What was checked, what was found, and how each finding ended. Rounds are
+appended in order and never rewritten. The item's current status is in
+`plan.md` §Summary.
 
 ## Evidence
 
-Seeded by fullstack-propose with one row per Success Criterion from
-plan.md, keyed by its `SC<n>` id (all `待核验` / `Pending`); each repo's code review fills its
-rows, finalization closes the rest. A
-criterion without a row here is a criterion nobody verified —
-`plan_lint.py` fails the handoff and the finalization gate on it.
+One row per Success Criterion of plan.md, keyed by its `SC<n>` id: seeded
+as `Pending` with the plan, filled by each repo's code review, closed at
+the end. A criterion without a row here is a criterion nobody verified —
+`plan_lint.py` fails the item on it.
 
 | Success Criterion | Result | Evidence |
 |-------------------|--------|----------|
@@ -38,30 +25,27 @@ criterion without a row here is a criterion nobody verified —
 
 
 
+The formats of the code-review rounds and the cross-repo review are in
+`review-formats.<lang>.md`.
+
+---
+
 ## Plan review round
 
 Written by **fullstack-propose** (Step 4.5), one section per round, before
-any implementation starts. The plan-reviewer subagent returns the content; the
-orchestrator appends it. Section labels follow the work item's language.
+any implementation starts. The orchestrator records the coverage matrix,
+the P0/P1 findings, and the verdict. The reviewer's P2 notes and its lists
+of verified claims stay in its return: every later agent re-reads this
+file. Section labels follow the work item's language.
 
 ### English
 
 ```markdown
 ## Plan Review — Round <N> — <date>
 
-### Scope Reviewed
-
-- Documents: analysis.md, plan.md — <what changed since the last round, if N > 1>
-- Requirements source: `analysis.md` §Original Requirements + §Clarifications
-  (REQ ids + Q ids) — <plus Jira KEY / Confluence page when one exists>
-- Codebase verification: <repos inspected> — graphify: used | skipped: <reason> | n/a
+**Scope**: <the whole plan | what changed since round N-1> — graphify: used | skipped: <reason> | n/a
 
 ### Requirements Coverage
-
-One row per `REQ` id declared in `analysis.md` §Original Requirements —
-`plan_lint.py` fails the round when a declared REQ is missing here, and
-when a REQ cited here was never declared. Use the ids, not a paraphrase:
-`R<n>` belongs to plan.md's risk table, `REQ<n>` to the requirements.
 
 | Requirement | Covered by criterion | Delivered by task | Status |
 |-------------|---------------------|-------------------|--------|
@@ -74,19 +58,9 @@ when a REQ cited here was never declared. Use the ids, not a paraphrase:
 - [P0] <doc/section> — <issue> — impact: <what breaks> — fix: <what would resolve it>
 - [P1] <doc/section> — <issue> — impact: <rework cost> — fix: <...>
 
-### Verified
-
-<One line: how many claims were checked and of which kinds (paths, symbols,
-contracts, mechanisms). The full list stays in the reviewer's return; it
-is not copied here — every later agent re-reads this file.>
-
-### Unverified
-
-- <what could not be checked, and what would be needed>
-
 ### Verdict
 
-<PASS | PASS_WITH_RISKS | NEEDS_FIXES | NEEDS_USER_DECISION> — <summary>
+<PASS | PASS_WITH_RISKS | NEEDS_FIXES | NEEDS_USER_DECISION> — <summary, including what could not be verified>
 
 ### Open Decisions (NEEDS_USER_DECISION only)
 
@@ -95,41 +69,32 @@ is not copied here — every later agent re-reads this file.>
 | <question> | A / B | <product or policy call> | yes/no |
 ```
 
+The coverage matrix has one row per `REQ` id of `analysis.md` §Original
+Requirements: `plan_lint.py` fails a declared `REQ` that no round rows, and
+a cited one that was never declared. Use the ids, not a paraphrase: `R<n>`
+belongs to plan.md's risk table, `REQ<n>` to the requirements. A round that
+changed no requirement, criterion, or task leaves the matrix out.
+
 Verdict meanings: `PASS` (implementable as written), `PASS_WITH_RISKS`
 (no open P0/P1, risks listed), `NEEDS_FIXES` (P0/P1 the planner can
 resolve alone), `NEEDS_USER_DECISION` (blocking item only a human can
 choose). `FAIL` is a code-review verdict and does not apply to a plan.
 
-When the planner rejects a finding, the orchestrator records the
-rejection in the same round:
+**Every P0/P1 states its outcome.** After the round, the orchestrator
+appends to the finding's own line how it ended; the reviewer's text and
+verdict stay as written:
 
 ```markdown
-- [P0] <issue> — **Rejected**: <the planner's rationale>
+- [P1] <issue> — **Fixed**: <what changed, and where>
+- [P1] <issue> — **Rejected**: <why the finding does not hold>
+- [P1] <issue> — **Risk**: R1
 ```
 
-A finding dropped during revision without a `Rejected:` line is
-treated as a new P0 in the next round.
-
-**Closing a loop that did not converge.** When the loop stops on a
-`NEEDS_FIXES` round — the lean confirmation pass still finds issues, the
-full loop reached its 3-pass cap, or the rounds oscillate — the
-orchestrator appends a closure record right after that round instead of
-rewriting the reviewer's verdict. Every open P1/P2 first becomes an
-`R<n>` row in `plan.md` §Risks. An open P0 is never closed this way: fix
-it and re-review, or escalate it as `NEEDS_USER_DECISION`. `plan_lint.py`
-accepts a `NEEDS_FIXES` last round only when this record follows it.
-
-```markdown
-## Plan Review Closure — <date>
-
-**Why**: <lean confirmation pass not converged | loop cap reached (3 passes) | oscillation>
-
-**Residual**: <R3, R4> — <one line each: the open finding, now a risk in plan.md>
-
-### Verdict
-
-PASS_WITH_RISKS — closed by the orchestrator; the residual risks above stay open
-```
+`Risk` is for a P1 left open: it becomes a row of `plan.md` §Risks. A P0 is
+fixed and re-reviewed, or rejected — never turned into a risk. With no P0
+open and an outcome on every P1, a `NEEDS_FIXES` round is closed;
+otherwise `plan_lint.py` fails the item. A finding without an outcome was
+dropped silently: the next round treats it as a P0.
 
 
 
@@ -155,14 +120,15 @@ it. Record it above the first plan-review round, clearly labelled:
 
 ### Reconciliation after a revision (MANDATORY)
 
-Planner revisions touch one document at a time and the chain drifts.
-After applying revisions, sync in the same edit:
+Revisions touch one document at a time and the chain drifts. Sync in the
+same edit:
 
 | Revision | Must also update |
 |----------|------------------|
-| Success Criteria added / renamed / removed | the `## Evidence` table rows in `review.md` |
-| A task added / removed / rescoped | the affected-task list in the round's 修订 section |
-| Any round or revision | a dated section in `progress.md` |
+| Success Criteria added / renamed / removed | the `## Evidence` rows in `review.md` |
+| A requirement added or reworded | its criterion and task |
+| Scope, status, or an open decision | `plan.md` §Summary |
+| Every revision | the outcome on each finding it answers; a dated `progress.md` entry |
 | A diagram | re-run the Mermaid gate |
 | The repositories table | re-run the DAG gate |
 
@@ -172,9 +138,8 @@ Then run the consistency gate:
 python3 SKILL_PATH/scripts/plan_lint.py <docs-dir>/changes/<type>/<work-name>
 ```
 
-`STATUS=PASS` is required before the plan may be reported ready. It
-reports an unclosed review (last round ending in `NEEDS_FIXES`), an
-Evidence row missing for a criterion, broken round numbering, and task
-ids that no longer exist.
+`STATUS=PASS` is required before the plan may be reported ready. Before
+another review round, add `--stage pre-review`: it leaves out what only
+that round can supply (an open review, coverage rows for new `REQ`s).
 
 ---

@@ -6,25 +6,14 @@
 ```markdown
 # 审查：<工作名称>
 
-本文件是该工作项的证伪记录。规范顺序：状态速览（原地更新）→ 证据核验
-（此处预填，代码审查逐仓库填写，收尾补齐）→ 方案审查轮次（fullstack-propose）→ 代码审查
-轮次与跨仓库审查（fullstack-apply）→ 最终结论。
-
-## 状态速览（本节原地更新；其下所有轮次与证据 append-only）
-
-**最新结论**：<方案审查 PASS_WITH_RISKS（第 N 轮）| 已完成——最终结论见文末>
-
-**审查轮次**：<方案审查 N 轮；代码审查 M 轮（repo 名）>
-
-**活风险**：<N 项，每项一行：编号（人话描述，怎么跟进）>
-
-**待决策**：<无 | 列表>
+这里记录查了什么、发现了什么、每条发现怎么了结的。各轮按顺序追加，写完不再改写。
+工作项的当前状态看 `plan.md` §摘要。
 
 ## 证据核验
 
-由 fullstack-propose 预填：plan.md 中每条成功标准一行，首列写它的 `SC<n>` 编号（全部标 `待核验`），
-各仓库代码审查时填写对应证据，收尾阶段补齐其余。这里没有行的成功标准就是没人核验的标准——
-`plan_lint.py` 会在交付门与收尾门上报错。
+plan.md 的每条成功标准一行，首列写它的 `SC<n>` 编号：定方案时先填 `待核验`，各仓库
+代码审查时填写证据，收尾时补齐。这里没有行的成功标准就是没人核验的标准——
+`plan_lint.py` 会报错。
 
 | 成功标准 | 结果 | 证据 |
 |---------|------|------|
@@ -33,17 +22,19 @@
 | SC3 | ⚠️ 跳过 | <测试未运行 — 无框架或无已记录的运行命令> |
 ```
 
-The per-round review section format and cross-repo review format are
-defined in `review-formats.<lang>.md`.
+
+The formats of the code-review rounds and the cross-repo review are in
+`review-formats.<lang>.md`.
 
 ---
-
 
 ## Plan review round
 
 Written by **fullstack-propose** (Step 4.5), one section per round, before
-any implementation starts. The plan-reviewer subagent returns the content; the
-orchestrator appends it. Section labels follow the work item's language.
+any implementation starts. The orchestrator records the coverage matrix,
+the P0/P1 findings, and the verdict. The reviewer's P2 notes and its lists
+of verified claims stay in its return: every later agent re-reads this
+file. Section labels follow the work item's language.
 
 
 ### Chinese
@@ -51,17 +42,9 @@ orchestrator appends it. Section labels follow the work item's language.
 ```markdown
 ## 方案审查 — 第 <N> 轮 — <date>
 
-### 审查范围
-
-- 文档：analysis.md、plan.md — <与上一轮的差异>
-- 需求来源：analysis.md §需求原文 + §澄清记录（REQ ids + Q ids）— <有 Jira / Confluence 时附编号>
-- 代码核验：<检查的仓库> — graphify：已用 | 跳过：<理由> | 无
+**范围**：<整份方案 | 与第 N-1 轮的差异> —— graphify：已用 | 跳过：<理由> | 无
 
 ### 需求覆盖
-
-`analysis.md` §需求原文 里每个 `REQ` 编号一行——声明了却在这里缺行，
-或这里引用了未声明的编号，`plan_lint.py` 都会报错。用编号，不要用转述：
-`R<n>` 是 plan.md 风险表的编号，`REQ<n>` 才是需求的编号。
 
 | 需求 | 对应成功标准 | 对应任务 | 状态 |
 |------|------------|---------|------|
@@ -74,18 +57,9 @@ orchestrator appends it. Section labels follow the work item's language.
 - [P0] <文档/章节> — <问题> — 影响：<会出什么错> — 建议：<如何解决>
 - [P1] <文档/章节> — <问题> — 影响：<返工成本> — 建议：<...>
 
-### 已核验
-
-<一行：核验了多少条论断、哪几类（路径、符号、契约、机制）。完整清单留在审查代理的
-返回里，不抄进本文件——之后每个代理都要重读它。>
-
-### 未核验
-
-- <无法核验的内容及所需条件>
-
 ### 结论
 
-<PASS | PASS_WITH_RISKS | NEEDS_FIXES | NEEDS_USER_DECISION> — <总结>
+<PASS | PASS_WITH_RISKS | NEEDS_FIXES | NEEDS_USER_DECISION> — <总结，写明哪些没能核验>
 
 ### 待决策事项（仅 NEEDS_USER_DECISION）
 
@@ -94,37 +68,29 @@ orchestrator appends it. Section labels follow the work item's language.
 | <问题> | A / B | <产品或策略选择> | 是/否 |
 ```
 
+需求覆盖表对 `analysis.md` §需求原文 里的每个 `REQ` 编号各有一行：声明了却没有任何
+一轮列出，或引用了未声明的编号，`plan_lint.py` 都会报错。用编号，不要用转述：`R<n>`
+是 plan.md 风险表的编号，`REQ<n>` 才是需求的编号。没有改动需求、标准或任务的轮次
+可以省略这张表。
+
 结论含义：`PASS`（可直接实施）、`PASS_WITH_RISKS`（无未决 P0/P1，风险
 已列明）、`NEEDS_FIXES`（planner 可自行修复的 P0/P1）、
 `NEEDS_USER_DECISION`（阻塞项只能由人决定）。`FAIL` 属于代码审查结论，
 不适用于方案。
 
-planner 拒绝某条问题时，orchestrator 在同一轮记录：
+**每条 P0/P1 都要写明处理结果。** 这一轮结束后，orchestrator 在该问题自己的那一行
+末尾补上它是怎么了结的；审查代理的原文和结论保持不变：
 
 ```markdown
-- [P0] <问题> — **已拒绝**：<planner 的理由>
+- [P1] <问题> — **已修复**：<改了什么、在哪里>
+- [P1] <问题> — **已拒绝**：<为什么这条不成立>
+- [P1] <问题> — **转为风险**：R1
 ```
 
-未经 `已拒绝` 标注即在修订中消失的问题，在下一轮按新的 P0 处理。
-
-**未收敛时如何收口。** 循环停在一个 `NEEDS_FIXES` 轮次上时——lean 档确认轮
-仍有问题、full 档到了 3 轮上限、或轮次来回震荡——orchestrator 在该轮之后
-追加一段收口记录，而不是改写审查代理给出的结论。先把每条未解决的 P1/P2
-写成 `plan.md` §风险 中的一行 `R<n>`。未解决的 P0 永远不能这样收口：修掉
-再审，或升级为 `NEEDS_USER_DECISION`。只有后面跟着这段记录时，
-`plan_lint.py` 才接受最后一轮是 `NEEDS_FIXES`。
-
-```markdown
-## 方案审查收口 — <date>
-
-**原因**：<lean 确认轮未收敛 | 达到循环上限（3 轮）| 轮次震荡>
-
-**残留**：<R3、R4> — <每条一行：未解决的问题，已记为 plan.md 中的风险>
-
-### 结论
-
-PASS_WITH_RISKS — 由 orchestrator 收口；上述残留风险继续跟踪
-```
+`转为风险` 用于暂不解决的 P1：它成为 `plan.md` §风险 里的一行。P0 只能修复后再审，
+或被拒绝，永远不能转为风险。没有未决的 P0、每条 P1 都写明了处理结果，
+`NEEDS_FIXES` 的这一轮就算收口；否则 `plan_lint.py` 会报错。没写处理结果的问题等于
+被悄悄丢掉，下一轮按 P0 处理。
 
 
 ### Author self-check (optional section)
@@ -149,14 +115,15 @@ it. Record it above the first plan-review round, clearly labelled:
 
 ### Reconciliation after a revision (MANDATORY)
 
-Planner revisions touch one document at a time and the chain drifts.
-After applying revisions, sync in the same edit:
+Revisions touch one document at a time and the chain drifts. Sync in the
+same edit:
 
 | Revision | Must also update |
 |----------|------------------|
-| Success Criteria added / renamed / removed | the `## Evidence` table rows in `review.md` |
-| A task added / removed / rescoped | the affected-task list in the round's 修订 section |
-| Any round or revision | a dated section in `progress.md` |
+| Success Criteria added / renamed / removed | the `## Evidence` rows in `review.md` |
+| A requirement added or reworded | its criterion and task |
+| Scope, status, or an open decision | `plan.md` §Summary |
+| Every revision | the outcome on each finding it answers; a dated `progress.md` entry |
 | A diagram | re-run the Mermaid gate |
 | The repositories table | re-run the DAG gate |
 
@@ -166,9 +133,8 @@ Then run the consistency gate:
 python3 SKILL_PATH/scripts/plan_lint.py <docs-dir>/changes/<type>/<work-name>
 ```
 
-`STATUS=PASS` is required before the plan may be reported ready. It
-reports an unclosed review (last round ending in `NEEDS_FIXES`), an
-Evidence row missing for a criterion, broken round numbering, and task
-ids that no longer exist.
+`STATUS=PASS` is required before the plan may be reported ready. Before
+another review round, add `--stage pre-review`: it leaves out what only
+that round can supply (an open review, coverage rows for new `REQ`s).
 
 ---

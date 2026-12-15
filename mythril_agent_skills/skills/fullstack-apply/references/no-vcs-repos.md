@@ -11,15 +11,17 @@ follows for the WHOLE run — do not improvise per step:
   still gets its developer → review loop and its wave position.
 - The developer cannot stage, so it MUST return the exact list of
   every file it created or modified, each with a path relative to the
-  repo root — that list replaces the staged diff in every later step.
-- Review (4d) runs over that file list — the code-reviewer reads the named
+  repo root — that list replaces the staged diff in every later step,
+  including the Code Map check: compare the list with the rows by hand
+  (`plan_lint.py --code-map` needs git).
+- The review runs over that file list — the code-reviewer reads the named
   files instead of a diff. If code-reviewer delegation is impossible, the
   orchestrator may self-review, and the review section must say so
   explicitly ("orchestrator self-review").
-- In `review.md`, its per-repo section records a `### Changed files`
-  / `### 改动文件` list INSTEAD of `### Commits` — one row per file,
-  repo-relative path, concrete per-file change description (template
-  and rules in `references/review-formats.<lang>.md`).
+- In `review.md`, its round also carries a `### Changed files`
+  / `### 改动文件` list — one row per file, repo-relative path, concrete
+  per-file change description (template and rules in
+  `references/review-formats.<lang>.md`).
   Without git there is no diff and no commit history to inspect
   later, so this list is the only durable change record the team has
   when they commit the repo by hand.

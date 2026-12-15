@@ -1,12 +1,11 @@
 """Cross-file consistency of the fullstack family's routing rules.
 
 The express conditions (a light change, in one repo or several, with one
-record.md) and the
-lean-tier conditions are stated in several places — the canonical source
-plus short summaries in other skills and in the generated workspace
-AGENTS.md. Prose duplication drifts silently; these
+record.md) and the tier conditions (size and risk) are stated in several
+places — the canonical source plus short summaries in other skills and in
+the generated workspace AGENTS.md. Prose duplication drifts silently; these
 tests pin the load-bearing terms so a change made in one place and forgotten
-in another fails CI instead of reaching a workspace.
+in another fails the suite instead of reaching a workspace.
 """
 
 from __future__ import annotations
@@ -142,19 +141,46 @@ class TestExpressLifecycle:
         assert "git rm record.md" in text
 
 
-class TestLeanTierConditions:
-    """Propose decides the tier and apply re-checks it — same conditions."""
+class TestTierConditions:
+    """Propose decides size and risk, apply re-checks them — same conditions."""
 
-    LEAN_TERMS = ("single repo", "cross-repo contract", "schema", "migration")
+    BOTH = ("fullstack-propose/SKILL.md", "fullstack-apply/SKILL.md")
 
-    @pytest.mark.parametrize(
-        "relative", ["fullstack-propose/SKILL.md", "fullstack-apply/SKILL.md"]
-    )
-    def test_both_skills_state_the_same_lean_conditions(self, relative: str):
-        text = _read(relative)
-        missing = [term for term in self.LEAN_TERMS if term not in text]
-        assert not missing, f"{relative} omits lean-tier terms: {missing}"
-        assert "external" in text and "api" in text, relative
+    def _when(self, relative: str, part: str) -> str:
+        """Return the `When` cell of one row of the size or risk table."""
+        row = next(
+            line
+            for line in _read(relative).splitlines()
+            if line.startswith(f"| **{part}** |")
+        )
+        return row.split("|")[2].strip()
+
+    @pytest.mark.parametrize("part", ["small", "large", "high", "low"])
+    def test_both_skills_state_the_same_condition(self, part: str):
+        propose, apply = (self._when(relative, part) for relative in self.BOTH)
+        assert propose == apply
+
+    def test_high_risk_names_every_condition(self):
+        when = self._when(self.BOTH[0], "high")
+        for term in (
+            "cross-repo contract",
+            "persisted-data",
+            "schema",
+            "migration",
+            "external api",
+            "auth",
+            "security",
+            "architectural refactor",
+            "spike",
+        ):
+            assert term in when, term
+
+    @pytest.mark.parametrize("relative", BOTH)
+    def test_older_items_keep_their_meaning(self, relative: str):
+        """Items planned before the split say `lean` or `full`."""
+        text = " ".join(_read(relative).split())
+        assert "`lean` means small and low risk" in text
+        assert "`full` means large and high risk" in text
 
     def test_propose_never_lowers_the_tier_for_speed(self):
         text = _read("fullstack-propose/SKILL.md")
@@ -162,11 +188,43 @@ class TestLeanTierConditions:
         assert "that choice is theirs, never your\nrecommendation" in text
 
 
+class TestStatusHasOnePlace:
+    """`plan.md` §Summary is the status; the retired records stay retired."""
+
+    RETIRED = ("document sync", "文档同步", "status overview", "状态速览")
+    WRITERS = [
+        "fullstack-propose/SKILL.md",
+        "fullstack-apply/SKILL.md",
+        "fullstack-apply/references/developer-loop.md",
+        "fullstack-apply/references/follow-up.md",
+        "fullstack-apply/references/cross-repo-review.md",
+        "fullstack-init/agents/planner.md",
+        "fullstack-init/agents/plan-reviewer.md",
+        "fullstack-init/agents/developer.md",
+        "fullstack-init/agents/code-reviewer.md",
+        *(
+            f"fullstack-apply/references/template-{part}.{lang}.md"
+            for part in ("plan", "progress", "analysis", "review")
+            for lang in ("en", "zh")
+        ),
+    ]
+
+    @pytest.mark.parametrize("relative", WRITERS)
+    def test_no_writer_is_asked_for_a_retired_record(self, relative: str):
+        text = _read(relative)
+        assert not [term for term in self.RETIRED if term in text]
+
+    def test_workspace_agents_md_names_the_one_place(self):
+        text = _workspace_agents_md()
+        assert not [term for term in self.RETIRED if term in text]
+        assert "`plan.md` §summary — the only place its status is written" in text
+
+
 class TestContextBudgetRules:
     """Round 4 rules that keep agent contexts short; pinned against drift."""
 
     def test_apply_sends_fix_rounds_to_a_fresh_developer(self):
-        text = _read("fullstack-apply/references/full-tier.md")
+        text = _read("fullstack-apply/references/developer-loop.md")
         assert "fix rounds go to a fresh developer" in text
         assert "one developer per phase" in text
         assert "back to that repo's developer" not in text
@@ -174,8 +232,8 @@ class TestContextBudgetRules:
             "fullstack-apply/SKILL.md"
         )
 
-    def test_apply_skill_points_at_the_full_tier_reference(self):
-        assert "references/full-tier.md" in _read("fullstack-apply/SKILL.md")
+    def test_apply_skill_points_at_the_developer_loop(self):
+        assert "references/developer-loop.md" in _read("fullstack-apply/SKILL.md")
 
     def test_developer_reads_its_brief_and_uses_real_paths(self):
         text = _read("fullstack-init/agents/developer.md")

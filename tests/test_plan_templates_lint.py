@@ -15,7 +15,10 @@ from pathlib import Path
 
 import pytest
 
-from mythril_agent_skills.shared.plan.plan_lint import lint_work_dir
+from mythril_agent_skills.shared.plan.plan_lint import (
+    lint_work_dir,
+    parse_coverage_rows,
+)
 
 REFERENCES = (
     Path(__file__).resolve().parent.parent
@@ -106,29 +109,70 @@ class TestShippedTemplatesLint:
             for line in plan.splitlines()
             if line.startswith(("**Status**", "**状态**"))
         )
-        assert "lean | full" in status
+        tier = {
+            "en": "<small | large>, <low | high> risk",
+            "zh": "<小 | 大>规模、<低 | 高>风险",
+        }
+        assert tier[lang] in status
 
-    def test_template_closure_record_closes_an_unconverged_loop(
-        self, tmp_path: Path, lang: str
-    ):
-        """The shipped closure record is what plan_lint accepts after NEEDS_FIXES."""
+    def test_template_outcomes_close_a_p1_round(self, tmp_path: Path, lang: str):
+        """Each outcome the template shows is what plan_lint accepts."""
         work_dir = _template_work_dir(tmp_path, lang)
-        closure = next(
+        outcomes = next(
             block
             for block in _blocks(f"template-review.{lang}.md")
-            if block.startswith(("## Plan Review Closure", "## 方案审查收口"))
-        )
-        closure = re.sub(r"<R3[,、] ?R4>", "R1", closure).replace(
-            "<date>", "2026-01-02"
-        )
+            if block.startswith("- [P1]")
+        ).splitlines()
+        assert len(outcomes) == 3
         review = work_dir / "review.md"
         text = review.read_text(encoding="utf-8")
-        # The round ends unconverged with only a P1 left open.
+        # The round ends in NEEDS_FIXES with one P1 and no P0.
         text = re.sub(r"^- \[P0\].*\n", "", text, flags=re.MULTILINE)
         text = re.sub(
             r"^PASS — ", "NEEDS_FIXES — ", text, count=1, flags=re.MULTILINE
         )
         review.write_text(text, encoding="utf-8")
-        assert any("not closed" in m for m in _errors(work_dir))
-        review.write_text(text + "\n" + closure, encoding="utf-8")
+        assert any("state no outcome" in m for m in _errors(work_dir))
+        for outcome in outcomes:
+            review.write_text(
+                re.sub(r"^- \[P1\].*$", outcome, text, flags=re.MULTILINE),
+                encoding="utf-8",
+            )
+            assert _errors(work_dir) == [], outcome
+
+    def test_code_round_format_carries_a_follow_up_requirement(
+        self, tmp_path: Path, lang: str
+    ):
+        """The shipped code-review round is read as one, coverage row included."""
+        work_dir = _template_work_dir(tmp_path, lang)
+        code_round = next(
+            block
+            for block in _blocks(f"review-formats.{lang}.md")
+            if block.startswith(("## Code Review", "## 代码审查"))
+        )
+        code_round = (
+            code_round.replace("<repo>", "api")
+            .replace("<N>", "1")
+            .replace("<date>", "2026-01-02")
+            .replace("<PASS | PASS_WITH_RISKS | NEEDS_FIXES | FAIL>", "PASS")
+        )
+        analysis = work_dir / "analysis.md"
+        analysis.write_text(
+            analysis.read_text(encoding="utf-8")
+            + '\n- **REQ4** "one more ask" — Source: follow-up 2026-01-02\n',
+            encoding="utf-8",
+        )
+        assert any("REQ4" in m for m in _errors(work_dir))
+        plan = work_dir / "plan.md"
+        plan.write_text(
+            plan.read_text(encoding="utf-8").replace(
+                "**T1**", "**T7** the follow-up task\n- [ ] **T1**", 1
+            ),
+            encoding="utf-8",
+        )
+        review = work_dir / "review.md"
+        review.write_text(
+            review.read_text(encoding="utf-8") + "\n" + code_round, encoding="utf-8"
+        )
+        assert "REQ4" in parse_coverage_rows(review.read_text(encoding="utf-8"))
         assert _errors(work_dir) == []

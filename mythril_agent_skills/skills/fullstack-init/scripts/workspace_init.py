@@ -608,9 +608,9 @@ Cross-repo work lives in a work directory under `{docs_dir}/changes/`:
 | Fix | `{docs_dir}/changes/fix/<name>/` | `fix/` | Bug fixes, issue resolution |
 
 - **Planned item** (`fullstack-propose` → `fullstack-apply`): four
-  documents — `analysis.md` (design, root cause), `plan.md` (tasks,
-  Success Criteria, Code Map), `progress.md` (dated log), `review.md`
-  (findings, Evidence table, verdict).
+  documents — `analysis.md` (design, root cause), `plan.md` (Summary with
+  the item's current status, tasks, Success Criteria, Code Map),
+  `progress.md` (dated log), `review.md` (findings, Evidence table).
 - **Express item** (`fullstack-express`): a light change with no contract
   change — in one repo or several — keeps a single `record.md` instead.
 - **Archive**: a finished item moves to
@@ -645,7 +645,7 @@ not a fullstack skill is running — decide which path the change takes.
 
    | Situation | Path |
    |---|---|
-   | An active work item owns the code — a planned one (its directory holds `plan.md`) | Follow-up on that item (`fullstack-apply`): update the documents the change invalidates (table below) and record a code-review round with a one-line `**文档同步**` / `**Document Sync**` attestation |
+   | An active work item owns the code — a planned one (its directory holds `plan.md`) | Follow-up on that item (`fullstack-apply`): update the documents the change invalidates (table below) and record a code-review round |
    | An active express item owns the code (its directory holds only `record.md`) | Follow-up on that item (`fullstack-express`): one independent code review, then update `record.md` in the same pass |
    | No active owner (none, or only an archived one), and the change is light: a bug whose root cause is established with evidence, or a specified small feature or refactor; in one repo or several; no cross-repo contract, persisted data / schema, or external API change | Express (`fullstack-express`). The user may choose a traceless fix instead (record recommended): no work item; the commit message carries what changed, why, and how it was verified |
    | Anything else | Ask whether to open a work item (`fullstack-propose`); never edit silently because "no doc applies". An archived item is never reopened — new work on its scope is a new item |
@@ -659,7 +659,8 @@ not a fullstack skill is running — decide which path the change takes.
    | moved a responsibility, changed a call order, added or removed a component, altered a frozen contract | `analysis.md` — rewrite the affected section and its diagram; never append a note that contradicts the body |
    | touched behavior a Success Criterion covers | `plan.md` criterion + its `review.md` Evidence row |
    | touched a file the Code Map does not list | `plan.md` Code Map row |
-   | was reviewed or verified | `review.md` — a compact round: findings, verdict, Document Sync line |
+   | changed where the item stands | `plan.md` §Summary — the only place its status is written |
+   | was reviewed or verified | `review.md` — a compact round: findings and verdict |
 
    An express item keeps all of this in its one `record.md`: a dated Change
    Log entry, the new review round and Verification rows, Code Map rows for
@@ -1285,8 +1286,9 @@ implementing.
 The skill will:
 
 1. Read the plan from `{docs_dir}/changes/<type>/<name>/`
-2. Identify affected repos and propose branches
-3. Ask for your confirmation
+2. Check the affected repos, branches, and git state
+3. Start — or ask first, when something needs your decision (uncommitted
+   files, another branch checked out, a difference from the plan)
 4. Implement changes repo by repo (in dependency order)
 5. Run tests and linting in each repo
 6. Review changes against the plan's Success Criteria
@@ -1428,9 +1430,9 @@ Every cross-repo work item gets its own directory under
 ```
 {docs_dir}/changes/<type>/<work-name>/
 ├── analysis.md        # Technical analysis (why and how)
-├── plan.md            # What to do, which repos, Success Criteria
-├── progress.md        # Dated change log (done, in progress, blockers)
-└── review.md          # Review findings, Evidence table, verdict
+├── plan.md            # Summary (current status), repos, Success Criteria, tasks
+├── progress.md        # Dated change log
+└── review.md          # Evidence table, review findings and how each ended
 ```
 
 A light change with no contract change — in one repo or several — runs as
@@ -1523,8 +1525,8 @@ propose 会在 `{docs_dir}/changes/` 下创建工作计划。如果有未知项�
 技能会按以下步骤执行：
 
 1. 读取 `{docs_dir}/changes/<type>/<name>/` 中的方案
-2. 识别受影响的仓库并提议分支名
-3. 等你确认
+2. 检查受影响的仓库、分支和 git 状态
+3. 直接开始；只有需要你决定时才先问（有未提交的文件、停在别的分支、和方案不一致）
 4. 按依赖顺序逐仓库实现变更
 5. 在每个仓库中运行测试和代码检查
 6. 对照方案的 Success Criteria 审查
@@ -1651,9 +1653,9 @@ init 只报告，不会覆盖。
 ```
 {docs_dir}/changes/<type>/<work-name>/
 ├── analysis.md        # 技术分析（为什么和怎么做）
-├── plan.md            # 做什么、涉及哪些仓库、Success Criteria
-├── progress.md        # 日期变更记录（已完成、进行中、阻塞项）
-└── review.md          # 审查发现、证据核验表、结论
+├── plan.md            # 摘要（当前状态）、涉及哪些仓库、Success Criteria、任务
+├── progress.md        # 按日期的变更记录
+└── review.md          # 证据核验表、审查发现和每条的处理结果
 ```
 
 不改契约的小改动（单仓多仓都行）走 **express** 快速流程（`fullstack-express`）：同样的目录里只有

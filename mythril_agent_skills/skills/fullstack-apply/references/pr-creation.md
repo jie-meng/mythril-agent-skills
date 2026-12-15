@@ -8,7 +8,7 @@ the anti-patterns at the end.
 
 - Step 6 (finalize the documents) has passed every gate
 - All repos must have changes committed and pushed
-- Review verdict is PASS (or residuals documented)
+- Every code review is closed (`SKILL.md` Step 4)
 - Each repo's current branch is a feature branch (not the default)
 
 ## Per-repo PR creation
@@ -40,33 +40,25 @@ PR body filling rules:
 
 ## After all PRs are created
 
-1. **Update `progress.md`** — add a "Pull Requests" section:
+1. **Record them in today's `progress.md` entry** — one line per repo, in
+   the list of that entry, not a section of its own:
 
    ```markdown
-   ## Pull Requests
-
-   | Repository | PR URL | Status |
-   |-----------|--------|--------|
-   | shared-lib | https://github.com/owner/shared-lib/pull/42 | Created |
-   | api | https://github.com/owner/api/pull/99 | Created |
+   - PR shared-lib: https://github.com/owner/shared-lib/pull/42
+   - PR api: https://github.com/owner/api/pull/99
+   - PR web: failed — `gh` error: ...
    ```
 
-   (Use Chinese labels for Chinese language work items: `## Pull
-   Requests` header stays English; `仓库 / PR 链接 / 状态` for columns.)
-
-2. **Commit** the docs repo with the updated progress.
+2. **Say what is left for the user** in `plan.md` §Summary ("needed from
+   you"): which PRs to merge, in dependency order.
+3. **Commit** the docs repo.
 
 ## Error handling
 
 If `gh pr create` fails for a repo (auth, not a GitHub remote, branch
-not pushed, etc.), record the failure in `progress.md` and move on:
-
-```markdown
-| api | — | Failed: `gh` error: ... |
-```
-
-Do NOT block the entire finalization on one repo's PR failure — create
-PRs for all repos that succeed and report failures separately.
+not pushed, etc.), record the failure line above and move on. Do NOT block
+the entire finalization on one repo's PR failure — create PRs for all repos
+that succeed and report failures separately.
 
 ## Anti-patterns (forbidden when github_repos=false)
 

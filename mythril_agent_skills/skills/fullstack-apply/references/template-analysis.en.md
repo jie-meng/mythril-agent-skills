@@ -40,13 +40,12 @@ ask; `plan.md` and `review.md` cite the ids.
 
 ### Clarifications
 
-Question/answer record from the Step 3.5 requirements interrogation — one
-row per question asked before planning, `Q1..Qn`, numbered per work item
-and never reused. An unanswered row is allowed, but its resolution must
-live elsewhere: an `A<n>` row in `plan.md` §Risks / Open Questions, or a
-`NEEDS_USER_DECISION` — never a silent assumption. When the gate was
-skipped, this subsection may be omitted; the skip reason recorded in
-`progress.md` is the record.
+The questions asked before planning and their answers — one row per
+question, `Q1..Qn`, numbered per work item and never reused. An unanswered
+row is allowed, but its resolution must live elsewhere: an `A<n>` row in
+`plan.md` §Risks / Open Questions, or a `NEEDS_USER_DECISION` — never a
+silent assumption. When nothing was asked, this subsection may be omitted;
+the reason recorded in `progress.md` is the record.
 
 | Q | Question | Recommendation | User answer | Plan impact |
 |---|----------|----------------|-------------|-------------|
@@ -152,13 +151,12 @@ that never cites a declared id.
 
 ### Clarifications
 
-Question/answer record from the Step 3.5 requirements interrogation — one
-row per question asked before planning, `Q1..Qn`, numbered per work item
-and never reused. An unanswered row is allowed, but its resolution must
-live elsewhere: an `A<n>` row in `plan.md` §Risks / Open Questions, or a
-`NEEDS_USER_DECISION` — never a silent assumption. When the gate was
-skipped, this subsection may be omitted; the skip reason recorded in
-`progress.md` is the record.
+The questions asked before planning and their answers — one row per
+question, `Q1..Qn`, numbered per work item and never reused. An unanswered
+row is allowed, but its resolution must live elsewhere: an `A<n>` row in
+`plan.md` §Risks / Open Questions, or a `NEEDS_USER_DECISION` — never a
+silent assumption. When nothing was asked, this subsection may be omitted;
+the reason recorded in `progress.md` is the record.
 
 | Q | Question | Recommendation | User answer | Plan impact |
 |---|----------|----------------|-------------|-------------|

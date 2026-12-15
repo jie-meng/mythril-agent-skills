@@ -108,49 +108,26 @@ shape of the change without reading wall-of-text rationale.
 | Timeline | mermaid `gantt` or numbered list |
 | Component relationships | mermaid `classDiagram` or `erDiagram` |
 
-### Mermaid 10.2.3 compatibility
+### Drawing a diagram
 
-Every diagram MUST parse and render correctly on Mermaid 10.2.3.
+Every diagram must render on Mermaid 10.2.3. Three rules prevent almost
+every failure:
 
-**The full rule set lives in [`MERMAID-RULES.md`](MERMAID-RULES.md)** —
-shared canonical source kept in sync across all skills. Read that file
-end-to-end before authoring any new diagram. The two most common traps:
+1. **Shape** — `flowchart TB`, unless the chain is at most 4 nodes; about
+   12 nodes in all, named after real services, files, or functions.
+2. **Text** — double-quote every label and `subgraph` title that holds more
+   than plain words, and break lines with `<br/>`, never `\n`:
+   `A["xxx-api<br/>(Domain API)"] -->|"step (x)"| B`.
+3. **Style** — no colors or styling (`classDef`, `:::`, `style`, themes)
+   unless the user asked; mark a changed node in its label text.
 
-1. **Unquoted parens / brackets / curlies in edge labels.** Wrap
-   the label in double quotes. Same rule for `subgraph` titles.
+Then run the gate on every file whose diagram you wrote or edited:
 
-   - Bad: `A -->|step (x)| B`
-   - Good: `A -->|"step (x)"| B`
+```bash
+python3 SKILL_PATH/scripts/mermaid_lint.py <file>...
+```
 
-2. **Literal `\n` inside `flowchart` / `graph` node labels, edge
-   labels, or subgraph titles.** On Mermaid 10.2.3 + GitHub + many
-   other renderers, `\n` renders as the two characters `\` and `n`
-   instead of a line break. Always use `<br/>` for line breaks
-   (and wrap in double quotes because the surrounding text usually
-   contains `(` or `)`).
-
-   - Bad: `A[xxx-api\n(Domain API)]`
-   - Good: `A["xxx-api<br/>(Domain API)"]`
-
-   This rule applies to flowchart-family diagrams only — sequence
-   diagrams have separate rendering and are out of scope.
-
-After writing, run the **Mermaid Compatibility Gate**:
-`python3 SKILL_PATH/scripts/mermaid_lint.py <file>...` on every
-just-written or just-edited file.
-The script accepts multiple files in one call. If `STATUS=FAIL`, read
-each `ERROR:` line, apply the suggested fix from
-[`MERMAID-RULES.md`](MERMAID-RULES.md), save, and re-run until
-`STATUS=PASS`. Do NOT proceed to the next step with `STATUS=FAIL`
-standing.
-
-The gate runs whenever a mermaid-bearing doc is just written:
-1. After writing `analysis.md` for the first time (propose Step 4)
-2. After review-driven fixes that updated `analysis.md` (apply)
-3. Once on resume, to confirm prior sessions did not leave broken
-   diagrams behind
-
-If the script cannot be run, fall back to manual
-review against [`MERMAID-RULES.md`](MERMAID-RULES.md). Skipping the
-gate entirely is NOT an acceptable shortcut — broken diagrams block
-human reviewers.
+Each `ERROR:` line names the fix; apply it and re-run until `STATUS=PASS`,
+and never go on with `STATUS=FAIL` — a broken diagram blocks the reader.
+Open [`MERMAID-RULES.md`](MERMAID-RULES.md) only when an error is unclear,
+or to check by hand when the script cannot run.

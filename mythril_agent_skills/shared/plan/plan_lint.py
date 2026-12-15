@@ -13,15 +13,16 @@ Checks:
    revision that adds a criterion and forgets the table is the classic
    case (an unverifiable criterion enters the definition of done).
 2. **Plan-review closure** — the last `## Plan Review` / `## 方案审查`
-   round must end in `PASS` or `PASS_WITH_RISKS`. A `NEEDS_FIXES` round
-   with no successor round means review-driven revisions were self-
-   attested and never independently verified — unless a `## Plan Review
-   Closure` / `## 方案审查收口` record follows it. That record is how the
-   loop ends when it stops without converging (the lean confirmation
-   pass, the 3-pass cap, oscillation): verdict `PASS_WITH_RISKS`, a
-   `**Residual**` / `**残留**` line citing the `R<n>` / `A<n>` rows the
-   open findings became in `plan.md`, and no unrejected `[P0]` in the
-   round it closes — a P0 never closes as a known risk.
+   round must end in `PASS` or `PASS_WITH_RISKS`, or be a `NEEDS_FIXES`
+   round whose every `[P1]` finding states its outcome on the finding
+   itself: `**Fixed**` / `**已修复**`, `**Rejected**` / `**已拒绝**`, or
+   `**Risk**: R<n>` / `**转为风险**：R<n>` citing a row of `plan.md`. A
+   finding without one was dropped silently. An open `[P0]` never closes
+   this way: its fix needs another round, or a rejection with its reason.
+   Older items close with a `## Plan Review Closure` / `## 方案审查收口`
+   record after the round instead; it is still read (verdict
+   `PASS_WITH_RISKS`, a `**Residual**` / `**残留**` line citing rows of
+   `plan.md`, no open `[P0]`).
 3. **Round numbering** — plan-review rounds must run 1..N ascending
    without gaps or duplicates, so "round 2+" can be scoped to the
    previous findings.
@@ -64,21 +65,10 @@ Checks:
    the path cell — each silently drops traceability for the files it
    pretends to cover. A path with no directory is a warning, since only a
    file at the repo root can honestly be written that way.
-10. **Document sync attestation** — every code-review round must carry a
-    `**文档同步**` / `**Document Sync**` paragraph naming all four documents,
-    each followed by a clause stating what this round did to it (or why
-    nothing changed). Code-touching rounds are the moments the documents
-    go stale, and "did I break a diagram in analysis.md by moving this
-    responsibility?" is exactly the question a fast fix round does not ask
-    itself. The line forces the answer to be written down, so naming the
-    four files with no clause after them does not pass. Rounds are
-    recognized in both heading styles the format doc sanctions —
-    `## 代码审查` / `## Code Review` and the legacy `## <repo> — Review
-    Round N` — because a follow-up round is written in whatever style the
-    item already uses. The **newest** round is always required — it is the
-    one being written now, and it is the round a follow-up fix produces;
-    earlier rounds are never back-filled, so an item that predates the
-    convention is not asked to invent history it did not record.
+10. *Retired* (the Document Sync line). Before a code review the documents
+    are brought up to the diff — `--code-map` finds unlisted files — and the
+    reviewer checks `analysis.md` against the code, so a self-written line
+    claiming it was done adds nothing.
 11. **Task-list integrity** — every task id (`T<n>`) cited anywhere in
     `plan.md` must be declared in its `## 实现计划` / `## Implementation
     Plan` task list. A narrative section (summary, dependencies, risks)
@@ -90,40 +80,18 @@ Checks:
     both sides. All dangling ids are reported in one aggregate error. A
     plan with no task ids at all stays silent, so legacy items written
     with "任务 1"-style lists generate no noise (same design as check 6).
-12. **Summary freshness** — when `plan.md` carries a decision-reader
-    `## 摘要` / `## Summary` section — one with a `**状态**` / `**Status**`
-    field — and `review.md` holds plan-review rounds, that status line
-    must name the newest round and the verdict it returned. The summary
-    is the only section updated in place as the item evolves — everything
-    else is append-only — which makes it the one a revision forgets and
-    the first one a decision-maker reads. A summary still reading
-    "awaiting round 2" while round 2 has already returned `NEEDS_FIXES`
-    reports a state the documents no longer hold, and the reader who acts
-    on it is acting on a plan that was already falsified. No other check
-    catches that: every other one reads the rounds themselves, not the
-    summary's claim about them. The check applies while the item is still
-    being planned — once a code-review round exists the status line
-    reports implementation, and the live position belongs to `review.md`'s
-    status overview.
-13. **Same-loop plan-review cap** — `review.md`'s `## 状态速览` /
-    `## Status Overview` is the one section updated in place. When its
-    review-rounds line explicitly writes `同一循环` / `same loop`, the
-    number of plan-review passes in that loop must not exceed 3. A range
-    (`第 2–4 轮同一循环` / `rounds 2–4 same loop`) is counted as Y−X+1;
-    otherwise the `方案审查 N 轮` / `plan review N rounds` total is used.
-    Items that do not write the annotation stay silent, because a total
-    round count alone says nothing about a loop. Exceeding the cap is a
-    warning: either the flow re-planned past its cap or the loop boundary
-    is recorded wrong, and neither is visible to a reader otherwise.
-14. **Repo skills indexed** — repo-private skills live in
-    `<repo>/.agents/skills/` and are invisible to the agent's skill
-    registry from the workspace root. When the newest code-review round
-    for a repo exists and that repo ships skills, the round must carry a
-    `**Repo Skills**` / `**仓库技能**` line naming every indexed skill. An
-    unrecorded index is indistinguishable from one that was never run, so
-    a matching instruction can be missed without anyone noticing — the
-    line forces the judgement to be written down. Repos with no skills
-    are silent, and so is a work directory outside a fullstack workspace.
+12. **Summary freshness** — the `**状态**` / `**Status**` line of
+    `plan.md`'s `## 摘要` / `## Summary` is the only place an item's
+    position is written, which makes it the line a revision forgets and
+    the first one a decision-maker reads. While the item is being planned
+    it must name the newest plan-review round and the verdict that round
+    returned. Once a code-review round exists it must no longer describe
+    the item as planning or waiting to be implemented. A summary in the
+    older prose shape has no status field, so nothing goes stale.
+13. *Retired* (the same-loop round cap), with the `review.md` status
+    overview it read.
+14. *Retired* (the Repo Skills line): the skill index is part of every
+    implementer's and reviewer's instructions.
 15. **Criterion ids** — every top-level bullet of `plan.md`'s
     `## 成功标准` / `## Success Criteria` section carries an `SC<n>` id.
     Check 1 matches Evidence rows to criteria by id, so a criterion
@@ -134,20 +102,16 @@ Checks:
     Plan` with no `T<n>` id is a warning: checks 4 and 11 resolve task
     references by id, so an unnumbered task cannot be cited or checked.
 
-Checks 5, 7, 8, 10, 12, 13, 14 and 16 are warnings: they check how a document
-is written or kept, and none of them breaks the chain — a missing
-attestation, a stale summary line, or an unrecorded skill index is worth
-fixing but must not block a commit. Checks 1-4, 6, 9, 11 and 15 are errors:
-each one lets an unverifiable claim enter the definition of done, or leaves
-the work item untraceable from its own code. Item 6 stays silent for work items that
-have neither the section nor a coverage matrix, so legacy items do not
-generate noise. Items 8 and 12 are silent in mirror image: a work item
-written before the summary existed has no section to find — item 8
-reports that absence as a warning, item 12 has nothing to compare — and
-item 12 additionally stays silent for a summary written in the older
-prose shape, which carries no status field to go stale, and until a
-plan-review round exists. The lint only runs on active work-item gates,
-so it never re-scans archived items.
+Checks 5, 7, 8, 12 and 16 are warnings: they check how a document is
+written or kept, and none of them breaks the chain — a stale summary line
+is worth fixing but must not block a commit. Checks 1-4, 6, 9, 11 and 15
+are errors: each one lets an unverifiable claim enter the definition of
+done, or leaves the work item untraceable from its own code. Check 6 stays
+silent for work items that have neither the section nor a coverage matrix,
+so legacy items do not generate noise. The lint only runs on active
+work-item gates, so it never re-scans archived items. Sections the older
+formats carried (a status overview, a final verdict, Document Sync and
+Repo Skills lines) are ignored.
 
 ## Reverse lookup mode
 
@@ -160,9 +124,31 @@ express item (fullstack-express) keeps the same table in its single
 `record.md`, and both are read. This is what makes "update the docs" executable
 rather than something the user has to say twice.
 
+## Stages
+
+`--stage pre-review` is the gate **before** a plan review round. What only
+a review can supply is not checked yet: that every `REQ` has a row in a
+coverage matrix (check 6), and that the review is closed (checks 2, 12).
+Everything else must already hold. The default stage, `final`, checks
+all of it: before a plan is reported ready, and before a work item is
+finalized or archived.
+
+## Code Map mode
+
+`--code-map <repo>` compares a work item's Code Map with what a repo
+actually changed: the staged diff, plus the commits of `--range A...B`
+when given. `UNMAPPED:` lines are changed files no row lists — each needs
+one. With `--range`, `UNTOUCHED:` lines are rows of that repo the diff
+never touched: planned paths to drop, unless an earlier round changed
+them. Deleted and binary files need no row. It reads `plan.md`, or an
+express item's `record.md`.
+
 Usage:
     python3 plan_lint.py <work-dir>
+    python3 plan_lint.py --stage pre-review <work-dir>
     python3 plan_lint.py --quiet <work-dir>
+    python3 plan_lint.py --code-map <repo> <work-dir>
+    python3 plan_lint.py --code-map <repo> --range main...HEAD <work-dir>
     python3 plan_lint.py --find api/src/preferences/dark_mode.py
     python3 plan_lint.py --find ThemePreference <docs-dir>
 
@@ -171,6 +157,12 @@ Output (one field per line, machine-readable):
     CHECKS=<n>  WARNINGS=<n>
     ERROR: <message>
     WARN: <message>
+
+`--code-map` output:
+    STATUS=PASS|FAIL
+    CHANGED=<n>  UNMAPPED=<n>
+    UNMAPPED: <repo> | <path>
+    UNTOUCHED: <repo> | <path>
 
 `--find` output:
     STATUS=OWNER|CANDIDATE|NONE
@@ -183,7 +175,8 @@ Only `CODEMAP:` lines are ownership. `SUBSTRING:` rows matched a bare
 name or a substring, and `MENTION:` lines are prose — both are places to
 look, not claims that the item owns the file.
 
-Exit codes: in lint mode 0=PASS, 1=FAIL, 2=bad path or usage. In `--find`
+Exit codes: in lint and Code Map mode 0=PASS, 1=FAIL, 2=bad path or usage
+(in Code Map mode also: not a git repo, or no Code Map to compare). In `--find`
 mode 0 is returned only for STATUS=OWNER; CANDIDATE and NONE both exit 1,
 and 2 means no docs directory could be found. A nonzero lookup exit always
 means "ask before editing", so reading exit 0 as "owner found" is safe.
@@ -196,6 +189,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -230,6 +224,13 @@ SUMMARY_STATUS_RE = re.compile(
     r"^[ \t]*(?:\*\*)?[ \t]*(?:状态|Status)[ \t]*(?:\*\*)?[ \t]*[:：]",
     re.MULTILINE,
 )
+# A status that still describes the item as not yet implemented. Only the
+# text before the first dash or full stop is the position; what follows is
+# detail ("in progress — planning took two rounds").
+PLANNING_STATUS_RE = re.compile(
+    r"规划中|待实施|\bplanning\b|\bready to implement\b", re.IGNORECASE
+)
+STATUS_DETAIL_RE = re.compile(r"[—–。\n]|\s-\s")
 CODE_MAP_HEADINGS = ("## 代码地图", "## Code Map")
 SUCCESS_CRITERIA_HEADINGS = ("## 成功标准", "## Success Criteria")
 # A top-level list item (no indentation): a criterion or a task line.
@@ -240,20 +241,8 @@ IMPLEMENTATION_PLAN_HEADINGS = ("## 实现计划", "## Implementation Plan")
 CODE_REVIEW_HEADINGS = ("## 代码审查", "## Code Review")
 # Items written before the prefixed convention title their code rounds
 # `## <repo> — Review Round 3`. A follow-up round inherits that style, so
-# keying only on the prefix would let the newest round escape check 10.
+# keying only on the prefix would miss it.
 LEGACY_CODE_REVIEW_RE = re.compile(r"^##\s.*\bReview Round\b", re.IGNORECASE)
-ATTESTATION_RE = re.compile(
-    r"\*\*\s*(?:文档同步|Document Sync|Docs ?Synced?)\s*\*\*", re.IGNORECASE
-)
-# The sub-section the format puts the attestation in.
-ATTESTATION_HEAD_RE = re.compile(
-    r"^#{2,4}\s*(?:文档同步|Document Sync)\b", re.IGNORECASE
-)
-# A document name counts as answered only when a clause follows it.
-ATTESTED_DOC_RES = {
-    doc: re.compile(re.escape(doc) + r"[`'\"”]\s*(?:——|—|–|:|：|-)\s*(\S.*)", re.IGNORECASE)
-    for doc in DOC_FILES
-}
 WILDCARD_RE = re.compile(r"[*?\[\]]")
 MULTI_PATH_RE = re.compile(r"[,，、]|\.\w+\s+\S+[\w./]*\.\w+")
 PLACEHOLDER_PATH_RE = re.compile(r"^(?:—|-+|<[^\n>]*>|\{\{?[^\n}]*\}?\}|待定|TBD)$", re.IGNORECASE)
@@ -264,8 +253,8 @@ MAX_DOCS_DIR_WALK_UP = 6
 PLAN_REVIEW_HEADING_RE = re.compile(
     r"^##\s+(?:Plan Review|方案审查)\b(?!\s*(?:Closure|收口))", re.MULTILINE
 )
-# The orchestrator's record that ends a loop which stopped without
-# converging. It is not a round: it carries no number and no findings.
+# How older items end a loop that stopped without converging: a record
+# after the last round. It is not a round: no number, no findings.
 PLAN_REVIEW_CLOSURE_RE = re.compile(
     r"^##\s+(?:Plan Review Closure|方案审查收口)", re.IGNORECASE
 )
@@ -273,7 +262,23 @@ RESIDUAL_RE = re.compile(
     r"\*\*\s*(?:Residual|残留)\s*\*\*\s*[:：]\s*(.+)", re.IGNORECASE
 )
 RISK_ID_RE = re.compile(r"\b[RA]\d+\b")
-REJECTED_RE = re.compile(r"Rejected|已拒绝", re.IGNORECASE)
+# How a finding ended, written on the finding itself as a bold label. The
+# label must be the whole bold run (plus a parenthetical or a colon), so
+# "**Fixed-size buffer**" or "the API rejected it" is not an outcome.
+_LABEL_END = r"\s*(?:[(（][^)）*\n]*[)）])?\s*[:：。.]?\s*\*\*"
+FIXED_RE = re.compile(
+    r"\*\*\s*(?:Fixed|Fix applied|已修复|已修订|已修|已解决|已采纳)" + _LABEL_END,
+    re.IGNORECASE,
+)
+REJECTED_RE = re.compile(
+    r"\*\*\s*(?:Rejected|已拒绝)" + _LABEL_END, re.IGNORECASE
+)
+BECAME_RISK_RE = re.compile(
+    r"\*\*\s*(?:Risk|转为风险)" + _LABEL_END + r"(.*)",
+    re.IGNORECASE | re.DOTALL,
+)
+FINDING_START_RE = re.compile(r"^(\s*)[-*]\s*\[P([0-9])\]")
+LIST_ITEM_RE = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s")
 VERDICT_HEADING_RE = re.compile(
     r"^#{3,}\s*(?:Verdict|判定|结论)", re.MULTILINE
 )
@@ -287,43 +292,13 @@ HEADING_RE = re.compile(r"^##\s+(.*)$", re.MULTILINE)
 SEVERITY_BULLET_RE = re.compile(r"^\s*[-*]\s*\[P([0-9])\]", re.MULTILINE)
 MAX_P2_PER_ROUND = 5
 
-STATUS_OVERVIEW_HEADINGS = ("## 状态速览", "## Status Overview")
-# The rounds-line annotation that scopes the round cap to one loop. Items
-# that do not write it predate the convention and stay silent.
-SAME_LOOP_MARKERS = ("同一循环", "same loop")
-PLAN_ROUNDS_COUNT_RE = re.compile(
-    r"(?:方案审查|plan review)\s*(\d+)\s*(?:轮|rounds?)", re.IGNORECASE
-)
-# `第 2–4 轮同一循环` / `rounds 2–4 same loop` — the recommended spelling
-# of a loop that consumed three of its passes. The separator class also
-# covers the full-width forms (`～`, `－`) that CJK input methods produce.
-SAME_LOOP_RANGE_RE = re.compile(
-    r"(?:第\s*(\d+)\s*[–—\-~～－]\s*(\d+)\s*轮\s*同一循环"
-    r"|rounds?\s*(\d+)\s*[–—\-~～－]\s*(\d+)\s*same loop)",
-    re.IGNORECASE,
-)
-MAX_SAME_LOOP_PASSES = 3
-
-# Check 14 — the repo-skill index a code round considered. The line is
-# bold-labelled so a skill name quoted in a review body or a table cell
-# cannot satisfy it by accident.
-REPO_SKILLS_RE = re.compile(
-    r"\*\*\s*(?:Repo Skills|仓库技能)\s*\*\*\s*[:：]\s*(.+)", re.IGNORECASE
-)
-# The prefixed code-review heading carries the repo between its first two
-# dashes. Only em/en dashes are separators: a repo name may contain an
-# ASCII hyphen (`mythril-agent-skills`).
-CODE_REVIEW_REPO_RE = re.compile(
-    r"^##\s*(?:代码审查|Code Review)\s*[—–]\s*(.+?)\s*[—–]\s*"
-    r"(?:第\s*\d+\s*轮|Round\s*\d+)",
-    re.IGNORECASE,
-)
-LEGACY_REVIEW_REPO_RE = re.compile(
-    r"^##\s*(.+?)\s*[—–]\s*Review Round\b", re.IGNORECASE
-)
-REPO_SKILL_ROOTS = (".agents/skills", ".claude/skills")
-
 CLOSING_VERDICTS = ("PASS", "PASS_WITH_RISKS")
+
+# When the lint runs. `pre-review` leaves out what only the coming review
+# round can supply; `final` checks everything.
+STAGE_PRE_REVIEW = "pre-review"
+STAGE_FINAL = "final"
+STAGES = (STAGE_PRE_REVIEW, STAGE_FINAL)
 
 
 @dataclass(frozen=True)
@@ -505,13 +480,122 @@ def parse_plan_review_closure(review_text: str) -> str | None:
     return closure
 
 
+def parse_findings(round_body: str) -> list[tuple[str, str]]:
+    """Return (severity, whole text) for every `- [P<n>]` finding.
+
+    A finding runs from its bullet to the next bullet at the same or a
+    shallower indent, the next heading, or a paragraph that follows a
+    blank line at that indent — so an outcome written on a wrapped line or
+    in a sub-bullet still belongs to its finding.
+    """
+    findings: list[tuple[str, list[str]]] = []
+    indent: int | None = None
+    after_blank = False
+    for line in round_body.splitlines():
+        start = FINDING_START_RE.match(line)
+        if start:
+            indent = len(start.group(1))
+            findings.append((start.group(2), [line]))
+            after_blank = False
+            continue
+        if indent is None:
+            continue
+        if not line.strip():
+            after_blank = True
+            continue
+        depth = len(line) - len(line.lstrip())
+        ends = line.lstrip().startswith("#") or (
+            depth <= indent and (after_blank or LIST_ITEM_RE.match(line))
+        )
+        after_blank = False
+        if ends:
+            indent = None
+            continue
+        findings[-1][1].append(line)
+    return [(severity, "\n".join(lines).strip()) for severity, lines in findings]
+
+
 def open_p0_findings(round_body: str) -> list[str]:
-    """Return the `[P0]` finding lines of a round that were not rejected."""
+    """Return the `[P0]` findings of a round that were not rejected.
+
+    A P0 marked fixed is still open: whether the fix works is what the
+    next round establishes.
+    """
     return [
-        line.strip()
-        for line in round_body.splitlines()
-        if re.match(r"^\s*[-*]\s*\[P0\]", line) and not REJECTED_RE.search(line)
+        text
+        for severity, text in parse_findings(round_body)
+        if severity == "0" and not REJECTED_RE.search(text)
     ]
+
+
+def open_p1_findings(round_body: str) -> list[str]:
+    """Return the `[P1]` findings of a round that state no outcome."""
+    return [
+        text
+        for severity, text in parse_findings(round_body)
+        if severity == "1"
+        and not FIXED_RE.search(text)
+        and not REJECTED_RE.search(text)
+        and not BECAME_RISK_RE.search(text)
+    ]
+
+
+def _outcome_findings(last: PlanReviewRound, plan_text: str) -> list[Finding]:
+    """Validate a `NEEDS_FIXES` round that no later round follows.
+
+    It is closed when every blocking finding states how it ended. A round
+    whose findings cannot be read (no `- [P0]` / `- [P1]` bullet) is never
+    closed this way: nothing on the page says what was done about it.
+    """
+    blocking = [f for f in parse_findings(last.body) if f[0] in ("0", "1")]
+    prefix = f"plan review is not closed: last round {last.number} ended in "
+    if not blocking:
+        return [
+            Finding(
+                "ERROR",
+                f"{prefix}{last.verdict} and lists no '- [P0]' / '- [P1]' "
+                "finding — nothing states what was fixed; run another round",
+            )
+        ]
+    findings: list[Finding] = []
+    p0 = open_p0_findings(last.body)
+    if p0:
+        findings.append(
+            Finding(
+                "ERROR",
+                f"{prefix}{last.verdict} with {len(p0)} open P0 finding(s) — "
+                "a P0 fix is verified by another round, and a P0 never "
+                "closes as a known risk: " + p0[0][:80],
+            )
+        )
+    p1 = open_p1_findings(last.body)
+    if p1:
+        findings.append(
+            Finding(
+                "ERROR",
+                f"{prefix}{last.verdict} and {len(p1)} P1 finding(s) state no "
+                "outcome — end each with '**Fixed**: <what changed>' / "
+                "'**已修复**：…', '**Rejected**: <why>' / '**已拒绝**：…', or "
+                "'**Risk**: R<n>' / '**转为风险**：R<n>': " + p1[0][:80],
+            )
+        )
+    declared = set(RISK_ID_RE.findall(plan_text))
+    for severity, text in blocking:
+        match = BECAME_RISK_RE.search(text)
+        if severity != "1" or match is None:
+            continue
+        cited = set(RISK_ID_RE.findall(match.group(1)))
+        if not cited or cited - declared:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"round {last.number} turns a P1 into a risk that "
+                    f"{PLAN_FILE} does not declare ("
+                    + (", ".join(sorted(cited - declared)) or "no R<n> cited")
+                    + ") — add the row to its Risks table: " + text[:80],
+                )
+            )
+    return findings
 
 
 def _closure_findings(
@@ -805,135 +889,14 @@ def _is_code_review_round(heading: str) -> bool:
     ) and not PLAN_REVIEW_HEADING_RE.match(heading)
 
 
-def _attestation_line(body: str) -> str:
-    """Return the Document Sync paragraph of a review round, or "" when absent.
+def lint_work_dir(work_dir: Path, stage: str = STAGE_FINAL) -> list[Finding]:
+    """Lint one work directory. Returns findings (errors and warnings).
 
-    The round's own `### Document Sync` / `### 文档同步` sub-section is the
-    place the format puts the attestation, so it is searched first; a line
-    outside a table row counts when no such sub-section exists. A table row
-    that merely quotes the bold label — which a round reviewing this very
-    check will contain — is not an attestation.
-
-    The label line and the lines wrapped under it are read as one paragraph:
-    the shipped template soft-wraps its four clauses, so reading only the
-    label line would reject a round that copied the template verbatim. Text
-    outside that paragraph does not count — a round cannot satisfy the check
-    by naming documents somewhere else in the section.
+    `stage` is `pre-review` before a plan review round, which leaves out
+    what only that round can supply, and `final` otherwise.
     """
-    lines = body.splitlines()
-    start = 0
-    for index, line in enumerate(lines):
-        if ATTESTATION_HEAD_RE.match(line.strip()):
-            start = index
-            break
-
-    for index in range(start, len(lines)):
-        line = lines[index]
-        if line.strip().startswith("|") or not ATTESTATION_RE.search(line):
-            continue
-        paragraph = [line]
-        for following in lines[index + 1 :]:
-            if not following.strip():
-                break
-            paragraph.append(following)
-        return " ".join(part.strip() for part in paragraph)
-    return ""
-
-
-def _documents_without_clause(paragraph: str) -> list[str]:
-    """Return the document names that are named but never answered.
-
-    The line exists to force a judgement per document, so a bare name is
-    not an answer; the separator the templates use (—— / — / : / -) must be
-    followed by text.
-    """
-    unanswered = []
-    for doc, pattern in ATTESTED_DOC_RES.items():
-        answered = False
-        for match in pattern.finditer(paragraph):
-            tail = match.group(1).strip().strip("`'\"”")
-            if tail:
-                answered = True
-                break
-        if not answered:
-            unanswered.append(doc)
-    return unanswered
-
-
-def _check_document_sync(review_text: str) -> list[Finding]:
-    """Check 10 — each code-review round attests what it did to the docs."""
-    rounds = [
-        (heading, body)
-        for heading, body in split_sections(review_text)
-        if _is_code_review_round(heading)
-    ]
-    if not rounds:
-        return []
-
-    lines = [_attestation_line(body) for _, body in rounds]
-    marked = [index for index, line in enumerate(lines) if line]
-    newest = len(rounds) - 1
     findings: list[Finding] = []
-
-    # The newest round is the one being written right now, so it has no
-    # legacy excuse — and it is the round a follow-up fix produces, which
-    # is where the documents actually go stale.
-    if not lines[newest]:
-        findings.append(
-            Finding(
-                "WARN",
-                f"'{rounds[newest][0]}' is the newest code review round and "
-                "carries no '**文档同步**' / '**Document Sync**' line — state "
-                "for each of analysis.md, plan.md, progress.md, review.md "
-                "what this round did to it, or why nothing changed (earlier "
-                "rounds are not back-filled)",
-            )
-        )
-
-    # Once the convention is in use inside the item, no later round opts out.
-    if marked and marked[0] < newest:
-        for index in range(marked[0] + 1, newest):
-            if not lines[index]:
-                findings.append(
-                    Finding(
-                        "WARN",
-                        f"'{rounds[index][0]}' changes code but carries no "
-                        "'**文档同步**' / '**Document Sync**' line, while an "
-                        "earlier round does — state the outcome for each of "
-                        "the four documents",
-                    )
-                )
-
-    for index in marked:
-        missing = [doc for doc in DOC_FILES if doc not in lines[index]]
-        if missing:
-            findings.append(
-                Finding(
-                    "WARN",
-                    f"'{rounds[index][0]}' Document Sync line omits "
-                    + ", ".join(missing)
-                    + " — all four documents must be answered, each with one "
-                    "clause; an omitted document is the one nobody checked",
-                )
-            )
-        silent = _documents_without_clause(lines[index])
-        if silent:
-            findings.append(
-                Finding(
-                    "WARN",
-                    f"'{rounds[index][0]}' Document Sync line names "
-                    + ", ".join(silent)
-                    + " with no clause after it — the line exists to force the "
-                    "judgement, not to be filled in; state what the round did "
-                    "to each document or why nothing changed",
-                )
-            )
-    return findings
-
-
-def lint_work_dir(work_dir: Path) -> list[Finding]:
-    """Lint one work directory. Returns findings (errors and warnings)."""
-    findings: list[Finding] = []
+    final = stage == STAGE_FINAL
 
     plan_text = read(work_dir / PLAN_FILE)
     review_text = read(work_dir / REVIEW_FILE)
@@ -948,19 +911,19 @@ def lint_work_dir(work_dir: Path) -> list[Finding]:
 
     findings.extend(_check_criteria_ids(plan_text))
     findings.extend(_check_evidence_coverage(plan_text, review_text))
-    findings.extend(_check_plan_review_rounds(review_text, plan_text))
+    findings.extend(_check_plan_review_rounds(review_text, plan_text, stage))
     findings.extend(_check_task_ids(plan_text, review_text))
     findings.extend(_check_task_refs_in_plan(plan_text))
     findings.extend(_check_task_list_ids(plan_text))
-    findings.extend(_check_requirements_of_record(analysis_text, review_text))
+    findings.extend(
+        _check_requirements_of_record(analysis_text, review_text, stage)
+    )
     findings.extend(_check_placeholders(plan_text, analysis_text))
     findings.extend(_check_finding_discipline(review_text))
     findings.extend(_check_summary_section(plan_text))
-    findings.extend(_check_summary_freshness(plan_text, review_text))
+    if final:
+        findings.extend(_check_summary_freshness(plan_text, review_text))
     findings.extend(_check_code_map(plan_text))
-    findings.extend(_check_document_sync(review_text))
-    findings.extend(_check_loop_cap(review_text))
-    findings.extend(_check_repo_skills(work_dir, review_text))
 
     return findings
 
@@ -1053,11 +1016,18 @@ def _check_evidence_coverage(plan_text: str, review_text: str) -> list[Finding]:
 
 
 def _check_plan_review_rounds(
-    review_text: str, plan_text: str = ""
+    review_text: str, plan_text: str = "", stage: str = STAGE_FINAL
 ) -> list[Finding]:
-    """Checks 2 and 3 — the review loop is closed and numbered."""
+    """Checks 2 and 3 — the review loop is closed and numbered.
+
+    Before a round there is nothing to close: round 1 has not run, and a
+    `NEEDS_FIXES` round is exactly what the next one follows. Only the
+    numbering and the presence of a verdict are checked then.
+    """
     rounds = parse_plan_review_rounds(review_text)
     if not rounds:
+        if stage == STAGE_PRE_REVIEW:
+            return []
         return [
             Finding(
                 "WARN",
@@ -1088,17 +1058,21 @@ def _check_plan_review_rounds(
                 "NEEDS_USER_DECISION)",
             )
         )
-    elif last.verdict not in CLOSING_VERDICTS:
+    elif last.verdict in CLOSING_VERDICTS or stage == STAGE_PRE_REVIEW:
+        return findings
+    elif last.verdict == "NEEDS_FIXES":
         closure = parse_plan_review_closure(review_text)
-        if closure is not None and last.verdict == "NEEDS_FIXES":
+        if closure is not None:
             findings.extend(_closure_findings(closure, last, plan_text))
-            return findings
+        else:
+            findings.extend(_outcome_findings(last, plan_text))
+    else:
         findings.append(
             Finding(
                 "ERROR",
                 f"plan review is not closed: last round {last.number} ended in "
-                f"{last.verdict} — the revisions were never independently "
-                "verified",
+                f"{last.verdict} — apply the user's answer, then run another "
+                "round on it",
             )
         )
     return findings
@@ -1162,7 +1136,7 @@ def _check_placeholders(plan_text: str, analysis_text: str) -> list[Finding]:
 
 
 def _check_requirements_of_record(
-    analysis_text: str, review_text: str
+    analysis_text: str, review_text: str, stage: str = STAGE_FINAL
 ) -> list[Finding]:
     """Check 6 — the coverage matrix must be falsified against a baseline.
 
@@ -1223,7 +1197,7 @@ def _check_requirements_of_record(
             )
         )
     uncited = sorted(declared - covered, key=_natural_key)
-    if uncited:
+    if uncited and stage == STAGE_FINAL:
         findings.append(
             Finding(
                 "ERROR",
@@ -1327,29 +1301,38 @@ def _mentions_round(text: str, number: int) -> bool:
 
 
 def _check_summary_freshness(plan_text: str, review_text: str) -> list[Finding]:
-    """Check 12 — the summary states the newest plan-review position."""
+    """Check 12 — the summary, the item's one status, is not left behind."""
     body = find_section_body(plan_text, SUMMARY_HEADINGS)
     if body is None:
         return []  # check 8 owns the missing-section case
-
-    rounds = parse_plan_review_rounds(review_text)
-    if not rounds:
-        return []  # nothing reviewed yet, so there is no position to state
-
-    if _has_code_review_round(review_text):
-        # Planning is over: the status line now reports implementation, and
-        # the live plan-review position is review.md's status overview. The
-        # drift this check catches is a summary left behind at the propose
-        # gate, so the check stops where that gate does.
-        return []
-
-    newest = rounds[-1]
     status = _summary_status_field(body)
     if status is None:
         # Older prose summaries carry no status field, so nothing is
         # claiming a position. Same legacy escape as checks 6 and 8.
         return []
 
+    if _has_code_review_round(review_text):
+        # Planning is over, so its last round is history; the status must
+        # have moved on with the item.
+        position = STATUS_DETAIL_RE.split(status.strip(), maxsplit=1)[0]
+        stale = PLANNING_STATUS_RE.search(position)
+        if stale is None:
+            return []
+        return [
+            Finding(
+                "WARN",
+                f"{PLAN_FILE}'s '## 摘要' / '## Summary' status still says "
+                f"'{stale.group(0)}' although code has been reviewed — it is "
+                "the only place the item's status is written; state where the "
+                "implementation stands",
+            )
+        ]
+
+    rounds = parse_plan_review_rounds(review_text)
+    if not rounds:
+        return []  # nothing reviewed yet, so there is no position to state
+
+    newest = rounds[-1]
     verdict = newest.verdict
     closure = parse_plan_review_closure(review_text)
     if closure is not None and verdict == "NEEDS_FIXES":
@@ -1376,185 +1359,12 @@ def _check_summary_freshness(plan_text: str, review_text: str) -> list[Finding]:
     ]
 
 
-def _check_loop_cap(review_text: str) -> list[Finding]:
-    """Check 13 — one loop must not exceed the plan-review pass cap.
-
-    `review.md`'s `## 状态速览` / `## Status Overview` is the one section
-    updated in place, and its review-rounds line is the only place that
-    says which round cap applies. It is checked only when that line
-    explicitly writes `同一循环` / `same loop`: a total round count alone
-    says nothing about a loop, so items written before the annotation
-    stay silent. A range (`第 2–4 轮同一循环` / `rounds 2–4 same loop`) is
-    counted as Y−X+1 — the recommended spelling of a legal 3-pass loop —
-    otherwise the stated `方案审查 N 轮` / `plan review N rounds` total
-    is used.
-    """
-    body = find_section_body(review_text, STATUS_OVERVIEW_HEADINGS)
-    if body is None:
-        return []
-
-    line = ""
-    for candidate in body.splitlines():
-        if not PLAN_ROUNDS_COUNT_RE.search(candidate):
-            continue
-        if any(marker in candidate.lower() for marker in SAME_LOOP_MARKERS):
-            line = candidate
-            break
-    if not line:
-        return []
-
-    span = SAME_LOOP_RANGE_RE.search(line)
-    if span is not None:
-        start = span.group(1) if span.group(1) else span.group(3)
-        end = span.group(2) if span.group(2) else span.group(4)
-        passes = int(end) - int(start) + 1
-    else:
-        total = PLAN_ROUNDS_COUNT_RE.search(line)
-        if total is None:
-            return []
-        passes = int(total.group(1))
-
-    if passes <= MAX_SAME_LOOP_PASSES:
-        return []
-    return [
-        Finding(
-            "WARN",
-            f"the status overview records {passes} plan-review passes in one "
-            "loop (cap 3) — fullstack-propose caps a loop at 3 rounds, so "
-            "either the cap was exceeded or the loop boundary is recorded "
-            "wrong; record which rounds belong to the current loop, or close "
-            "the item with the residual items as known risks",
-        )
-    ]
-
-
-def _code_review_repo(heading: str) -> str | None:
-    """Return the repo a code-review heading belongs to, or None."""
-    match = CODE_REVIEW_REPO_RE.match(heading)
-    if match:
-        return match.group(1).strip().strip("`") or None
-    match = LEGACY_REVIEW_REPO_RE.match(heading)
-    if match:
-        repo = match.group(1).strip().strip("`")
-        if repo.startswith(CODE_REVIEW_HEADINGS):
-            return None
-        return repo or None
-    return None
-
-
-def _repo_skill_names(repo_path: Path) -> list[str]:
-    """Return the skill names a repo ships, deduped across skill roots.
-
-    `.claude` is often a symlink to `.agents`; the realpath dedupe keeps
-    those from being counted twice. Directory names are used rather than
-    frontmatter `name` because the directory is what the reader opens.
-    """
-    seen: set[Path] = set()
-    names: set[str] = set()
-    for relative in REPO_SKILL_ROOTS:
-        base = repo_path / relative
-        if not base.is_dir():
-            continue
-        for skill_md in base.glob("*/SKILL.md"):
-            if not skill_md.is_file():
-                continue
-            real = skill_md.resolve()
-            if real in seen:
-                continue
-            seen.add(real)
-            names.add(skill_md.parent.name)
-    return sorted(names)
-
-
-def _repo_skills_line(body: str) -> str:
-    """Return the `**Repo Skills**` value of a review round, or "".
-
-    Table rows are skipped: a round that documents this check may quote
-    the label in a table, and a quoted label is not a record of the
-    index.
-    """
-    for line in body.splitlines():
-        if line.strip().startswith("|"):
-            continue
-        match = REPO_SKILLS_RE.search(line)
-        if match:
-            return match.group(1).strip()
-    return ""
-
-
-def _newest_code_round_per_repo(
-    review_text: str,
-) -> list[tuple[str, str, str]]:
-    """Return `(repo, heading, body)` for each repo's newest code round."""
-    latest: dict[str, tuple[str, str]] = {}
-    order: list[str] = []
-    for heading, body in split_sections(review_text):
-        if not _is_code_review_round(heading):
-            continue
-        repo = _code_review_repo(heading)
-        if not repo:
-            continue
-        if repo not in latest:
-            order.append(repo)
-        latest[repo] = (heading, body)
-    return [(repo, *latest[repo]) for repo in order]
-
-
-def _check_repo_skills(work_dir: Path, review_text: str) -> list[Finding]:
-    """Check 14 — a repo's private skills were indexed, not ignored."""
-    rounds = _newest_code_round_per_repo(review_text)
-    if not rounds:
-        return []
-    docs_dir = discover_docs_dir(work_dir)
-    if docs_dir is None:
-        return []
-    workspace_root = docs_dir.parent
-
-    findings: list[Finding] = []
-    for repo, heading, body in rounds:
-        repo_path = workspace_root / repo
-        if not repo_path.is_dir():
-            continue
-        skills = _repo_skill_names(repo_path)
-        if not skills:
-            continue
-        line = _repo_skills_line(body)
-        if not line:
-            findings.append(
-                Finding(
-                    "WARN",
-                    f"'{heading}' is the newest code review round for "
-                    f"'{repo}', which ships repo skills, and carries no "
-                    "'**Repo Skills**' / '**仓库技能**' line — the index was "
-                    "never recorded, so a matching instruction may have been "
-                    "missed. List the skills the index reported: "
-                    + ", ".join(skills),
-                )
-            )
-            continue
-        missing = [
-            skill
-            for skill in skills
-            if not re.search(
-                r"(?<![A-Za-z0-9_-])"
-                + re.escape(skill)
-                + r"(?![A-Za-z0-9_-])",
-                line,
-            )
-        ]
-        if missing:
-            findings.append(
-                Finding(
-                    "WARN",
-                    f"'{heading}' Repo Skills line does not account for "
-                    + ", ".join(missing)
-                    + f" — the repo's index lists: {', '.join(skills)}. Name "
-                    "every indexed skill (say which matched), or record why "
-                    "none matched; a line that omits a skill records an "
-                    "index that was not read",
-                )
-            )
-    return findings
+def _is_dir(path: Path) -> bool:
+    """`Path.is_dir()`, with an unreadable location counted as absent."""
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
 
 
 def discover_docs_dir(start: Path) -> Path | None:
@@ -1579,15 +1389,163 @@ def discover_docs_dir(start: Path) -> Path | None:
                 saved = None
             if saved and (root / saved / "changes").is_dir():
                 return root / saved
-        for child in sorted(root.iterdir()):
+        try:
+            children = sorted(root.iterdir())
+        except OSError:
+            continue
+        for child in children:
             if child.name.startswith("."):
                 continue
             changes = child / "changes"
-            if changes.is_dir() and any(
-                (changes / work_type).is_dir() for work_type in WORK_ITEM_TYPES
+            if _is_dir(changes) and any(
+                _is_dir(changes / work_type) for work_type in WORK_ITEM_TYPES
             ):
                 return child
     return None
+
+
+def parse_numstat(text: str) -> list[str]:
+    """Return the text files of a `git diff --numstat -z --no-renames`.
+
+    Binary files (counted as `-`) are left out: nobody looks up an image
+    by symbol, and asset rows would bury the ones a lookup needs.
+    """
+    paths: list[str] = []
+    for record in text.split("\0"):
+        parts = record.split("\t", 2)
+        if len(parts) == 3 and parts[0] != "-":
+            paths.append(parts[2])
+    return paths
+
+
+def repo_names(repo: Path, work_dir: Path) -> list[str]:
+    """Return the names a Code Map may use for a repo, preferred first.
+
+    The workspace-relative directory comes first (what the templates ask
+    for); the bare directory name is accepted too.
+    """
+    resolved = repo.resolve()
+    names = [resolved.name]
+    for root in work_dir.resolve().parents:
+        if (root / CONFIG_FILENAME).is_file():
+            if root in resolved.parents:
+                names.insert(0, resolved.relative_to(root).as_posix())
+            break
+    return list(dict.fromkeys(names))
+
+
+def compare_code_map(
+    rows: list[dict[str, str]],
+    names: list[str],
+    changed: list[str],
+    touched: list[str],
+) -> tuple[list[str], list[str]]:
+    """Compare a repo's changed files with its Code Map rows.
+
+    `changed` are the files that need a row; `touched` adds the deleted
+    and binary ones, so their rows are not called untouched. Returns
+    (changed files no row lists, row paths the diff never touched).
+    """
+    known = {normalize_path(name) for name in names}
+    own_rows = [
+        row
+        for row in rows
+        if normalize_path(row["repository"]) in known
+        or row["repository"] in {"—", "-"}
+    ]
+
+    def spellings(path: str) -> set[str]:
+        plain = normalize_path(path)
+        return {plain, *(f"{name}/{plain}" for name in known)}
+
+    mapped = {c for row in own_rows for c in code_map_row_candidates(row)}
+    seen = {s for path in touched for s in spellings(path)}
+    unmapped = [path for path in changed if not spellings(path) & mapped]
+    untouched = [
+        row["path"]
+        for row in own_rows
+        if not set(code_map_row_candidates(row)) & seen
+    ]
+    return unmapped, untouched
+
+
+def _git(repo: Path, *args: str) -> str:
+    """Return a git command's output. Raises ValueError on failure."""
+    result = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if result.returncode != 0:
+        reason = result.stderr.strip().splitlines() or ["git failed"]
+        raise ValueError(reason[0])
+    return result.stdout
+
+
+def _changed_files(
+    repo: Path, commit_range: str | None
+) -> tuple[list[str], list[str]]:
+    """Return (files that need a Code Map row, every file touched).
+
+    `--relative` keeps paths relative to `repo` even when it is a
+    directory inside a larger git repo; `--no-renames` reports a moved
+    file under its new path.
+    """
+    # Outside a git repo `git diff` silently switches to comparing files.
+    _git(repo, "rev-parse", "--git-dir")
+    diff = ("diff", "--relative", "--no-renames", "-z")
+    scopes = [["--cached"]]
+    if commit_range:
+        scopes.append([commit_range])
+    changed: list[str] = []
+    touched: list[str] = []
+    for scope in scopes:
+        changed += parse_numstat(
+            _git(repo, *diff, "--numstat", "--diff-filter=d", *scope)
+        )
+        names = _git(repo, *diff, "--name-only", *scope)
+        touched += [path for path in names.split("\0") if path]
+    return sorted(set(changed)), sorted(set(touched))
+
+
+def run_code_map(repo: Path, work_dir: Path, commit_range: str | None) -> int:
+    """`--code-map`: print the changed files the Code Map does not list."""
+    rows: list[dict[str, str]] | None = None
+    for name in CODE_MAP_FILES:
+        rows = parse_code_map_rows(read(work_dir / name))
+        if rows is not None:
+            break
+    if rows is None:
+        print(
+            f"ERROR: no Code Map table in {work_dir} ({' or '.join(CODE_MAP_FILES)})",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        changed, touched = _changed_files(repo, commit_range)
+    except (OSError, ValueError) as error:
+        print(f"ERROR: cannot read changes in {repo}: {error}", file=sys.stderr)
+        return 2
+    if not touched:
+        # A comparison with nothing would pass without having checked anything.
+        print(
+            f"ERROR: nothing is staged in {repo}"
+            + (f" and {commit_range} is empty" if commit_range else "")
+            + " — stage the change first, or pass --range A...B for commits",
+            file=sys.stderr,
+        )
+        return 2
+    names = repo_names(repo, work_dir)
+    unmapped, untouched = compare_code_map(rows, names, changed, touched)
+    print(f"STATUS={'FAIL' if unmapped else 'PASS'}")
+    print(f"CHANGED={len(changed)}  UNMAPPED={len(unmapped)}")
+    for path in unmapped:
+        print(f"UNMAPPED: {names[0]} | {path}")
+    if commit_range:
+        for path in untouched:
+            print(f"UNTOUCHED: {names[0]} | {path}")
+    return 1 if unmapped else 0
 
 
 def find_doc_mentions(
@@ -1763,6 +1721,24 @@ def main(argv: list[str] | None = None) -> int:
         help="Print only the STATUS line and the errors",
     )
     parser.add_argument(
+        "--stage",
+        choices=STAGES,
+        default=STAGE_FINAL,
+        help="Lint stage: pre-review before a plan review round, final "
+        "(default) before reporting, finalizing, or archiving",
+    )
+    parser.add_argument(
+        "--code-map",
+        metavar="REPO",
+        help="Code Map mode: list the changed files of this repo (staged, "
+        "plus --range) that the work item's Code Map does not list",
+    )
+    parser.add_argument(
+        "--range",
+        metavar="A...B",
+        help="Commits to include in --code-map, e.g. main...HEAD",
+    )
+    parser.add_argument(
         "--find",
         metavar="NEEDLE",
         help="Reverse lookup mode: which work item owns this path, file, or "
@@ -1811,6 +1787,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.docs_dir:
         parser.error("--docs-dir is only meaningful with --find")
+    if args.range and not args.code_map:
+        parser.error("--range is only meaningful with --code-map")
     if not args.work_dir:
         parser.error("work_dir is required unless --find is used")
 
@@ -1819,7 +1797,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: not a directory: {work_dir}", file=sys.stderr)
         return 2
 
-    findings = lint_work_dir(work_dir)
+    if args.code_map:
+        return run_code_map(Path(args.code_map), work_dir, args.range)
+
+    findings = lint_work_dir(work_dir, args.stage)
     if args.quiet:
         errors = [f for f in findings if f.level == "ERROR"]
         print(f"STATUS={'FAIL' if errors else 'PASS'}")

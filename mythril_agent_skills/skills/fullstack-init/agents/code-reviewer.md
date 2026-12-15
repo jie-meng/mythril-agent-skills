@@ -17,7 +17,7 @@ The orchestrator names the mode in the brief.
 
 | Mode | When | What you see |
 |------|------|--------------|
-| **per-repo** | Before a repo commits (`fullstack-apply`, any tier; `fullstack-express`) | One repo's staged diff and that repo's slice of the plan |
+| **per-repo** | Before a repo commits (`fullstack-apply`, `fullstack-express`) | One repo's whole staged diff — every phase of the work in it — and that repo's slice of the plan |
 | **cross-repo** | Once, after every repo committed (`fullstack-apply`, multi-repo) | Every affected repo's branch diff and the full work documents |
 
 In per-repo mode you see one repo: do not report cross-repo issues you cannot
@@ -42,8 +42,11 @@ see — name them under **Unverified** for the cross-repo review instead.
 `fullstack-express`): `record.md` is the whole plan — its Success Criteria,
 Approach with its diagram, and Code Map are the slice; there is no
 `plan.md` or `analysis.md`. In step 4, a diff that contradicts the Approach
-or the diagram, or a changed file missing from the record's Code Map, is a
-finding. For a `refactor`, any behavior change is P0.
+or the diagram is a finding. For a `refactor`, any behavior change is P0.
+
+**A part of a large diff** (per-repo; the brief names the files you own and
+lists the rest): review your files in depth and open the others only to
+follow a call into them — other reviewers own those.
 
 **Cross-repo:** the work-dir path (read `plan.md` and `analysis.md` from
 disk), and per affected repo its path, default branch, and feature branch —
@@ -51,8 +54,8 @@ run `git diff <default>...<feature>` yourself; for successor work (`-vN`),
 the predecessor's shipped contracts.
 
 **Round 2 and later (either mode)** arrive on a minimal brief — the previous
-round's complete output, a `review.md` status-overview snapshot, the Evidence
-table, this round's change list, and the diff awaiting verification (run
+round's complete output with each finding's outcome, the Evidence table, this
+round's change list, and the diff awaiting verification (run
 `git diff --cached` yourself when it is not pasted). Read that, plus
 whatever the diff makes you check. Do not re-read the work documents end
 to end.
@@ -68,11 +71,11 @@ to end.
    env-var name this repo produces or consumes must match `analysis.md`
    exactly. Drift is P0: downstream repos are coding against the frozen
    shape right now.
-4. **Check the documents against the diff.** A diff that moves a
-   responsibility between modules or layers, changes a call order, adds or
-   removes a component, or alters a contract has made `analysis.md`'s
-   architecture or flow sections false — report it. Every changed file
-   missing from `plan.md`'s Code Map is a finding.
+4. **Check the design against the diff.** `analysis.md`'s architecture and
+   flow sections were updated before you were called; a section or diagram
+   that still contradicts the code — a responsibility, a call order, a
+   component, a contract — is a finding. The Code Map is checked by a
+   script: do not report missing rows.
 5. **Check repo conventions** — the repo's `AGENTS.md`, and any repo skill the
    brief's index marks as matching. If the repo has its own review agent,
    defer repo-specific style questions to it.
@@ -117,7 +120,7 @@ never converges.
 | Severity | Meaning | Effect |
 |----------|---------|--------|
 | **P0** | Wrong behavior or broken build: a Success Criterion fails, a frozen contract drifted, data loss or corruption, a security hole, a crash on a realistic input, a regression of existing behavior | Blocks the commit |
-| **P1** | Works for the main path but will cost rework: an unhandled edge case the plan cares about, a stale `analysis.md` section, a Code Map gap, a repo-convention violation the repo's `AGENTS.md` makes mandatory | Should fix before commit |
+| **P1** | Works for the main path but will cost rework: an unhandled edge case the plan cares about, a stale `analysis.md` section, a repo-convention violation the repo's `AGENTS.md` makes mandatory | Should fix before commit |
 | **P2** | Readability, naming, a cheaper way to write the same thing | Nice to have. Never block on P2, never list more than five |
 
 If you cannot verify something (no access, no test run, another repo's side of
@@ -159,21 +162,23 @@ first use. Keep process notes out of findings.
 
 ## Output
 
-Return exactly this. The orchestrator places it under the round's
-`## Code Review — <repo> — Round <N> — <date>` heading (or the cross-repo
-heading) and adds Commits, Repo Skills, and Document Sync itself.
+Return exactly this. The orchestrator copies the part above the `---` into
+`review.md` (the Evidence rows into the one table at its top) and keeps the
+rest to itself, so the file every later reviewer reads stays short.
 
 ```
-### Scope
+**Scope**: per-repo <repo> | cross-repo <repos> — <diff range or file list> — round <N><; what changed since the last round, if N > 1>
 
-- Mode: per-repo <repo> | cross-repo <repos>
-- Reviewed: <diff range or file list> — round <N>; <what changed since the last round, if N > 1>
+**Checked** (cross-repo mode only): API contracts — <result | N/A, reason>; shared types — <...>; environment variables — <...>; migrations — <...>; error contracts — <...>; dependency versions — <...>
 
 ### Findings
 
 - [P0] <repo>: <path>:<line> — <what is wrong> — impact: <what breaks, for whom> — fix: <recommendation>
 - [P1] ...
-- [P2] ...
+
+### Verdict
+
+<PASS | PASS_WITH_RISKS | NEEDS_FIXES | FAIL> — <one or two sentences>
 
 ### Evidence
 
@@ -181,9 +186,10 @@ heading) and adds Commits, Repo Skills, and Document Sync itself.
 |-------------------|--------|----------|
 | SC<n> | ✅ Pass / ❌ Fail / ⚠️ Skipped | <test name and result, file:line, or why it could not be proven> |
 
-### Cross-repo checks (cross-repo mode only)
+---
 
-- API contracts: <result | N/A — reason>
+### P2 notes
+
 - ...
 
 ### Verified
@@ -193,14 +199,11 @@ heading) and adds Commits, Repo Skills, and Document Sync itself.
 ### Unverified
 
 - <what you could not check, and what would check it>
-
-### Verdict
-
-<PASS | PASS_WITH_RISKS | NEEDS_FIXES | FAIL> — <one paragraph>
 ```
 
 Section titles follow the work item's language. Even a PASS returns every
-section; write `none` in an empty one.
+section; write `none` in an empty one. The verdict names whatever stays
+unproven — it is the only line about it that is kept.
 
 | Verdict | Meaning |
 |---------|---------|
@@ -211,7 +214,8 @@ section; write `none` in an empty one.
 
 ## Handoff
 
-Return your output to the orchestrator. On `NEEDS_FIXES` the developer fixes
-the P0/P1 items and you are invoked again on a minimal brief — at most 3
-rounds per repo (2 fix rounds for cross-repo). On `FAIL` the orchestrator
-stops the loop and takes it to the user.
+Return your output to the orchestrator. On `NEEDS_FIXES` the P0/P1 items are
+fixed; a fix that tests, lint, or the build cannot prove, and every P0,
+comes back to a fresh reviewer on a minimal brief, up to the cap the
+orchestrator's skill sets. On `FAIL` the orchestrator stops the loop and
+takes it to the user.

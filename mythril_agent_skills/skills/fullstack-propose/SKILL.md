@@ -23,7 +23,7 @@ Turn an idea into a planned work item in a workspace initialized by
 ├── analysis.md   requirements baseline + technical analysis (always first)
 ├── plan.md       Summary, Success Criteria, repos, Code Map, tasks
 ├── progress.md   dated change log
-└── review.md     Status Overview, Evidence table, plan review rounds
+└── review.md     Evidence table, plan review rounds
 ```
 
 ## How this skill works
@@ -51,23 +51,31 @@ its root cause / current state, the record's Change Log becomes the first
 reported as a conflict by every skill that reads it. Code already written
 stays on its branch for `fullstack-apply`.
 
-| | Lean tier | Full tier |
-|---|---|---|
-| **When** | Single repo, no cross-repo contract, no persisted-data / schema / migration change, no API consumed outside the repo (any non-production change — docs, skills, tests — also qualifies) | Everything else: multi-repo, any frozen contract, data/schema/migration, external API, architectural refactor, deep (spike) mode |
-| **Who writes the plan** | You (the orchestrator) — you already hold the context | The **planner** subagent, writing straight to disk |
-| **Plan review** | 1 independent pass + at most 1 confirmation | Loop, capped at 3 passes |
+**The tier has two parts, judged separately.** Size decides who writes;
+risk decides how deep the reviews go.
 
-Both tiers write the same four documents, pass the same mechanical gates
-(`plan_lint`, Mermaid, DAG) and the same independent plan review. The tier
-changes who writes and how many review rounds run — never whether checks
-run. If a condition cannot be confirmed, use full. An explicit user request
-for either tier wins.
+| Size | When | Who writes |
+|---|---|---|
+| **Small** | At most 2 repos and about 15 production files in the Code Map (tests, docs, and assets do not count) | You, the plan here and the code in `fullstack-apply` — you already hold the context |
+| **Large** | Anything bigger | The **planner** subagent writes the plan straight to disk; **developer** subagents write the code |
+
+| Risk | When | Reviews |
+|---|---|---|
+| **High** | Any of: a cross-repo contract; a persisted-data, schema, or migration change; an external API (one consumed outside the repo); auth or security; an architectural refactor; deep (spike) mode | Plan: up to 3 rounds. Code: up to 3 rounds per repo, and a high-risk phase is reviewed on its own |
+| **Low** | None of them — a single repo, or several that share no new or changed contract | Plan: 1 round, at most 2. Code: 1 round per repo, plus at most one confirmation |
+
+Every combination writes the same four documents and passes the same
+mechanical gates (`plan_lint`, Mermaid, DAG) and the same independent plan
+review: the tier changes who writes and how many rounds may run, never
+whether a check runs. A condition you cannot confirm counts as high risk.
+An explicit user request for either part wins. An older item's `lean`
+means small and low risk; its `full` means large and high risk.
 
 **Never lower the tier to answer a wish for speed.** The tier follows the
-conditions, not how fast the user wants it: a change that fails a lean
-condition is full, also when the user asks "can it go faster" or "能不能
-快点". Recommend full, name the lean conditions it fails, and say the user
-can still ask for lean explicitly — that choice is theirs, never your
+conditions, not how fast the user wants it: a change that meets a high-risk
+condition is high risk, also when the user asks "can it go faster" or
+"能不能快点". Name the condition it meets, and say the user can still ask
+for the lighter tier explicitly — that choice is theirs, never your
 recommendation. Likewise, never offer to shrink the requirements to fit
 express unless the user asks; when they do, verify that the reduced change
 really meets every express condition (the existing interface accepts the
@@ -75,24 +83,24 @@ values it will be sent) before offering it.
 
 **Modes.** *Standard* when requirements are clear. *Deep (spike)* when
 unknowns need validating first — read `references/spike-mode.md`. Deep mode
-is always full tier and its output IS the final work directory.
+is always high risk and its output IS the final work directory.
 
 **Reading discipline — load only what the current step needs.** Each
 reference below is read at the step that names it, never up front.
 
 | File | Read when |
 |------|-----------|
-| `references/template-analysis.<lang>.md` | Writing `analysis.md` (lean: you; full: the planner) |
+| `references/template-analysis.<lang>.md` | Writing `analysis.md` (small: you; large: the planner) |
 | `references/template-plan.<lang>.md` | Writing `plan.md` |
 | `references/template-progress.<lang>.md` | Writing `progress.md` |
 | `references/template-review.<lang>.md` | Writing `review.md` and a plan review round |
 | `references/template-rules.<lang>.md` | Writing any document or user-facing question (writing rules + visualization rules) |
-| `references/interrogation.md` | Step 3.5 runs |
+| `references/interrogation.md` | Step 3 has a question to ask |
 | `references/spike-mode.md` | Deep mode |
-| `references/plan-review-rounds.md` | A review round returns `NEEDS_FIXES` / a decision sends the plan back |
+| `references/plan-review-rounds.md` | Another plan review round runs (Step 4.5, Depth) |
 | `references/review-only.md` | The user asks to review an existing plan |
 | `references/issue-sourced.md` | The work comes from an active issue under `<docs-dir>/issues/` |
-| `references/MERMAID-RULES.md` | Before drawing a diagram |
+| `references/MERMAID-RULES.md` | Only when a `mermaid_lint` error is unclear — the drawing rules are in `template-rules` |
 
 `SKILL_PATH` is this skill's installed directory (the folder holding this
 `SKILL.md`). `<lang>` is `en` or `zh` (see Language).
@@ -181,10 +189,11 @@ debt) → `changes/refactor/`; `fix` (bug) → `changes/fix/`. Ask if
 ambiguous. A successor is `<work-name>-vN/` in the same type directory,
 with a predecessor reference under `**Source**`.
 
-## Step 3 — Confirm Repos, Work Name, and Tier
+## Step 3 — Confirm the Scope and Ask, in One Message
 
-Always present your analysis and wait for confirmation, even when
-confident:
+One stop, not two: the same message presents what you intend to do and
+asks the questions whose answers change the plan. Always send it and wait,
+even when you are confident and have no question:
 
 ```
 Based on the requirements, I plan to involve these repositories:
@@ -194,55 +203,58 @@ Based on the requirements, I plan to involve these repositories:
 
 Work type: feat
 Work name: add-dark-mode
-Tier: full (two repos share a new contract)
+Tier: small, high risk (two repos share a new contract)
      (a change that qualifies: "express — one record, fullstack-express runs it end to end")
 
-Confirm, or add/remove repos, or change the type, name, or tier.
+Before I plan:
+  Q1 — <question, example, why it matters, my recommendation, cost of being wrong>
+
+Confirm, or correct any of this. "All recommendations" / "按推荐" takes my
+answer to every question.
 ```
 
-Do NOT proceed until the user confirms; on a correction, update and
-reconfirm. The tier given here is provisional — Step 4 re-checks it once
-the Code Map exists.
+Do NOT proceed until the user has answered. A correction that leaves
+nothing open is the confirmation: apply it, say so, and continue. Ask again
+only when an answer opens a new plan-shaping decision. The tier given here
+is provisional — Step 4e re-checks it once the Code Map exists.
 
-## Step 3.5 — Requirements Interrogation Gate
-
-Ask only the questions whose answers change the plan. A decision is
-**plan-shaping** when its answer changes scope, user-visible behavior or
-acceptance criteria, a cross-repo contract / data shape / migration order,
-rollout / rollback / compatibility, or priority between conflicting
-requirements.
-
-**Skip** when any holds: the requirements already pin every plan-shaping
-decision; the user said not to ask ("just plan", "直接出方案", "别问",
-"你定"); the change is mechanical (typo, version bump, formatting);
-review-only re-entry. A skip is recorded — its reason becomes the first
-`progress.md` entry in Step 4. Never skip silently.
+**What to ask.** Only a **plan-shaping** decision: one whose answer changes
+scope, user-visible behavior or acceptance criteria, a cross-repo contract
+/ data shape / migration order, rollout / rollback / compatibility, or
+priority between conflicting requirements. Before writing the first
+question, read `references/interrogation.md` — it holds the question format
+(plain words, a concrete example, a recommendation, the cost of being
+wrong; at most five), grill mode, and the `### Clarifications` /
+`### 澄清记录` record.
 
 **Facts are your job, decisions are the user's.** If the code, docs, or
 `AGENTS.md` answer it, look it up (dispatch the `explore` subagent for a
 deep fact-find if the host has one). Ask only intent, priority, acceptable
 trade-offs, rollout policy, and requirement conflicts.
 
-**When the gate runs, read `references/interrogation.md` first** — it
-holds the question format (plain words, a concrete example, a
-recommendation, the cost of being wrong; at most five per round), standard
-vs. grill mode, and the `### Clarifications` / `### 澄清记录` record. Every
-open decision ends answered, assumed as `A<n>` with a reversal condition
-(non-blocking only), or `NEEDS_USER_DECISION`. No silent assumptions.
+**When to ask nothing:** the requirements already pin every plan-shaping
+decision; the user said not to ask ("just plan", "直接出方案", "别问",
+"你定"); the change is mechanical (typo, version bump, formatting). Record
+the reason as the first `progress.md` entry in Step 4 — never skip
+silently.
+
+Every open decision ends answered, assumed as `A<n>` with a reversal
+condition (non-blocking only), or `NEEDS_USER_DECISION`. No silent
+assumptions.
 
 ## Step 4 — Write the Plan
 
-### 4a. Baseline first (you, both tiers)
+### 4a. Baseline first (you, at any size)
 
 1. Create the work directory and all four files. **All four are
    mandatory** — `analysis.md` is never optional; scale its depth to the
    work (trivial: 1–2 sections; simple: 3–4; complex: full template).
 2. Write `analysis.md` §Original Requirements / §需求原文 (one `REQ<n>` per
-   ask, verbatim) plus §Clarifications / §澄清记录 from Step 3.5 — or, if
-   the gate was skipped, the skip reason as the first `progress.md` entry.
+   ask, verbatim) plus §Clarifications / §澄清记录 from Step 3 — or, if
+   nothing was asked, the reason as the first `progress.md` entry.
    Templates: `template-analysis.<lang>.md`, `template-progress.<lang>.md`.
-3. Write the `review.md` header (Status Overview, empty Evidence table)
-   from `template-review.<lang>.md`. Once `plan.md` exists (4b), seed one
+3. Write the `review.md` header (title and empty Evidence table) from
+   `template-review.<lang>.md`. Once `plan.md` exists (4b), seed one
    Evidence row per Success Criterion — read only that section.
 
 The baseline exists on disk before anyone writes the plan, so the review
@@ -250,18 +262,18 @@ can falsify the plan against the user's words rather than a restatement.
 
 ### 4b. The plan itself
 
-**`fix` type, either tier:** the plan is built on an established root
+**`fix` type, any size:** the plan is built on an established root
 cause. When this session already established it with evidence (log lines,
 code path, data), write it into `analysis.md` §Root Cause / §根因分析 and
 do **not** re-run the analysis. Otherwise delegate root-cause analysis to
 the **debugger** subagent first.
 
-**Lean tier — write it yourself.** Read `template-analysis`,
+**Small — write it yourself.** Read `template-analysis`,
 `template-plan`, and `template-rules` for `<lang>`, then write the rest of
 `analysis.md` and `plan.md` directly. No planner subagent: you already hold
 the gathered context, and handing it to a fresh agent would re-gather it.
 
-**Full tier — the planner writes to disk.** Delegate to the **planner**
+**Large — the planner writes to disk.** Delegate to the **planner**
 subagent with a brief holding:
 
 - the absolute work-directory path, and the absolute paths of
@@ -300,8 +312,12 @@ These bind whoever writes. The templates hold the exact shapes.
   assumed (read the code that decides it). Line numbers only where a
   developer copies from them.
 - **Phases a fresh developer can finish.** `fullstack-apply` gives each
-  phase of a large repo slice its own developer. A port of existing logic
-  starts with a differential-check task (original vs port, same inputs).
+  phase of a large repo slice its own developer, and reviews the repo once,
+  after its last phase. Only a **high-risk phase** — it builds a frozen
+  contract, migrates persisted data, or changes auth or security — is
+  reviewed on its own, so put such work in a phase by itself. A port of
+  existing logic starts with a differential-check task (original vs port,
+  same inputs).
 - **Risks in one place** — `plan.md` §Risks / Open Questions; `analysis.md`
   cites `R<n>` / `A<n>` ids, never a second table.
 - **Frozen cross-repo contracts (multi-repo).** `fullstack-apply` derives
@@ -312,8 +328,9 @@ These bind whoever writes. The templates hold the exact shapes.
   names, migration order. Never leave names to be improvised during apply.
 - **`plan.md` §Summary / §摘要** — the decision-maker's six-line entry point
   (one sentence with no ids or file refs / plain words: what is different
-  once this ships / status incl. tier / decisions needed / not solved /
-  where to read). The only section updated in place as the item evolves.
+  once this ships / status incl. tier / needed from the user / not solved /
+  where to read). It is the only place the item's status is written, and
+  the only section updated in place as the item evolves.
 - **`plan.md` §Code Map / §代码地图** — one row per expected file:
   `repo | repo-relative path | symbols | what changed`. Planned paths are
   fine; apply replaces them with actual ones. It is the reverse index a
@@ -330,15 +347,16 @@ Run each that applies; fix and re-run until it passes.
 |------|------|---------|
 | Mermaid | Any document has a ` ```mermaid ` block | `python3 SKILL_PATH/scripts/mermaid_lint.py <file>...` → `STATUS=PASS` |
 | DAG | Multi-repo | `python3 SKILL_PATH/scripts/compute_waves.py <work-dir>` → `REPOS/WAVES/WAVE_i`; record "Parallel waves: W1(a,b) → W2(c)" under the repositories table. `ERROR_*` → fix the table; `CYCLE_REPOS` → restructure dependencies or split the item |
-| Consistency | Before each plan review round, and before reporting | `python3 SKILL_PATH/scripts/plan_lint.py <work-dir>` → `STATUS=PASS`. `ERROR:` lines name what to fix; turn `WARN:` `TBD` / `待确认` markers into `NEEDS_USER_DECISION`. Fix — never reason around a failure |
+| Consistency | Before each plan review round: with `--stage pre-review`. Before reporting: without it | `python3 SKILL_PATH/scripts/plan_lint.py [--stage pre-review] <work-dir>` → `STATUS=PASS`. `ERROR:` lines name what to fix; turn `WARN:` `TBD` / `待确认` markers into `NEEDS_USER_DECISION`. Fix — never reason around a failure |
 
 ### 4e. Re-check the tier
 
-Now that `plan.md` has its repositories table and Code Map, confirm the
-tier against the table in "How this skill works". If a lean item turned out
-to need full (a second repo, a contract, a schema change), upgrade it,
-tell the user in one line, and continue at full. Record the tier in the
-§Summary status line (`…—— lean 档` / `…—— lean tier`).
+Now that `plan.md` has its repositories table and Code Map, check size and
+risk against the tables in "How this skill works". An item that turned out
+bigger or riskier (a contract, a schema change, a third repo) moves up: tell
+the user in one line and continue — a plan already written is kept. Record
+both parts in the §Summary status line (`…——小规模、高风险——…` /
+`… — small, high risk — …`).
 
 ## Step 4.5 — Plan Review Gate
 
@@ -353,27 +371,34 @@ instruction to read `analysis.md` §Original Requirements and
 summary); the workspace `AGENTS.md` repo table; the affected repos'
 `AGENTS.md` / `README.md` paths; the round number. If §Original
 Requirements is missing or has no `REQ` ids, stop and write it first.
-§Clarifications may be absent only when `progress.md` records a Step 3.5
-skip.
+§Clarifications may be absent only when `progress.md` records why nothing
+was asked.
 
 If the host cannot load `plan-reviewer`, use any fresh-context read-only
 subagent with the agent file as its brief; if even that is impossible,
 review it yourself and **label it a self-review in `review.md`**.
 
-**Depth.** Lean: 1 pass; on `NEEDS_FIXES`, fix, re-run the mechanical
-gates (not a round), then one confirmation pass. Full: pass → revise →
-re-review, at most 3 passes. Do not skip the gate because the plan "looks
-fine".
+**Depth.** Round 1 always runs; do not skip it because the plan "looks
+fine". Another round runs only when it can still find what a code review
+would find too late:
 
-**A loop that stops without converging** — the lean confirmation pass
-still returns `NEEDS_FIXES`, the full loop reaches its cap, or the rounds
-oscillate — ends with a **Plan Review Closure** record appended after the
-last round (`template-review.<lang>.md`): every open P1/P2 becomes an
-`R<n>` row in `plan.md` §Risks, and the record closes `PASS_WITH_RISKS`.
-Never rewrite the reviewer's verdict. An open P0 never closes this way:
-at lean it moves the item to the full loop; at the full cap it is
-reported as blocking, like `NEEDS_USER_DECISION`. `plan_lint` checks the
-record.
+- the round listed a P0, fixed or rejected; or
+- its verdict was `NEEDS_USER_DECISION`, and the user has now answered; or
+- a fix changed a frozen contract, a Success Criterion, what a `REQ` is
+  covered by, or the repositories table.
+
+Otherwise fix the P1s, write their outcomes, re-run the mechanical gates,
+and go to Step 5. At most 2 rounds at low risk, 3 at high.
+
+**Every P0/P1 gets an outcome**, appended to the finding's own line in
+`review.md`: `**Fixed**: <what changed>`, `**Rejected**: <why>`, or
+`**Risk**: R<n>` for a P1 left open, now a row of `plan.md` §Risks
+(`**已修复**：` / `**已拒绝**：` / `**转为风险**：`). Never rewrite the
+reviewer's text or verdict. `plan_lint` accepts a last round that ended in
+`NEEDS_FIXES` only when no P0 is open and every P1 has its outcome. A P0
+still open at the cap never becomes a risk: a low-risk item becomes high
+risk and gets its third round; after that it is reported as blocking, like
+`NEEDS_USER_DECISION`.
 
 **Verdicts.** Append each round to `review.md` as
 `## Plan Review — Round <N> — <date>` / `## 方案审查 — 第 <N> 轮 — <date>`
@@ -383,7 +408,7 @@ record.
 |---------|--------|
 | `PASS` | Step 5 |
 | `PASS_WITH_RISKS` | Step 5; the risks appear in `plan.md` §Risks |
-| `NEEDS_FIXES` | **Read `references/plan-review-rounds.md`.** Send the P0/P1 findings verbatim to the planner (full) or fix them yourself (lean) — affected sections only, every P0/P1 fixed or rejected with a written reason; then the next round on the minimal round-2+ brief, as a fresh agent |
+| `NEEDS_FIXES` | Send the P0/P1 findings verbatim to the planner (large) or fix them yourself (small) — affected sections only. Write every outcome. Then, when **Depth** asks for another round, read `references/plan-review-rounds.md` and run it as a fresh agent on the minimal brief; otherwise Step 5 |
 | `NEEDS_USER_DECISION` | Stop the loop; ask the user in the Step 5 report |
 
 Non-negotiable in every round:
@@ -399,15 +424,16 @@ Non-negotiable in every round:
   matrix; tasks ↔ affected-task list; touched files ↔ Code Map; a moved
   responsibility / changed flow / altered contract ↔ the `analysis.md`
   section and diagram, rewritten (never a contradicting note appended);
-  a dated `progress.md` entry; `plan.md` §Summary and `review.md` §Status
-  Overview updated in place. Then re-run the affected mechanical gates.
+  a dated `progress.md` entry; `plan.md` §Summary, rewritten in place. Then
+  re-run the affected mechanical gates.
 
 **Exit criteria — all must hold before reporting the plan as ready:**
-the last round's verdict `PASS` / `PASS_WITH_RISKS` with no open P0/P1, or
-a Plan Review Closure with no open P0; §Original
-Requirements has one verbatim `REQ<n>` per ask; every plan-shaping
-decision is answered, `A<n>` with a reversal condition, or escalated; every
-requirement maps to ≥1 Success Criterion and every criterion to ≥1 task;
+the last round's verdict is `PASS` / `PASS_WITH_RISKS`, or `NEEDS_FIXES`
+with an outcome on every P1, no open P0, and no reason for another round
+(Depth); §Original Requirements has one verbatim `REQ<n>` per ask; every
+plan-shaping decision is answered, `A<n>` with a reversal condition, or
+escalated; every requirement maps to ≥1 Success Criterion and every
+criterion to ≥1 task;
 frozen contracts complete (or `TBD` with the user's decision recorded);
 every path / symbol / endpoint cited as existing is verified; dependency
 edges verified semantically; Mermaid and DAG gates pass; §Summary matches
@@ -424,14 +450,14 @@ blocking items instead.
 ```
 Planned: <work-name> (<feat|fix|refactor>)
 Location: <docs-dir>/changes/<type>/<work-name>/
-Mode: standard | deep (spike) — tier: lean | full
+Mode: standard | deep (spike) — <small | large>, <low | high> risk
 
 - In plain words: <what will be different once this ships, and the biggest remaining risk — no ids>
 - Requirements: <summary>   Success Criteria: <N>
 - Repos: <list>   Parallel waves: W1(<repos>) → W2(<repos>)
 - Contracts frozen: <list | single-repo — none>
 - Design: <one line>
-- Plan review: <PASS | PASS_WITH_RISKS> — <N> rounds, <N> findings fixed
+- Plan review: <last verdict> — <N> round(s); <N> findings fixed, <N> rejected, <N> kept as risks
 - Open decisions: <none | list>
 
 Next: tell me to "implement this" to run fullstack-apply — preferably in a
@@ -461,15 +487,9 @@ On `NEEDS_USER_DECISION`, replace `Next:` with a request for the decisions
 
 ## Guardrails
 
-- Planning only; no branches, no code-repo commits, no PRs.
-- Four documents for every planned work item; `plan.md` always carries
-  §Summary and the Code Map. A change that qualifies for express is routed
-  to `fullstack-express` (one `record.md`), not planned here.
-- Every plan passes the Plan Review Gate; never report it ready with an
-  open P0, an open P1 outside a Plan Review Closure, an unanswered
-  `NEEDS_USER_DECISION`, or a failing gate.
-- Never weaken a plan to reach `PASS`.
-- Multi-repo plans freeze cross-repo contracts and pass the DAG gate.
-- Deep mode's output IS the work directory — no separate spike directory.
+- Planning only: no code edits, no branches, no code-repo commits, no PRs.
+- Never report a plan as ready with an open P0, a P1 without an outcome, an
+  unanswered `NEEDS_USER_DECISION`, or a failing gate — and never weaken it
+  to get there.
 - Requirements: Python 3.10+; `jira`, `confluence`, `gh-operations`,
   `figma` skills as needed.

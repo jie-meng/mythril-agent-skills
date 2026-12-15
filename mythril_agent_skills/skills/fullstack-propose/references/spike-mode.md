@@ -1,7 +1,7 @@
 # Deep Mode (spike) — validate unknowns first
 
 Read this when Step 4 of `SKILL.md` picks deep mode. Deep mode is always
-full tier. Do the baseline (Step 4a of `SKILL.md`) first; the spike steps
+high risk. Do the baseline (Step 4a of `SKILL.md`) first; the spike steps
 below replace Step 4b, and the gates and plan review that follow still apply.
 
 Use this when Step 1 reveals significant unknowns (technical risk,
