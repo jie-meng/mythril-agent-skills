@@ -28,7 +28,7 @@ it generates now.
 |------|---------------------|
 | `AGENTS.md` H2 sections | Three-way per section. Skill-owned sections (*Docs-Code Lockstep*, *Documentation Diagrams*) always take the template; the retired *Directory Structure* section is removed |
 | *Workspace Conventions* bullets | Three-way per bullet; shipped bullets (*Repo Skills* with its skill index, *Team Skills*, *Knowledge Graph*) always take the template; a bullet the template dropped is removed only if you never edited it; your own bullets are never touched |
-| *Repositories* table | Row by row: rows follow the current repo set, an untouched row refreshes its detected role / stack / description, an edited row keeps your cells, notes around the table stay |
+| *Repositories* table | Row by row: rows follow the current repo set, an untouched row refreshes its detected role / stack / description, an edited row keeps your cells, notes around the table stay. The row of a repo that is gone is removed; the report names it and quotes a row you had edited |
 | `.agents/agents/*.md` | Three-way per file |
 | `README.md` | Three-way as a whole file; language saved in `fullstack.json`. With no baseline an existing README is kept and the template parked (`Review once`) |
 | `<docs-dir>/AGENTS.md` | Three-way per section; with no baseline it is treated as hand-written (nothing is added) |
@@ -80,7 +80,11 @@ their edits). Then read the report:
    no longer exists) is usually the second case.
 3. Pending files left from an earlier run are listed on every run until
    they are merged and deleted.
-4. **`Skills not mounted`** — relay each line in plain words. A *shadowed*
+4. **`removed <repo>` with a quoted row** — the repo is no longer in the
+   workspace, and the user had edited its row. Pass the quoted text on; if
+   the repo was only renamed or moved away, offer to put the description
+   back.
+5. **`Skills not mounted`** — relay each line in plain words. A *shadowed*
    line means the user's own `.agents/skills/<name>` (a directory or a
    link of theirs) hides a team skill of the same name: that is their
    choice to keep or remove — never delete it for them. A

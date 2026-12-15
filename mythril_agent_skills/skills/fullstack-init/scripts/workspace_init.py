@@ -927,8 +927,12 @@ def _row_cells(row: str) -> str:
 
 def _merge_repositories(
     existing_section: str, generated_section: str, baseline_section: str | None
-) -> tuple[str, list[str]]:
-    """Merge the Repositories section row by row; return (section, kept repos).
+) -> tuple[str, list[str], list[str]]:
+    """Merge the Repositories section row by row.
+
+    Returns `(section, kept repos, removed rows)`; a removed row the user had
+    edited is quoted, so a renamed or parked repo does not lose its
+    description unnoticed.
 
     Rows follow the generated set — a new repo gets a row, a removed repo
     loses it — and are renumbered in generated order. A row the user edited
@@ -967,14 +971,24 @@ def _merge_repositories(
         None,
     )
     if table_start is None:
-        return generated_section, []
+        return generated_section, [], []
+    generated_names = _repo_rows(generated_section)
+    removed: list[str] = []
+    for name, old in existing_rows.items():
+        if name in generated_names:
+            continue
+        line = f"removed {name} (no longer in the workspace)"
+        base = baseline_rows.get(name)
+        if base is None or _row_cells(old) != _row_cells(base):
+            line += f"; the row you had edited: {old}"
+        removed.append(line)
     table_end = table_start
     while table_end < len(existing_lines) and existing_lines[
         table_end
     ].strip().startswith("|"):
         table_end += 1
     merged = existing_lines[:table_start] + header + rows + existing_lines[table_end:]
-    return "\n".join(merged), kept
+    return "\n".join(merged), kept, removed
 
 
 # Sections whose text belongs to the skill, not the workspace: replaced
@@ -1001,8 +1015,8 @@ def merge_agents_md_report(
     """Three-way merge of a Markdown file by H2 section.
 
     Used for the workspace `AGENTS.md` and the docs-directory `AGENTS.md`.
-    Returns the merged text and a report with `updated`, `kept`,
-    `conflicts`, and `review` lists naming the units involved. `review`
+    Returns the merged text and a report with `updated`, `kept`, `removed`
+    (repo rows), `conflicts`, and `review` lists naming the units involved. `review`
     holds units that differ from the template when no baseline exists yet —
     either the user's edit or a template update a pre-baseline workspace
     never received; only a person can tell, once.
@@ -1034,6 +1048,7 @@ def merge_agents_md_report(
     report: dict[str, list[str]] = {
         "updated": [],
         "kept": [],
+        "removed": [],
         "conflicts": [],
         "review": [],
     }
@@ -1046,10 +1061,11 @@ def merge_agents_md_report(
         if key in SKILL_OWNED_SECTIONS and key in existing_map:
             bodies[key] = gen_body
         elif key == "Repositories" and key in existing_map:
-            body, kept_rows = _merge_repositories(
+            body, kept_rows, removed_rows = _merge_repositories(
                 existing_map[key], gen_body, baseline_map.get(key)
             )
             report["kept"].extend(f"Repositories → {name}" for name in kept_rows)
+            report["removed"].extend(f"Repositories → {row}" for row in removed_rows)
             bodies[key] = body
         elif key == "Workspace Conventions" and key in existing_map:
             body, conflicts, review = _merge_conventions_report(
@@ -2097,6 +2113,7 @@ def _record_merge(
 ) -> None:
     """Fold a section merge report into the run report; park conflicts."""
     report["kept"].extend(f"{unit} → {item}" for item in merge_report["kept"])
+    report["updated"].extend(f"{unit} → {item}" for item in merge_report["removed"])
     if merge_report["conflicts"] or merge_report["review"]:
         write_pending(root, unit, generated)
     for key in ("conflicts", "review"):

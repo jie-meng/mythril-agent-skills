@@ -2795,3 +2795,38 @@ class TestLinkDirectory:
             self.core.os, "readlink", lambda _path: "\\\\?\\" + str(self.target)
         )
         assert self.core._link_destination(self.link, Path("/")) == self.target
+
+
+class TestRemovedRepoRow:
+    """A repo that is gone loses its row; an edited row is quoted once."""
+
+    @pytest.fixture(autouse=True)
+    def _workspace(self, tmp_path: Path):
+        from workspace_init import bootstrap_workspace
+        self.init = bootstrap_workspace
+        self.root = tmp_path
+        for name in ("api", "web"):
+            _make_repo(tmp_path, name, f"# {name}\n\nThe {name} service.\n")
+        self.init(tmp_path)
+
+    def _remove_web(self) -> list[str]:
+        (self.root / "web").rename(self.root / ".parked")
+        report = self.init(self.root)
+        assert "[web](" not in (self.root / "AGENTS.md").read_text()
+        return [item for item in report["updated"] if "removed web" in item]
+
+    def test_untouched_row_is_named_only(self):
+        lines = self._remove_web()
+        assert len(lines) == 1
+        assert "edited" not in lines[0]
+
+    def test_edited_row_is_quoted_and_only_once(self):
+        agents_md = self.root / "AGENTS.md"
+        text = agents_md.read_text()
+        assert "The web service" in text
+        agents_md.write_text(text.replace("The web service", "Shop for parents"))
+        lines = self._remove_web()
+        assert len(lines) == 1
+        assert "Shop for parents" in lines[0]
+        report = self.init(self.root)
+        assert not any("removed web" in item for item in report["updated"])
