@@ -1266,8 +1266,10 @@ class TestSummaryFreshness:
     )
     def test_status_that_moved_on_is_silent(self, tmp_path: Path, status: str):
         plan = PLAN_OK.replace(FRESH_STATUS, status)
+        # Two of these items are done, so their Evidence is closed (check 17).
+        review = REVIEW_OK.replace("| 待核验 |", "| ✅ 通过 |")
         findings = lint_work_dir(
-            _work_dir(tmp_path, plan, REVIEW_OK + _code_round("api", 1))
+            _work_dir(tmp_path, plan, review + _code_round("api", 1))
         )
         assert findings == []
 
@@ -1297,6 +1299,41 @@ PLAN_ONE_UNLABELLED_CRITERION = PLAN_OK.replace(
     "- [ ] SC2 also works\n  - sub-point without an id is fine\n"
     "- [ ] a third criterion nobody numbered\n",
 )
+
+
+class TestEvidenceClosed:
+    """Check 17: a finished item has a result in every Evidence row."""
+
+    def _lint(self, tmp_path: Path, status: str, result: str) -> list[str]:
+        plan = PLAN_OK.replace("第 1 轮方案审查 PASS，规划完成。", status)
+        review = REVIEW_OK.replace("| SC1 | 待核验 |", f"| SC1 | {result} |")
+        review = review.replace("| SC2 | 待核验 |", "| SC2 | ✅ 通过 |")
+        findings = lint_work_dir(_work_dir(tmp_path, plan, review))
+        return [m for m in _errors(findings) if "no final result" in m]
+
+    @pytest.mark.parametrize(
+        "result",
+        ["待核验", "部分（下单属阶段三）", "⚠️ 部分", "Pending", "⚠️ Partial"],
+    )
+    def test_open_row_fails_a_finished_item(self, tmp_path: Path, result: str):
+        errors = self._lint(tmp_path, "实施完成（待真机验收）——大规模", result)
+        assert len(errors) == 1
+        assert "SC1" in errors[0]
+        assert "SC2" not in errors[0]
+
+    @pytest.mark.parametrize(
+        "result", ["✅ 通过", "❌ 未通过", "⚠️ 跳过（部分）", "⚠️ Skipped (partial)"]
+    )
+    def test_final_results_pass(self, tmp_path: Path, result: str):
+        assert self._lint(tmp_path, "done — all shipped", result) == []
+
+    @pytest.mark.parametrize(
+        "status", ["实施中——阶段二", "已完成阶段一", "phase 1 done", "规划完成"]
+    )
+    def test_item_under_way_may_have_open_rows(
+        self, tmp_path: Path, status: str
+    ):
+        assert self._lint(tmp_path, status, "待核验") == []
 
 
 class TestCriterionIds:

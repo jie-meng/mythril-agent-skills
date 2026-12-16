@@ -101,10 +101,15 @@ Checks:
 16. **Task ids** — a checkbox task in `## 实现计划` / `## Implementation
     Plan` with no `T<n>` id is a warning: checks 4 and 11 resolve task
     references by id, so an unnumbered task cannot be cited or checked.
+17. **Evidence closed at the end** — once the summary's status says the
+    item is done, no Evidence row may still read `待核验` / `Pending` or
+    `部分` / `Partial`. A row filled by an early phase and never revisited
+    is how an unproven criterion ships; what cannot be proven is
+    `⚠️ 跳过` / `⚠️ Skipped` with its reason.
 
 Checks 5, 7, 8, 12 and 16 are warnings: they check how a document is
 written or kept, and none of them breaks the chain — a stale summary line
-is worth fixing but must not block a commit. Checks 1-4, 6, 9, 11 and 15
+is worth fixing but must not block a commit. Checks 1-4, 6, 9, 11, 15 and 17
 are errors: each one lets an unverifiable claim enter the definition of
 done, or leaves the work item untraceable from its own code. Check 6 stays
 silent for work items that have neither the section nor a coverage matrix,
@@ -231,6 +236,17 @@ PLANNING_STATUS_RE = re.compile(
     r"规划中|待实施|\bplanning\b|\bready to implement\b", re.IGNORECASE
 )
 STATUS_DETAIL_RE = re.compile(r"[—–。\n]|\s-\s")
+# A status whose position is "finished". One that names a part of the item
+# ("phase 1 done") is still under way.
+DONE_STATUS_RE = re.compile(
+    r"^\W*(?:实施完成|已完成|已实施|done\b|completed?\b|implemented\b|"
+    r"shipped\b|deployed\b)(?!.*(?:阶段|进行中|\bphase\b|\bwave\b))",
+    re.IGNORECASE,
+)
+# An Evidence result that is not a result yet.
+OPEN_RESULT_RE = re.compile(
+    r"^\W*(?:待核验|部分|pending\b|partial\b)", re.IGNORECASE
+)
 CODE_MAP_HEADINGS = ("## 代码地图", "## Code Map")
 SUCCESS_CRITERIA_HEADINGS = ("## 成功标准", "## Success Criteria")
 # A top-level list item (no indentation): a criterion or a task line.
@@ -391,6 +407,20 @@ def parse_evidence_rows(review_text: str) -> set[str] | None:
                 rows.update(SC_ID_RE.findall(first_cell))
             return rows
     return None
+
+
+def parse_open_evidence(review_text: str) -> list[tuple[str, str]]:
+    """Return (SC id, result) for Evidence rows that hold no result yet."""
+    body = find_section_body(review_text, EVIDENCE_HEADINGS) or ""
+    found: list[tuple[str, str]] = []
+    for line in body.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 2 or not OPEN_RESULT_RE.match(cells[1]):
+            continue
+        found.extend((sc, cells[1]) for sc in SC_ID_RE.findall(cells[0]))
+    return found
 
 
 def parse_coverage_rows(review_text: str) -> set[str] | None:
@@ -923,6 +953,7 @@ def lint_work_dir(work_dir: Path, stage: str = STAGE_FINAL) -> list[Finding]:
     findings.extend(_check_summary_section(plan_text))
     if final:
         findings.extend(_check_summary_freshness(plan_text, review_text))
+        findings.extend(_check_evidence_closed(plan_text, review_text))
     findings.extend(_check_code_map(plan_text))
 
     return findings
@@ -1355,6 +1386,30 @@ def _check_summary_freshness(plan_text: str, review_text: str) -> list[Finding]:
             "evolves, so a revision that leaves it behind reports a state the "
             "documents no longer hold; state the round and its verdict in its "
             "status line.",
+        )
+    ]
+
+
+def _check_evidence_closed(plan_text: str, review_text: str) -> list[Finding]:
+    """Check 17 — a finished item has no Evidence row without a result."""
+    status = _summary_status_field(
+        find_section_body(plan_text, SUMMARY_HEADINGS) or ""
+    )
+    if status is None:
+        return []
+    position = STATUS_DETAIL_RE.split(status.strip(), maxsplit=1)[0]
+    if not DONE_STATUS_RE.match(position):
+        return []
+    still_open = parse_open_evidence(review_text)
+    if not still_open:
+        return []
+    return [
+        Finding(
+            "ERROR",
+            f"{PLAN_FILE}'s status says the item is done, but the Evidence "
+            "table has no final result for: "
+            + ", ".join(f"{sc} ({result[:40]})" for sc, result in still_open)
+            + " — write ✅, ❌, or ⚠️ Skipped / ⚠️ 跳过 with the reason",
         )
     ]
 
