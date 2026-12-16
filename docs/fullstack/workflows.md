@@ -118,8 +118,9 @@ feature, fix, or refactor.
 - Implements repo by repo in dependency order. The main agent writes a
   small item's code itself; a large item goes to developer subagents,
   independent repos in parallel.
-- One independent code review per repo, after all its work is staged; a
-  high-risk phase gets its own. Multi-repo items end with one cross-repo
+- One independent code review per repo, after all its work is staged; only
+  in a repo too large for one review does a high-risk phase get its own
+  first. Multi-repo items end with one cross-repo
   review.
 - Opens PRs when the workspace has GitHub repos.
 - Iterations (user feedback, bug reports on the same item) are recorded

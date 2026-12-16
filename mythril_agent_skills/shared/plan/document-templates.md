@@ -418,7 +418,9 @@ When this work item inherits from an archived predecessor, add a
 ## `progress.md`
 
 `progress.md` is a **dated log**, newest entry last: planning, each repo's
-completion, review-driven fixes, user feedback, follow-up edits. It repeats
+completion, user feedback, follow-up edits. One entry per thing finished —
+a repo's entry is written once, when its review has closed, and covers the
+implementation, the fixes, and the commit. It repeats
 neither the current status (`plan.md` §Summary) nor the open tasks
 (`plan.md`'s checkboxes). Each entry **opens with a bold result line**
 (`**Result**:` / `**结果**：`) — the decision-maker's first line — and

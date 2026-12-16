@@ -252,6 +252,28 @@ class TestContextBudgetRules:
         assert "## 风险与应对" not in text
 
 
+class TestReviewSplit:
+    """High risk alone never splits a repo's review; its size does."""
+
+    @pytest.mark.parametrize(
+        "relative",
+        [
+            "fullstack-apply/SKILL.md",
+            "fullstack-propose/SKILL.md",
+            "fullstack-init/agents/planner.md",
+        ],
+    )
+    def test_high_risk_phase_is_tied_to_the_size_limit(self, relative: str):
+        text = " ".join(_read(relative).split())
+        assert "about 800 changed production lines" in text
+        assert "reviewed on its own" not in text
+        assert "committed on its own" not in text
+
+    def test_no_progress_entry_before_the_review(self):
+        text = " ".join(_read("fullstack-apply/references/developer-loop.md").split())
+        assert "gets no `progress.md` entry of its own" in text
+
+
 class TestApplyFinalizeOrder:
     """Nothing leaves the machine — push or PR — before the finalize gates."""
 

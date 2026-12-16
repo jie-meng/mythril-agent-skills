@@ -63,17 +63,17 @@ the documents".
 **4c. Handle each result as it returns** — never block a healthy sibling on
 a broken one. Tests failed → a fresh developer for THAT repo on a fix
 brief (the failure output plus the brief above). `tests:
-unknown` / `tests: none` → record it explicitly in `progress.md` and flag it
-in review; untested code never passes silently. Write each completed result
-to `progress.md` (template: `template-progress.<lang>.md`), then review.
+unknown` / `tests: none` → flag it in the review brief and in the repo's
+`progress.md` entry; untested code never passes silently. A returned result
+gets no `progress.md` entry of its own: the one written when its review
+closes (`SKILL.md` 4e) covers it.
 
 **4d. Review the repo, not each phase.** When its last phase is staged,
 bring the documents up to the diff (`SKILL.md`, "Before each review"), then
 dispatch a fresh code-reviewer (repos of a wave in parallel), mode per-repo,
 with the slices the developers got, their summaries and test results, and
 the work-dir path; it runs `git diff --cached` itself. `SKILL.md` "One
-review per repo" names the two exceptions: a high-risk phase, and a very
-large diff.
+review per repo" says what changes in a repo too large for one review.
 
 Re-reviews use the round 2+ brief in `SKILL.md`: one reviewer, on what the
 fixes changed.

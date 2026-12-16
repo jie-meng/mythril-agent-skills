@@ -143,7 +143,9 @@ On round 2 and later:
 
 1. **Verify each previous P0/P1** — resolved, partially resolved, or rejected
    with a written rationale (the developer may be right; a silently dropped
-   finding is not).
+   finding is not). List one under Findings only while it is still open; the
+   settled ones are one line each under Verified, never a section of their
+   own.
 2. **Check only the changed code.** Do not re-audit untouched files — that is
    how every round harvests fresh P2s and the loop never ends.
 3. **Check that a fix did not break something nearby** — a renamed symbol

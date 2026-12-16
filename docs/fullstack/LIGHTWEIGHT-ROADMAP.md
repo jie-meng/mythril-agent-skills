@@ -18,7 +18,7 @@ follows [Continuing the work](#continuing-the-work).
 
 ## Current state
 
-*Updated 2026-12-15, after Round 6. Update this section in place at the
+*Updated 2026-12-16, after Round 7. Update this section in place at the
 end of every round. Everything below [History](#history) is append-only.*
 
 **Round status**
@@ -30,7 +30,8 @@ end of every round. Everything below [History](#history) is append-only.*
 | Round 3 — family-wide review fixes | Implemented in the working tree and validated (pytest 1322 passed, descriptions ≤ 1024, shared assets and marketplaces in sync, `fullstack-init` rehearsed on a copy of a real workspace); committed 2026-11-24 as five `[fullstack-*]` / `[plan_lint]` / `[docs]` commits. Quick fix not yet exercised on a real change |
 | Round 4 — context budget for full-tier items | Committed 2026-11-28 |
 | Round 5 — express work items replace the record-less quick fix | Committed 2026-11-29, extended until 2026-12-02 (commit target, several repos); in regular use |
-| Round 6 — fewer rounds, size and risk apart, one status | Implemented in the working tree and validated (pytest 2378 passed, descriptions ≤ 1024, shared assets and marketplaces in sync); **not yet run on a real item**, savings not measured |
+| Round 6 — fewer rounds, size and risk apart, one status | Committed 2026-12-15; one real large, high-risk item run on it (see Round 7) |
+| Round 7 — one review per repo at high risk too | Committed 2026-12-16; not yet run on a real item |
 
 **How a change is routed today**
 
@@ -45,7 +46,7 @@ end of every round. Everything below [History](#history) is append-only.*
 | Part | Values | Decides |
 |---|---|---|
 | Size | small: at most 2 repos and about 15 production files; large: anything bigger | Small: the orchestrator writes the plan and the code. Large: planner, then one developer per repo or phase |
-| Risk | high: a cross-repo contract, persisted data / schema / migration, an external API, auth or security, an architectural refactor, a spike; low: none of them | Plan review at most 2 rounds (low) or 3 (high); code review per repo at most 2 or 3; a high-risk phase is reviewed on its own |
+| Risk | high: a cross-repo contract, persisted data / schema / migration, an external API, auth or security, an architectural refactor, a spike; low: none of them | Plan review at most 2 rounds (low) or 3 (high); code review per repo at most 2 or 3 rounds; in a repo over ~800 changed production lines, a high-risk phase that others build on is reviewed first |
 
 **Agents are short-lived (Round 4):** one developer per phase
 of a large repo slice; every fix round goes to a fresh developer on a
@@ -536,15 +537,53 @@ on the lighter rounds.
 **Rollout note.** Run `skills-setup`, then re-run `fullstack-init` in each
 workspace (all five agent files, the Lockstep table, the README).
 
+### Round 7 — one review per repo at high risk too (2026-12-16)
+
+**Trigger.** The first real item on the Round 6 rules: WeChat login, 2 repos,
+large and high risk, about 790 changed production lines in the server repo.
+It ran in WorkBuddy AI on DeepSeek-V4.1-Flash.
+
+**Measures**
+
+| Measure | Value |
+|---|---|
+| Propose | ~16M input tokens, 2 plan-review rounds, ~14 minutes |
+| Apply | ~35M input tokens: main agent 15.9M in 40 requests, 14 subagents 18.9M |
+| Main-agent context in apply | ~320K at the start, ~445K at the end — apply ran in the session that had planned the item, although propose had recommended a fresh one |
+| Code reviews | server 4 (3 phases, each marked high risk, + 1 confirmation), client 2, cross-repo 1 |
+| Defects caught before commit | plan review: a P0 (an HTTP client logs the app secret); code review: a P0 (a provider wired with the wrong config level, all tests green) and 3 P1 |
+| Reviews of the first two phases | no P0/P1 |
+| Found afterwards, by reading the code | one unhandled duplicate-key race on the bind path that the plan's risk table names |
+
+The totals are about half the historical averages for such items (31M and
+67M), but on one item and with another model, so the share that belongs to
+the rules is unknown.
+
+**Changes**
+
+- **High risk no longer splits the review.** The migration, the external
+  call, and the login each met the definition of a high-risk phase, so a
+  diff one reviewer could read was reviewed three times. A repo now gets one
+  review unless its whole change passes ~800 production lines.
+- **Apply stops once to recommend a fresh session** when the current one
+  holds the planning. A recommendation at the end of propose was not enough.
+- **`progress.md`: one entry per commit.** `developer-loop.md` itself had
+  asked for an entry before the review (4 of 13 entries, a third of the file).
+- **`review.md`: only the sections of the format.** Re-reviews had added
+  ~6.5 KB that re-checked settled findings.
+
+**Kept on purpose:** the plan review and the confirmation after a P0 — both
+P0s would have reached production.
+
 ---
 
 ## Open items
 
 Candidates for the next round, roughly in order of expected payoff:
 
-1. **Measure Round 6.** First replay 3–4 archived plans (see Round 6), then
-   record the per-agent token table from Round 4 on a real item of each
-   kind: small with high risk, and large. Watch for a P0/P1 that surfaces
+1. **Measure Rounds 6 and 7.** One large, high-risk item is measured (see
+   Round 7). Still open: a replay of 3–4 archived plans, a small item with
+   high risk, and a large item applied in a fresh session. Watch for a P0/P1 that surfaces
    in the cross-repo review or in the user's testing and that a per-phase
    review or a second plan-review round would have caught — that is the
    signal to tighten a condition again. If a phase-sized developer still

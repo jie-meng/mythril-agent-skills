@@ -111,7 +111,7 @@ questions:
 | Part | Values | Decides |
 |------|--------|---------|
 | **Size** | small (at most 2 repos and about 15 production files) / large | Who writes: the main agent, which already holds the context, or the planner and developer subagents |
-| **Risk** | low / high (a cross-repo contract, persisted data or a migration, an external API, auth or security, an architectural refactor, a spike) | How many review rounds may run, and whether a phase is reviewed on its own |
+| **Risk** | low / high (a cross-repo contract, persisted data or a migration, an external API, auth or security, an architectural refactor, a spike) | How many review rounds may run and, in a repo too large for one review, which phase is reviewed first |
 
 They used to be one switch: any contract or second repo meant the full
 multi-agent process, even for a handful of files. Nothing is skipped in

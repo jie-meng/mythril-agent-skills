@@ -50,7 +50,7 @@ code; risk decides how deep the reviews go:
 
 | Risk | When | Code review |
 |---|---|---|
-| **High** | Any of: a cross-repo contract; a persisted-data, schema, or migration change; an external API (one consumed outside the repo); auth or security; an architectural refactor; deep (spike) mode | One per repo, up to 3 rounds; a high-risk phase is reviewed and committed on its own |
+| **High** | Any of: a cross-repo contract; a persisted-data, schema, or migration change; an external API (one consumed outside the repo); auth or security; an architectural refactor; deep (spike) mode | One per repo, up to 3 rounds; in a repo too large for one review, a high-risk phase is reviewed first |
 | **Low** | None of them — a single repo, or several that share no new or changed contract | One per repo, plus at most one confirmation |
 
 At any size and risk: an independent code review before every commit, one
@@ -135,10 +135,14 @@ removed. This policy goes verbatim into every developer brief.
 4. Feedback / a log / a fix on an already-implemented item → read
    `references/follow-up.md` and follow it instead of Steps 2–7.
 
-**Start clean.** When this session already holds propose, exploration, or
-unrelated discussion, recommend running apply in a fresh session before
-starting: every orchestration step re-sends that history, and the work
-directory is the complete handoff.
+**Start clean — ask once, before anything else.** When this session already
+holds the planning of this item, exploration, or unrelated discussion, stop
+and recommend a fresh session: every orchestration step re-sends that
+history (in one measured run it was nearly half of apply's tokens), and the
+work directory is the complete handoff. Give the line to paste there
+(`implement <work-dir>`), and continue here only if the user says so. Do not
+ask when they already chose to stay, when the session started with this
+request, or when a run already under way is resumed.
 
 **Read what you need, not everything.** Read `plan.md` and `analysis.md` in
 full — they are the spec, and the Summary's status line is the item's
@@ -335,18 +339,21 @@ PRs.
 
 ### Reviews and commits (any size)
 
-**One review per repo**, once everything it has to do is staged. Two
-exceptions:
+**One review per repo**, once everything it has to do is staged — at any
+risk, and however many phases the plan marks high-risk. Only a repo whose
+whole change passes about 800 changed production lines (`git diff --cached
+--stat`; before the last phase, judge from what is staged and the tasks
+left) is too large for one review. Then:
 
-- **A high-risk phase** — it builds a frozen contract, migrates persisted
-  data, or changes auth or security — is reviewed and committed on its own,
-  before the work that builds on it.
-- **A very large diff** — over about 800 changed production lines (`git
-  diff --cached --stat`) — is split by module among 2–4 fresh reviewers in
-  parallel, because one reviewer reads about the same amount however large
-  the diff is. Each brief names the files it owns and lists the rest, so a
-  call that crosses the split is still followed. Record their output as
-  **one** round; the strictest verdict counts.
+- **A high-risk phase that later phases build on** — it builds a frozen
+  contract, migrates persisted data, or changes auth or security — is
+  reviewed and committed before them. Consecutive high-risk phases share
+  one review.
+- **The rest, when it is still over that size**, is split by module among
+  2–4 fresh reviewers in parallel, because one reviewer reads about the
+  same amount however large the diff is. Each brief names the files it owns
+  and lists the rest, so a call that crosses the split is still followed.
+  Record their output as **one** round; the strictest verdict counts.
 
 **Before each review — the documents catch up with the diff.** With the
 repo's change staged:
@@ -383,11 +390,13 @@ green repo hostage to a red sibling):
 
 1. `review.md` — the round (format: `review-formats.<lang>.md`) with every
    outcome, and the reviewer's Evidence rows copied into the one table at
-   the top.
+   the top. Copy only the sections that format has: a re-review's check of
+   settled findings stays out, their outcome is already on their own line.
 2. `git commit -m "<message>"` — in the repo's convention. One commit per
    review, unless the user asks for more.
-3. `progress.md` — a dated entry: the result first (`**Result**:` /
-   `**结果**：`), then the commit line; see the template.
+3. `progress.md` — one dated entry per commit: the result first
+   (`**Result**:` / `**结果**：`), then the commit line; see the template.
+   No separate entry for "implemented, awaiting review".
 4. `plan.md` — tick the repo's tasks; §Summary's status line, the only
    place the status is written, says where the implementation stands.
 5. `graphify_check.py <repo>` → if present, `graphify update` in the repo.

@@ -36,10 +36,11 @@ cross-repo data flow needs the full treatment.
 5. **Break into phases** a fresh developer can finish: `fullstack-apply`
    runs a separate developer per phase of a large repo slice, so a phase
    that bundles a port, a data layer, and a service layer is too big. The
-   repo is reviewed once, after its last phase; only a high-risk phase —
-   it builds a frozen contract, migrates persisted data, or changes auth or
-   security — is reviewed on its own, so keep such work in a phase by
-   itself. When the work ports existing logic to another language or module, make a
+   repo is reviewed once, after its last phase. Only in a repo expected to
+   pass about 800 changed production lines is a high-risk phase — it builds
+   a frozen contract, migrates persisted data, or changes auth or security —
+   reviewed before the phases that build on it; there, put such work in one
+   phase, first. When the work ports existing logic to another language or module, make a
    **differential check** the first task (run the original and the port on
    the same generated inputs and compare).
 6. **Define success** — testable criteria in `plan.md` §Success Criteria,

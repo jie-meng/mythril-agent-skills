@@ -61,7 +61,7 @@ risk decides how deep the reviews go.
 
 | Risk | When | Reviews |
 |---|---|---|
-| **High** | Any of: a cross-repo contract; a persisted-data, schema, or migration change; an external API (one consumed outside the repo); auth or security; an architectural refactor; deep (spike) mode | Plan: up to 3 rounds. Code: up to 3 rounds per repo, and a high-risk phase is reviewed on its own |
+| **High** | Any of: a cross-repo contract; a persisted-data, schema, or migration change; an external API (one consumed outside the repo); auth or security; an architectural refactor; deep (spike) mode | Plan: up to 3 rounds. Code: up to 3 rounds per repo; in a repo too large for one review, a high-risk phase is reviewed first |
 | **Low** | None of them — a single repo, or several that share no new or changed contract | Plan: 1 round, at most 2. Code: 1 round per repo, plus at most one confirmation |
 
 Every combination writes the same four documents and passes the same
@@ -313,9 +313,11 @@ These bind whoever writes. The templates hold the exact shapes.
   developer copies from them.
 - **Phases a fresh developer can finish.** `fullstack-apply` gives each
   phase of a large repo slice its own developer, and reviews the repo once,
-  after its last phase. Only a **high-risk phase** — it builds a frozen
-  contract, migrates persisted data, or changes auth or security — is
-  reviewed on its own, so put such work in a phase by itself. A port of
+  after its last phase. Only in a repo expected to pass about 800 changed
+  production lines is a **high-risk phase** — it builds a frozen contract,
+  migrates persisted data, or changes auth or security — reviewed before
+  the phases that build on it; there, put such work in one phase, first. A
+  port of
   existing logic starts with a differential-check task (original vs port,
   same inputs).
 - **Risks in one place** — `plan.md` §Risks / Open Questions; `analysis.md`
@@ -402,7 +404,8 @@ risk and gets its third round; after that it is reported as blocking, like
 
 **Verdicts.** Append each round to `review.md` as
 `## Plan Review — Round <N> — <date>` / `## 方案审查 — 第 <N> 轮 — <date>`
-(format: `template-review.<lang>.md`).
+(format: `template-review.<lang>.md`), with the sections that format has and
+no others: a re-review's check of settled findings is not copied.
 
 | Verdict | Action |
 |---------|--------|

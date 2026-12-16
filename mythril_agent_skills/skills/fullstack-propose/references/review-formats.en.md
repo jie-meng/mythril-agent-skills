@@ -31,6 +31,8 @@ can tell a plan-stage verdict from a code-stage one:
   their own, code rounds per repo.
 - A recorded round is history: never renumber, rewrite, or back-fill it. The
   only additions are the outcome on a finding's line and a dated erratum.
+- A round has the sections shown below and no others. From a re-review, do
+  not copy a check of the settled findings: their outcome is on their line.
 - An older item may also hold a status overview, a final verdict, commit
   tables, or Document Sync / Repo Skills lines, and rounds titled
   `## <repo> — Review Round <N>`. Leave them; write new rounds as below.

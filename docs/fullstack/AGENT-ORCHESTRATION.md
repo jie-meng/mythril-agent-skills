@@ -463,6 +463,16 @@ Existing work items continue to work with the new orchestration model.
 
 ## Changelog
 
+### 2026-12-16 — v1.7: high risk no longer means one review per phase
+
+- A repo gets one code review at any risk. Only when its whole change passes
+  about 800 changed production lines is a high-risk phase that others build
+  on reviewed before them
+- Apply stops once to recommend a fresh session when the current one
+  already holds the planning
+- `progress.md` has one entry per commit, and a re-review's check of settled
+  findings stays out of `review.md`
+
 ### 2026-12-15 — v1.6: size and risk are judged separately
 
 - **Who writes follows size, how deep reviews go follows risk.** One
