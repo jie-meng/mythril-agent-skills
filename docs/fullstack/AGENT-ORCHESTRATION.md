@@ -463,6 +463,16 @@ Existing work items continue to work with the new orchestration model.
 
 ## Changelog
 
+### 2026-12-16 — v1.8: fixes from a day of real use
+
+- A reviewer may not lower a severity because the existing code has the same
+  defect; an effect that can happen twice is P0 when the trigger is realistic
+- Express recommends a fresh session once the record is written, when the
+  session already holds a long investigation
+- Changes outside the repos are undone or recorded
+- `plan_lint` fails a finished item whose Evidence table has an open row
+- Propose opens its question message by saying where it is
+
 ### 2026-12-16 — v1.7: high risk no longer means one review per phase
 
 - A repo gets one code review at any risk. Only when its whole change passes

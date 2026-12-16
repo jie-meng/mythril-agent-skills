@@ -18,7 +18,7 @@ follows [Continuing the work](#continuing-the-work).
 
 ## Current state
 
-*Updated 2026-12-16, after Round 7. Update this section in place at the
+*Updated 2026-12-16, after Round 8. Update this section in place at the
 end of every round. Everything below [History](#history) is append-only.*
 
 **Round status**
@@ -32,6 +32,7 @@ end of every round. Everything below [History](#history) is append-only.*
 | Round 5 — express work items replace the record-less quick fix | Committed 2026-11-29, extended until 2026-12-02 (commit target, several repos); in regular use |
 | Round 6 — fewer rounds, size and risk apart, one status | Committed 2026-12-15; one real large, high-risk item run on it (see Round 7) |
 | Round 7 — one review per repo at high risk too | Committed 2026-12-16; not yet run on a real item |
+| Round 8 — fixes from a day of real use | Committed 2026-12-16; not yet run on a real item |
 
 **How a change is routed today**
 
@@ -574,6 +575,37 @@ the rules is unknown.
 
 **Kept on purpose:** the plan review and the confirmation after a P0 — both
 P0s would have reached production.
+
+### Round 8 — fixes from a day of real use (2026-12-16)
+
+**Trigger.** Four runs on the Round 6 rules, all on DeepSeek-V4.1-Flash:
+apply (a payment channel, about 3,000 added production lines) and propose (a
+message feature) in opencode; two express fixes (firmware, a home router) in
+pi. The flow held in all four, also across a model switch and dropped
+connections.
+
+| Run | Input tokens | Largest main context |
+|---|---|---|
+| Apply, 5 phases, 2 repos | ~83M | 364K |
+| Express, firmware, ~190 lines | ~80M | 475K |
+| Express, router script, ~50 lines | ~60M | 466K |
+
+**What went wrong, and the change**
+
+- **A double grant was rated P2 twice** because the existing payment channel
+  has the same race. `code-reviewer.md` now rates the effect, not the origin.
+- **Express implemented inside the investigation's session**, so a 50-line fix
+  cost as much as a feature. It now recommends a fresh session once the
+  record is written; `implement <record path>` there counts as the approval.
+- **A server config line added while investigating was in no document.** It is
+  now undone or written under **Outside the repos**.
+- **An Evidence row still read "partial" on a finished item** and `plan_lint`
+  passed. New check 17; over 429 existing items it reports 4, all real.
+- **A correct propose stop confused the user**: five questions and no word on
+  where the run was. The message now opens with it.
+
+**Left alone:** one fix round went back to the developer that wrote the
+code, against the rule; it was a one-line edit.
 
 ---
 
