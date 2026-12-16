@@ -1,0 +1,63 @@
+mythril_agent_skills/skills/fullstack-propose/references/template-progress.en.md
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 4-6
+mythril_agent_skills/skills/fullstack-propose/references/review-formats.en.md
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 34-35
+mythril_agent_skills/shared/plan/review-formats.md
+  s_5bb123ce6245d3::t_d2dd7467e25f71 34-35
+mythril_agent_skills/skills/fullstack-propose/references/template-progress.zh.md
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 4-6
+tests/test_fullstack_rule_consistency.py
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 255-276
+mythril_agent_skills/skills/fullstack-init/agents/planner.md
+  s_5bb123ce6245d3::t_d2dd7467e25f71 39-43
+docs/fullstack/LIGHTWEIGHT-ROADMAP.md
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 21,33-34,49,540-577,584-586
+mythril_agent_skills/skills/fullstack-apply/references/review-formats.en.md
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 34-35
+mythril_agent_skills/shared/plan/document-templates.md
+  s_5bb123ce6245d3::t_d2dd7467e25f71 421-423
+mythril_agent_skills/skills/fullstack-apply/references/review-formats.zh.md
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 34-35
+docs/fullstack/workflows.md
+  s_5bb123ce6245d3::t_d2dd7467e25f71 121-123
+docs/fullstack/concepts.md
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 114
+mythril_agent_skills/skills/fullstack-apply/references/template-progress.zh.md
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 4-6
+mythril_agent_skills/skills/fullstack-init/agents/code-reviewer.md
+  s_5bb123ce6245d3::t_d2dd7467e25f71 146-148
+mythril_agent_skills/skills/fullstack-propose/SKILL.md
+  s_5bb123ce6245d3::t_b2861d640305b1 64
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 407-408
+  s_5bb123ce6245d3::t_d2dd7467e25f71 316-320
+mythril_agent_skills/skills/fullstack-propose/references/review-formats.zh.md
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 34-35
+mythril_agent_skills/skills/fullstack-apply/SKILL.md
+  s_5bb123ce6245d3::t_d2dd7467e25f71 53,138-145,342-356,393-394,397-399
+README.zh-CN.md
+  s_5bb123ce6245d3::t_d2dd7467e25f71 378
+mythril_agent_skills/skills/fullstack-apply/references/developer-loop.md
+  s_5bb123ce6245d3::t_d2dd7467e25f71 66-69,76
+README.md
+  s_5bb123ce6245d3::t_d2dd7467e25f71 378
+docs/fullstack/AGENT-ORCHESTRATION.md
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 466-475
+mythril_agent_skills/skills/fullstack-apply/references/template-progress.en.md
+  s_5bb123ce6245d3::t_ae1e06c0afd1a9 4-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a65758de16d0c2a418db6bb013afab3f84d876bf",
+  "prompts": {},
+  "sessions": {
+    "s_5bb123ce6245d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e568d361-4d12-476c-9249-00148e888dd7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
