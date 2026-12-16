@@ -1,0 +1,22 @@
+docs/fullstack/LIGHTWEIGHT-ROADMAP.md
+  s_5bb123ce6245d3::t_6c2ab85dab3bd6 21,35,579-608
+  s_5bb123ce6245d3::t_7b90b7854c1099 609
+docs/fullstack/AGENT-ORCHESTRATION.md
+  s_5bb123ce6245d3::t_6c2ab85dab3bd6 466-475
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7584fd16a433162b9e8f9895eab4bc19ce7029f8",
+  "prompts": {},
+  "sessions": {
+    "s_5bb123ce6245d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e568d361-4d12-476c-9249-00148e888dd7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
