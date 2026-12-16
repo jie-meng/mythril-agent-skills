@@ -123,6 +123,17 @@ never converges.
 | **P1** | Works for the main path but will cost rework: an unhandled edge case the plan cares about, a stale `analysis.md` section, a repo-convention violation the repo's `AGENTS.md` makes mandatory | Should fix before commit |
 | **P2** | Readability, naming, a cheaper way to write the same thing | Nice to have. Never block on P2, never list more than five |
 
+Rate what the defect does, not where the pattern came from:
+
+- **"The existing code does the same" never lowers a severity.** New code
+  that copies a defect gives it a second way to happen. Rate the new code on
+  its effect; name the old occurrence in the same finding as out of scope.
+- **An effect that can happen twice is data corruption** — goods granted, money
+  moved, or a message sent again on a retry, a duplicate callback, or two
+  concurrent runs. When that trigger is realistic, it is P0, not P2.
+- **A defect with a realistic trigger is never P2.** P2 is for code that
+  behaves correctly.
+
 If you cannot verify something (no access, no test run, another repo's side of
 a contract), record it as **Unverified** with what would verify it — never as
 a P0, and never as a silent pass.

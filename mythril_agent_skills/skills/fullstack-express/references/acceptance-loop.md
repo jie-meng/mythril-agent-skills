@@ -25,7 +25,8 @@ and nothing else of the docs repo.
    a newly added repo gets its own PR, linked to the others.
 4. **Record**, in the same pass: the new commits appended to the row's
    Commit cell, the new review round, the Verification rows it changed, a
-   dated Change Log entry, and the Approach and diagram **rewritten** where
+   dated Change Log entry, **Outside the repos** when this round changed
+   something there, and the Approach and diagram **rewritten** where
    they stopped being true. Run the Step 7 gates, commit the docs repo,
    report the round, and wait for acceptance again.
 

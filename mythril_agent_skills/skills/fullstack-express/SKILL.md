@@ -259,6 +259,17 @@ python3 SKILL_PATH/scripts/mermaid_lint.py <work-dir>/record.md
 Nothing is committed yet: the docs repo gets one commit, in Step 7. Review
 mode → Step 4b; straight through → Step 5.
 
+**A long session hands over here.** When this session already holds a long
+investigation (logs, device tests, several hypotheses) or unrelated work,
+every later step re-sends all of it — two measured small fixes cost 60–80M
+tokens that way — and the record now holds everything the implementation
+needs. So recommend a fresh session, once, with the line to paste there:
+`implement <absolute path to record.md>`. Review mode → add it to the
+Step 4b stop. Straight through → stop for this one question, unless the user
+already said not to ask or chose to stay. Put what the investigation found
+and the code does not show (how to reach a device, the command that
+reproduces the symptom) into the record first; never a credential.
+
 ## Step 4b — Plan Review Stop (review mode)
 
 No code, branch, or stash has been touched yet. Stop with the record's
@@ -280,7 +291,9 @@ Read it and reply "go" / "可以，开始实现" to implement, or tell me what t
 Approved → Step 5. Changes requested → rewrite the record (never annotate
 it), re-run the gates, and stop again. Rejected → stop; say where the
 uncommitted draft is, and delete it only when the user asks. A later session
-that finds the item waiting shows this stop again before any code.
+that finds the item waiting shows this stop again before any code, unless the
+request itself approves it (`implement <path to record.md>`): then ask only
+the git questions of Step 3 that are still open, and go to Step 5.
 
 ## Step 5 — Branch and Implement
 
@@ -303,6 +316,10 @@ that finds the item waiting shows this stop again before any code.
    that fails without the fix, in each repo that has tests; `feat` → tests
    for the new behavior; `refactor` → no existing assertion changes. A test
    that proves a criterion exercises the real boundary, never a mock of it.
+   **A change outside the repos** — a config line on a server or device, a
+   database row, a console setting, also one made while investigating — is
+   part of the item: undo it when it was only a probe, otherwise write it
+   under **Outside the repos** with how to undo it. Nothing else shows it.
 4. Run lint → type-check → tests → build as the repo supports, keeping only
    the summary and failures. No long-running servers or open ports.
 5. `git add` the change. In record mode the record then catches up with the
@@ -393,8 +410,8 @@ Then once for the item:
    `—` without git) and PR (URL, `— (trunk)`, or `— (skipped)`); one
    Verification row per criterion (`✅` with evidence, `❌`, or `⚠️` when only
    an unrun test could prove it — untested is never `✅`); the test line, the
-   review rounds, **Left open**; a dated Change Log entry; User Acceptance
-   `Pending`. Both gates pass:
+   review rounds, **Left open**, **Outside the repos**; a dated Change Log
+   entry; User Acceptance `Pending`. Both gates pass:
 
    ```bash
    python3 SKILL_PATH/scripts/record_lint.py <work-dir>

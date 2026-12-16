@@ -196,6 +196,9 @@ asks the questions whose answers change the plan. Always send it and wait,
 even when you are confident and have no question:
 
 ```
+Planning <work name> (fullstack-propose): confirm the scope and answer <N>
+question(s) below. Nothing is written yet; next I write the plan, not code.
+
 Based on the requirements, I plan to involve these repositories:
 
   1. shared-lib/ — Add theme constants to shared types

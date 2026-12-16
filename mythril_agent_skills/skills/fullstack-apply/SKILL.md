@@ -396,7 +396,9 @@ green repo hostage to a red sibling):
    review, unless the user asks for more.
 3. `progress.md` — one dated entry per commit: the result first
    (`**Result**:` / `**结果**：`), then the commit line; see the template.
-   No separate entry for "implemented, awaiting review".
+   No separate entry for "implemented, awaiting review". A change made
+   outside the repos (a server or device config, a database row, a console
+   setting) goes in the entry too, with how to undo it.
 4. `plan.md` — tick the repo's tasks; §Summary's status line, the only
    place the status is written, says where the implementation stands.
 5. `graphify_check.py <repo>` → if present, `graphify update` in the repo.
@@ -435,8 +437,11 @@ fails.
    - **Success Criteria** — every criterion is `✅ Pass` with evidence,
      `❌ Fail`, or waived with a documented reason. A criterion only a test
      run can prove, with no verified run, is `⚠️ Skipped (no verified test run
-     in <repo>)` — never `✅`. A criterion changed during implementation syncs
-     its Evidence row in the same edit.
+     in <repo>)` — never `✅`. `Pending` and `Partial` are not results at
+     this point, and `plan_lint.py` fails a finished item that has one: an
+     early phase's row is brought up to date once the later phase proves the
+     rest. A criterion changed during implementation syncs its Evidence row
+     in the same edit.
    - **Documents match the code** — `analysis.md`'s approach, structure, flow,
      and diagrams describe what was committed (contradicted sections are
      rewritten, not annotated); `plan.md` tasks match what shipped.

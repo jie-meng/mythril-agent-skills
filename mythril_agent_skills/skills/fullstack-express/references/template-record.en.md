@@ -104,6 +104,7 @@ why, in place of the block above:>
   - [P1] <what was found — one line per P0 / P1, none → drop it> — **Fixed**: <what changed; the test that proves it>
 
 **Left open**: <issues outside the review's scope, optional follow-up hardening — or "—">
+**Outside the repos**: <server / device / database / console: what changed and how to undo it, including what the investigation left behind; never a secret — or "—">
 
 ## Change Log
 

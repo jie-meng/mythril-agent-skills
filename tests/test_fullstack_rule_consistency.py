@@ -274,6 +274,32 @@ class TestReviewSplit:
         assert "gets no `progress.md` entry of its own" in text
 
 
+class TestRound8Rules:
+    """Rules added after the first day of real use; pinned against drift."""
+
+    def test_copied_defect_keeps_its_severity(self):
+        text = " ".join(_read("fullstack-init/agents/code-reviewer.md").split())
+        assert "never lowers a severity" in text
+        assert "can happen twice is data corruption" in text
+
+    def test_express_hands_a_long_session_over(self):
+        text = " ".join(_read("fullstack-express/SKILL.md").split())
+        assert "a long session hands over here" in text
+        # The fresh session must not ask for the approval it was given.
+        assert "unless the request itself approves it" in text
+
+    @pytest.mark.parametrize(
+        ("lang", "field"), [("en", "outside the repos"), ("zh", "仓库外改动")]
+    )
+    def test_record_has_a_place_for_changes_outside_the_repos(
+        self, lang: str, field: str
+    ):
+        template = _read(f"fullstack-express/references/template-record.{lang}.md")
+        assert f"**{field}**" in template
+        assert "outside the repos" in _read("fullstack-express/SKILL.md")
+        assert "outside the repos" in _read("fullstack-apply/SKILL.md")
+
+
 class TestApplyFinalizeOrder:
     """Nothing leaves the machine — push or PR — before the finalize gates."""
 
