@@ -1,0 +1,32 @@
+mythril_agent_skills/skills/fullstack-express/scripts/plan_lint.py
+  s_5bb123ce6245d3::t_68e80a4e8355bd 104-108,112,239-249,412-425,956,1393-1412
+  s_5bb123ce6245d3::t_da4c7da99afa46 1413-1416
+mythril_agent_skills/skills/fullstack-propose/scripts/plan_lint.py
+  s_5bb123ce6245d3::t_68e80a4e8355bd 104-108,112,239-249,412-425,956,1393-1412
+  s_5bb123ce6245d3::t_1fa2a8c5aa96de 1413-1416
+mythril_agent_skills/skills/fullstack-apply/scripts/plan_lint.py
+  s_5bb123ce6245d3::t_68e80a4e8355bd 104-108,112,239-249,412-425,956,1393-1412
+  s_5bb123ce6245d3::t_2d58173367179d 1413-1416
+mythril_agent_skills/shared/plan/plan_lint.py
+  s_5bb123ce6245d3::t_68e80a4e8355bd 104-108,112,239-249,412-425,956,1393-1412
+  s_5bb123ce6245d3::t_f88c3ba53b3e26 1413-1416
+tests/test_plan_lint.py
+  s_5bb123ce6245d3::t_6c2ab85dab3bd6 1304-1338
+  s_5bb123ce6245d3::t_7b9eca3ea0c0b4 1269-1270,1272
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e0efaf4e02a3fbab12379436d2ba53c5a76459d",
+  "prompts": {},
+  "sessions": {
+    "s_5bb123ce6245d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e568d361-4d12-476c-9249-00148e888dd7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
