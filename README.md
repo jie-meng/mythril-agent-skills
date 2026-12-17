@@ -321,6 +321,7 @@ Initialize or update a multi-repo fullstack workspace with unified AI context. C
 | `readme_lang` | `en` / `zh` | Language of the generated workspace `README.md` |
 | `express_commit_target` | not set / `branch` / `trunk` | Where `fullstack-express` commits. `branch`: a feature branch and a PR. `trunk`: straight to each repo's default branch, with no PR (for trunk-based teams). Once set, express shows it and uses it without asking; until then it asks each time. `fullstack-apply` always uses a feature branch |
 | `expose_repo_skills` | `[]` / `["api/db-migrate"]` | Repo skills to mount as native workspace skills; choose them with `./workspace.py skills` (see *Workspace skills* below) |
+| `secrets_id` | generated | Which secrets store belongs to this workspace (see *Workspace secrets* below); kept when the workspace moves |
 
 *Workspace skills.* An agent opened at the workspace root only sees skills under the root's own `.agents/skills/` (and `.claude/skills/` for Claude Code). `fullstack-init` gives each kind of skill a home by who shares it:
 
@@ -333,6 +334,8 @@ Initialize or update a multi-repo fullstack workspace with unified AI context. C
 Init also links `.claude/skills` → `.agents/skills`. It only manages the links it made: a local directory with the same name as a team skill wins, and init reports it instead of overwriting it. After pulling a new team skill, re-run init to mount it.
 
 *Workspace command-line tool.* Init puts an executable `workspace.py` at the workspace root (replaced on every run, so do not edit it). `./workspace.py skills` lists the repos that have skills in `.agents/skills/`; pick one, tick skills with Space, and save with Enter. The config, the links, and the marks in `AGENTS.md` are updated together, and a new agent session loads the result. When a source skill is deleted, the next run of this command or of init removes its dangling link. On Windows, use `python workspace.py skills` and install `windows-curses` first; without symlink rights, directory junctions are used instead.
+
+*Workspace secrets.* Credentials the agent must use but never see (API keys, passwords, tokens) go into a per-user store **outside** the workspace, one per workspace: `<data dir>/mythril-skills/secrets/<secrets_id>/credentials.ini` (macOS `~/Library/Application Support`, Linux `~/.local/share`, Windows `%APPDATA%`). It is an INI file with one `[group]` per service or environment, `KEY = value` lines named after the environment variables, and dotted groups that inherit (`[db.dev]` starts from `[db]`). You fill it in a terminal: `./workspace.py secrets edit` opens it in nvim or vim with no swap, undo, or viminfo copies left behind; `set <group> <KEY>` takes one value with hidden input; `manage` is a curses screen over every workspace's store (add, change, delete, copy, show a value for five seconds). The agent's commands never print a value. `list` and `check` show names, set or empty, and lengths. `require` adds empty keys for you to fill. `run <group> -- <command>` passes the values as environment variables and redacts them from the output. `env-file` writes a git-ignored dotenv file for apps that read one. `cat`, `check-file`, and `scan --staged <repo>` read files and gate commits without showing values. A typical exchange: the agent needs WeChat Pay keys, runs `require`, and tells you the group; you fill it with `edit` and say so; the agent checks and uses it. Init also adds deny rules for the store, and for every file `env-file` writes, to the workspace's `.claude/settings.json`; Claude Code enforces them in every permission mode. The *Workspace Secrets* section of `AGENTS.md` gives every agent the rules. This guards against accidents, not against an agent set on reading the file. When a project ends, `skills-secrets` deletes its store (see *CLI commands*).
 
 To change a setting, edit `fullstack.json` or re-run init with a flag. For example, *"re-run fullstack init so express commits to trunk"* passes `--express-commit-target trunk`; `--github` / `--no-github` and `--lang` work the same way.
 
@@ -425,7 +428,7 @@ To upgrade to the latest version:
 pip install -U mythril-agent-skills
 ```
 
-This gives you four commands:
+This gives you five commands:
 
 | Command | Description |
 |---|---|
@@ -433,6 +436,7 @@ This gives you four commands:
 | `skills-cleanup` | Interactive remover — select installed skills to remove |
 | `skills-check` | Dependency checker — verify and configure required CLI tools and API keys |
 | `skills-clean-cache` | Cache cleaner — remove temp files created by skills at runtime |
+| `skills-secrets` | Secrets cleaner — review and delete the credentials stores of fullstack workspaces |
 
 **Install skills:**
 
@@ -461,6 +465,16 @@ skills-clean-cache          # Interactive: list cache, confirm before deleting
 skills-clean-cache --force  # Delete without confirmation
 skills-clean-cache --repos  # Interactive: select repos to delete
 ```
+
+**Delete workspace secrets when a project ends:**
+
+```bash
+skills-secrets               # Interactive: tick stores, Enter to delete
+skills-secrets --list        # Every store: in use or not referenced, counts only
+skills-secrets --prune       # Delete every store no workspace references (asks first)
+```
+
+A store is *in use* while a workspace's `fullstack.json` names it, and *not referenced* once the workspace is gone or its config names another store. Deleting a store also removes the values `env-file` copied into that workspace's files, and cannot be undone; the next `fullstack-init` in a workspace that still exists creates a new, empty store.
 
 The checker will:
 - Launch an interactive UI to select skills (when run without arguments)

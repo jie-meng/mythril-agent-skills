@@ -393,7 +393,13 @@ green repo hostage to a red sibling):
    the top. Copy only the sections that format has: a re-review's check of
    settled findings stays out, their outcome is already on their own line.
 2. `git commit -m "<message>"` — in the repo's convention. One commit per
-   review, unless the user asks for more.
+   review, unless the user asks for more. Secrets gate:
+   `python3 workspace.py secrets scan --staged <repo>` (from the workspace
+   root) must print `STATUS=PASS` first; skip it only when `workspace.py`
+   has no `secrets` command. A `FINDING=` is a stored credential in a
+   staged line: look at the file only through
+   `python3 workspace.py secrets cat <file>` (never `git diff` or a plain
+   read), replace the value with an environment lookup, and restage.
 3. `progress.md` — one dated entry per commit: the result first
    (`**Result**:` / `**结果**：`), then the commit line; see the template.
    No separate entry for "implemented, awaiting review". A change made

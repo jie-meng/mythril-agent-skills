@@ -205,9 +205,12 @@ def specs() -> list[SyncSpec]:
     # --- shared/secrets/secret_guard.py → <skill>/scripts/secret_guard.py
     # Every skill whose script reads an API token from the environment
     # redacts it from all output and refuses misordered request arguments.
+    # fullstack-init bundles it for the workspace secrets store
+    # (`secret_store.py`), which redacts stored values from command output.
     secret_guard_consumers = (
         "confluence",
         "figma",
+        "fullstack-init",
         "glm-vision-fallback",
         "jenkins",
         "jira",

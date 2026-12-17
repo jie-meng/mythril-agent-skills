@@ -42,6 +42,16 @@ from pathlib import Path
 # Bundled copy beside this script — skills never import across skill dirs.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from repo_skills import parse_frontmatter  # noqa: E402
+from secret_store import (  # noqa: E402
+    SECRETS_ID_KEY,
+    bind,
+    create_store,
+    default_store_root,
+    new_workspace_id,
+    orphaned_store_for,
+    protect_store,
+)
+from secret_store import workspace_id as saved_secrets_id  # noqa: E402
 from workspace_core import (  # noqa: E402
     CONFIG_FILENAME,
     DEFAULT_DOCS_DIR,
@@ -387,6 +397,55 @@ DOCS_LOCKSTEP_BULLET = (
     "  *Docs-Code Lockstep (MANDATORY)*."
 )
 
+# Skill-owned: written into the workspace AGENTS.md verbatim on every run.
+WORKSPACE_SECRETS_SECTION = """\
+## Workspace Secrets (MANDATORY)
+
+Credentials for this workspace live in a per-user store outside it, filled
+in by the user. Use them only through `python3 workspace.py secrets` (run
+from the workspace root), whose commands never print a value. No value may
+enter the conversation: not your output, a command you write, a file you
+read, or a message.
+
+- **Never read the store or a value**: no cat / Read / grep / copy of the
+  store (`mythril-skills/secrets/` in the user data directory), no
+  `echo $KEY`, `env`, `printenv`, or encoding a value. Never ask the user to
+  paste a value into the chat. If they do, do not repeat it: say it is now
+  in the transcript and suggest storing it with `secrets set` and rotating
+  it.
+- **Need a credential**: `secrets list` shows what exists (names, set or
+  empty, lengths). For a missing one, add placeholders and hand over:
+  `secrets require <group> KEY... --note "<where to find it>"`, then ask the
+  user to run `python3 workspace.py secrets edit` (or `manage`) in their
+  terminal and tell you when done. Confirm with
+  `secrets check <group> [KEY...]` (`STATUS=PASS`). One group per service or
+  environment (`wechat-pay`, `db.dev`); `db.dev` inherits `db`.
+- **Use a value** — the command carries `$KEY` or a placeholder, never the
+  value:
+
+  | Need | Command |
+  |---|---|
+  | A process reads env vars | `secrets run <group>[,<group>] -- <command>`; in a shell line, `sh -c '... "$KEY" ...'` |
+  | A tool reads a file | `secrets run <group> --file KEY -- <tool> --key-file {file:KEY}` (private temp file, deleted after) |
+  | A tool reads stdin | `secrets run <group> --stdin KEY -- gh secret set KEY` |
+  | An app reads a dotenv file at startup | `secrets env-file <group> <repo>/<path>`; the path must be git-ignored |
+
+  `run` redacts stored values from the command's output. That is a safety
+  net, not a way to look at a value.
+- **Files that may hold values** — every `FILE=` line of `secrets list`,
+  `.env*` files, app logs, Playwright `storageState` files — are read only
+  with `secrets cat <path>` (values redacted) or `secrets check-file <path>`.
+  Never open a trace or archive that recorded a typed password.
+- **Browser logins**: a test reads `process.env.<KEY>` and runs under
+  `secrets run`. Never type a password through a browser-driving tool call:
+  log in once with a script under `secrets run` that saves a git-ignored
+  `storageState`, then load that state.
+- **Before committing** in a repo: `secrets scan --staged <repo>` must print
+  `STATUS=PASS`.
+- `manage`, `set` and `edit` are the user's: they need a terminal and refuse
+  to run for you. Never fake one.
+"""
+
 
 def inject_docs_lockstep(text: str) -> str:
     """Add the Docs-Code Lockstep bullet to a docs AGENTS.md that lacks it.
@@ -619,6 +678,7 @@ not a fullstack skill is running — decide which path the change takes.
    Errors (a criterion with no Evidence row, a missing Code Map, a
    dangling task id) block; warnings should be fixed but do not.
 
+{WORKSPACE_SECRETS_SECTION}
 ## Branch Naming Convention
 
 When implementing work items, create branches in each affected repo:
@@ -997,6 +1057,7 @@ SKILL_OWNED_SECTIONS = frozenset(
     {
         "Docs-Code Lockstep (MANDATORY)",
         "Documentation Diagrams (Mermaid Compatibility)",
+        "Workspace Secrets (MANDATORY)",
     }
 )
 
@@ -1351,6 +1412,7 @@ flag:
 | `readme_lang` | `en` / `zh` | Language of this README | `--lang` |
 | `express_commit_target` | not set / `branch` / `trunk` | Where `fullstack-express` commits: a feature branch + PR, or straight to the default branch (no PR). Set, it is used without asking; not set, express asks each time. `fullstack-apply` always branches | `--express-commit-target` |
 | `expose_repo_skills` | `[]` / `["api/db-migrate"]` | Repo skills to mount into `.agents/skills/` as native workspace skills (see *Skills*) | — (`python3 workspace.py skills`) |
+| `secrets_id` | generated | Which secrets store belongs to this workspace (see *Secrets*). Do not change it; a copied workspace is offered a split in `secrets manage` | — |
 
 Before a skill branches or commits, it checks each repo's git state:
 it reads the real default branch from the remote, warns when you are not
@@ -1383,6 +1445,52 @@ afterwards. When a source skill is deleted, the next run of this command or
 of init removes its link. On Windows use `python` instead of `python3`;
 without symlink rights junctions are used, so re-run init after moving the
 workspace.
+
+## Secrets
+
+Credentials the AI agent must use but never see (API keys, passwords,
+tokens) live in a per-user store **outside** the workspace, created by
+`fullstack-init`: `<data dir>/mythril-skills/secrets/<secrets_id>/credentials.ini`
+(macOS `~/Library/Application Support`, Linux `~/.local/share`, Windows
+`%APPDATA%`). `secrets_id` in `fullstack.json` ties it to this workspace, so
+moving the workspace keeps it.
+
+| You (in a terminal) | The agent |
+|---|---|
+| `python3 workspace.py secrets edit` — open the store in nvim / vim, with no swap, undo, or viminfo copies | `secrets list`, `secrets check <group>` — names, set or empty, lengths |
+| `python3 workspace.py secrets set <group> <KEY>` — type one value, hidden | `secrets require <group> KEY...` — adds empty keys for you to fill |
+| `python3 workspace.py secrets manage` — every workspace's store: add, change, delete, copy a value, show one for 5 s | `secrets run <group> -- <command>` — values as environment variables, output redacted |
+| | `secrets env-file <group> <repo>/<file>` — for apps that read a dotenv file; the file must be git-ignored |
+| | `secrets cat`, `check-file`, `scan --staged <repo>` — read files and check commits without showing values |
+
+One `[group]` per service or environment; `KEY` is the environment
+variable name; a dotted group inherits (`[db.dev]` starts from `[db]`):
+
+```ini
+[wechat-pay]
+# comments go on their own line
+WECHAT_VIRTUAL_APP_ID = wxXXXXXXXXXXXXXXXX
+WECHAT_VIRTUAL_OFFER_ID =
+
+[db]
+DB_USER = app
+
+[db.dev]
+DB_PASSWORD = dev-only-password
+```
+
+The usual flow: the agent needs a credential, adds empty keys with
+`require`, and tells you the group; you fill them with `edit` and say so;
+the agent checks and uses them. Never paste a value into the chat. For
+browser tests, the test reads `process.env.<KEY>` and runs under
+`secrets run`.
+
+Protection: agent commands never print a value; `.claude/settings.json`
+denies Claude Code reading the store and every file `env-file` writes (in
+every permission mode, and for shell commands when its sandbox is on);
+`AGENTS.md` gives every agent the rules. This guards against accidents, not
+against an agent set on reading the file. When the project ends, delete
+its store with `skills-secrets` (from `pip install mythril-agent-skills`).
 
 ## Work Tracking
 
@@ -1588,6 +1696,7 @@ schema——不需要先出方案，用 `fullstack-express`：
 | `readme_lang` | `en` / `zh` | 本 README 的语言 | `--lang` |
 | `express_commit_target` | 未设置 / `branch` / `trunk` | `fullstack-express` 提交到哪里：开功能分支并提 PR，或直接提交到默认分支（不提 PR）。设置后直接采用、不再询问；未设置时每次都问。`fullstack-apply` 总是开分支 | `--express-commit-target` |
 | `expose_repo_skills` | `[]` / `["api/db-migrate"]` | 要挂载到 `.agents/skills/`、作为工作区原生技能使用的仓库技能（见“技能”一节） | —（`python3 workspace.py skills`） |
+| `secrets_id` | 自动生成 | 本工作区对应哪个凭证存储（见“凭证”一节）。不要修改；复制出来的工作区会在 `secrets manage` 里提示拆分 | — |
 
 技能在开分支或提交之前会检查每个仓库的 git 状态：从远端读取真实的默认分支；
 不在默认分支上或有未提交的改动时会提醒你，stash 或切换分支之前一定先问你。
@@ -1614,6 +1723,45 @@ init 只报告，不会覆盖。
 运行的技能；改完后新开一个 agent 会话才会加载。源技能被删除后，下次运行这个命令或 init
 时会清掉失效的链接。Windows 上用 `python` 代替 `python3`；没有创建 symlink 的权限时会改用
 目录联接（junction），移动工作区后要重新运行 init。
+
+## 凭证
+
+AI agent 需要使用、但不能看到的凭证（API key、密码、token）存放在工作区**之外**的
+用户级存储里，由 `fullstack-init` 创建：`<数据目录>/mythril-skills/secrets/<secrets_id>/credentials.ini`
+（macOS 为 `~/Library/Application Support`，Linux 为 `~/.local/share`，Windows 为
+`%APPDATA%`）。`fullstack.json` 里的 `secrets_id` 把它和本工作区绑定，移动工作区后照样可用。
+
+| 你（在终端里） | agent |
+|---|---|
+| `python3 workspace.py secrets edit`——用 nvim / vim 打开存储，不留 swap、undo、viminfo 副本 | `secrets list`、`secrets check <group>`——只看名字、是否已填、长度 |
+| `python3 workspace.py secrets set <group> <KEY>`——隐藏输入一个值 | `secrets require <group> KEY...`——加上空的 key 等你来填 |
+| `python3 workspace.py secrets manage`——管理所有工作区的存储：新增、修改、删除、复制值、临时查看 5 秒 | `secrets run <group> -- <命令>`——以环境变量传值，输出脱敏 |
+| | `secrets env-file <group> <repo>/<文件>`——给读取 dotenv 文件的应用；文件必须被 git 忽略 |
+| | `secrets cat`、`check-file`、`scan --staged <repo>`——读文件、检查提交，都不显示值 |
+
+每个服务或环境一个 `[group]`；`KEY` 就是环境变量名；带点的组会继承（`[db.dev]` 以 `[db]` 为基础）：
+
+```ini
+[wechat-pay]
+# 注释单独占一行
+WECHAT_VIRTUAL_APP_ID = wxXXXXXXXXXXXXXXXX
+WECHAT_VIRTUAL_OFFER_ID =
+
+[db]
+DB_USER = app
+
+[db.dev]
+DB_PASSWORD = dev-only-password
+```
+
+通常的流程：agent 需要凭证时，用 `require` 加上空 key 并告诉你是哪个组；你用 `edit`
+填好后告诉它；agent 检查后直接使用。不要把值贴进对话。浏览器测试里，测试代码读取
+`process.env.<KEY>`，并在 `secrets run` 下运行。
+
+保护措施：agent 能用的命令从不输出值；`.claude/settings.json` 禁止 Claude Code 读取
+存储以及 `env-file` 写出的每个文件（任何权限模式下都生效；开启 sandbox 后对 shell 命令也生效）；
+`AGENTS.md` 把规则告诉每个 agent。这些措施防的是意外，防不住一个存心要读文件的 agent。
+项目结束后，用 `skills-secrets`（`pip install mythril-agent-skills` 提供）删除它的存储。
 
 ## 工作跟踪
 
@@ -2062,6 +2210,10 @@ WORKSPACE_CLI_FILES = {
     "workspace.py": "workspace_cli.py",
     ".agents/workspace-cli/workspace_core.py": "workspace_core.py",
     ".agents/workspace-cli/repo_skills.py": "repo_skills.py",
+    ".agents/workspace-cli/workspace_tui.py": "workspace_tui.py",
+    ".agents/workspace-cli/secret_store.py": "secret_store.py",
+    ".agents/workspace-cli/secrets_tui.py": "secrets_tui.py",
+    ".agents/workspace-cli/secret_guard.py": "secret_guard.py",
 }
 WORKSPACE_CLI_MARK = "Generated by fullstack-init"
 
@@ -2102,6 +2254,37 @@ def install_workspace_cli(root: Path) -> dict[str, list[str]]:
         key = "updated" if existed else "created"
         result[key].append("workspace.py (workspace command-line tool)")
     return result
+
+
+def _setup_secrets_store(
+    root: Path, secrets_id: str, lang: str, report: dict[str, list[str]]
+) -> None:
+    """Create this workspace's secrets store outside it, and guard it.
+
+    The store file is created once and never overwritten. Claude Code gets a
+    deny rule for the store directory in the workspace's own
+    `.claude/settings.json`; a copied workspace that shares its store id with
+    another live workspace is reported so the user can split them.
+    """
+    store_root = default_store_root()
+    try:
+        created = create_store(root, store_root, secrets_id, lang)
+        binding = bind(root, store_root, touch=False)
+    except OSError as exc:
+        report["review"].append(
+            f"secrets store not created in {store_root} ({exc.strerror})"
+        )
+        return
+    if created:
+        report["created"].append(
+            f"secrets store {binding.file} (outside the workspace; fill it "
+            "with `python3 workspace.py secrets edit`)"
+        )
+    report["updated"].extend(
+        line.replace("PROTECTED: ", "") for line in protect_store(root, store_root)
+    )
+    for warning in binding.warnings:
+        report["review"].append(f"secrets store: {warning}")
 
 
 def _record_merge(
@@ -2177,6 +2360,7 @@ def bootstrap_workspace(
         print(f"\n[dry-run] Docs directory: {resolved_docs_dir}")
         print(f"[dry-run] GitHub repos: {resolved_github}")
         print(f"[dry-run] Express commit target: {resolved_target or 'not set'}")
+        print(f"[dry-run] Secrets store: {default_store_root()}/<secrets_id>/")
         print("[dry-run] Skill mounts in .agents/skills/:")
         for mount in mounts:
             print(f"  - {mount.name} ({mount.origin})")
@@ -2195,7 +2379,20 @@ def bootstrap_workspace(
         config[COMMIT_TARGET_KEY] = resolved_target
     config.pop(LEGACY_COMMIT_TARGET_KEY, None)
     config.setdefault(EXPOSE_REPO_SKILLS_KEY, [])
+    secrets_id = saved_secrets_id(root)
+    # A lost `secrets_id` (fullstack.json deleted or rewritten) reconnects to
+    # the store last used at this path instead of starting an empty one.
+    reconnected = (
+        None if secrets_id else orphaned_store_for(root, default_store_root())
+    )
+    secrets_id = secrets_id or reconnected or new_workspace_id()
+    config[SECRETS_ID_KEY] = secrets_id
     save_config(root, config)
+    if reconnected:
+        report["updated"].append(
+            f"secrets store reconnected ({CONFIG_FILENAME} had no secrets_id; "
+            "the store last used here was found)"
+        )
     report["updated"].append(
         f"{CONFIG_FILENAME} (docs_dir: {resolved_docs_dir}, "
         f"github_repos: {resolved_github}, readme_lang: {readme_lang}, "
@@ -2295,6 +2492,7 @@ def bootstrap_workspace(
     report["unmounted"].extend(mount_problems + mount_report["unmounted"])
     for key, items in install_workspace_cli(root).items():
         report[key].extend(items)
+    _setup_secrets_store(root, secrets_id, readme_lang, report)
     repo_skill_index = build_repo_skill_index(
         root, repo_names, mounted_repo_skills(root, exposed)
     )

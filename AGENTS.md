@@ -27,7 +27,8 @@ mythril-agent-skills/
 │   │   ├── skills_setup.py      # Interactive installer
 │   │   ├── skills_cleanup.py    # Interactive remover
 │   │   ├── skills_check.py      # Dependency checker & configurator
-│   │   └── skills_clean_cache.py # Cache directory cleaner
+│   │   ├── skills_clean_cache.py # Cache directory cleaner
+│   │   └── skills_secrets.py    # Workspace secrets store cleaner
 │   ├── shared/                  # Canonical shared assets (see "Shared assets")
 │   └── skills/                  # Bundled skill definitions
 ├── plugins/                     # Per-skill plugin wrappers (symlinks into skills/)
@@ -62,6 +63,7 @@ Installed via `pip install mythril-agent-skills` (or `pip install -e .` for deve
 | `skills-cleanup` | `mythril_agent_skills.cli.skills_cleanup:main` | Remove installed skills per tool |
 | `skills-check <skill>...` | `mythril_agent_skills.cli.skills_check:main` | Install missing CLIs, prompt for missing tokens, verify auth |
 | `skills-clean-cache [--force\|--repos]` | `mythril_agent_skills.cli.skills_clean_cache:main` | Clean the skill cache: ephemeral temp files and/or long-lived repo clones |
+| `skills-secrets [--list\|--prune [--yes]]` | `mythril_agent_skills.cli.skills_secrets:main` | List fullstack workspace secrets stores (in use / not referenced, counts only) and delete the chosen ones, with the values `env-file` copied into workspace files. Reuses `fullstack-init/scripts/secret_store.py` |
 
 `scripts/skills-*.py` run the same commands without `pip install`. Forks sync from upstream with `python3 scripts/sync-upstream.py [--dry-run|--force]`; `.sync-upstream.json` → `exclude_skills` protects skills from being overwritten (see [docs/FORK-SYNC.md](./docs/FORK-SYNC.md)).
 
@@ -261,6 +263,8 @@ Files under the unified cache directory are **skill-managed temporary artifacts*
 
 This convention ensures `skills-clean-cache` can find and remove all skill-generated temp data in one pass.
 
+The **workspace secrets store** (`fullstack-init`, `<user data dir>/mythril-skills/secrets/`) is deliberately NOT under the cache root: it holds user-entered credentials that `skills-clean-cache` must never delete and that agents must never read. Never move it into the cache or apply the automatic-access rule above to it. It is deleted only by `skills-secrets` (or `workspace.py secrets manage`).
+
 ---
 
 ## Validation
@@ -315,7 +319,7 @@ NEVER hand-edit a bundled copy — the next sync overwrites it, and `tests/test_
 | `MERMAID-RULES.md` | `shared/mermaid/MERMAID-RULES.md` | `fullstack-apply`, `fullstack-express`, `fullstack-propose`, `fullstack-brief`, `user-journey` |
 | `graphify_check.py` | `shared/graphify/graphify_check.py` | `fullstack-init`, `fullstack-explore`, `fullstack-propose`, `fullstack-apply`, `fullstack-express`, `fullstack-brief` |
 | `compute_waves.py` | `shared/waves/compute_waves.py` | `fullstack-propose`, `fullstack-apply` |
-| `secret_guard.py` | `shared/secrets/secret_guard.py` | `confluence`, `figma`, `glm-vision-fallback`, `jenkins`, `jira`, `notion`, `trello` |
+| `secret_guard.py` | `shared/secrets/secret_guard.py` | `confluence`, `figma`, `fullstack-init`, `glm-vision-fallback`, `jenkins`, `jira`, `notion`, `trello` |
 | `secret_scan.py` | `shared/secrets/secret_scan.py` | `fullstack-brief`, `fullstack-issue-create` |
 | `repo_manager.py` | `shared/git/repo_manager.py` | `git-repo-reader`, `github-code-review-pr` |
 | `git_preflight.py` | `shared/git/git_preflight.py` | `fullstack-apply`, `fullstack-archive`, `fullstack-express`, `fullstack-issue-archive`, `fullstack-issue-create`, `fullstack-propose` |

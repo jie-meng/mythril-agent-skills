@@ -318,6 +318,9 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 | `readme_lang` | `en` / `zh` | 生成的工作区 `README.md` 用哪种语言 |
 | `express_commit_target` | 未设置 / `branch` / `trunk` | `fullstack-express` 提交到哪里。`branch`：开功能分支并提 PR；`trunk`：直接提交到各仓库的默认分支，不提 PR（适合 trunk-based 团队）。设置后只展示、直接采用，未设置时每次都问。`fullstack-apply` 总是开功能分支 |
 | `expose_repo_skills` | `[]` / `["api/db-migrate"]` | 要挂载为工作区原生技能的仓库技能；用 `./workspace.py skills` 选择（见下方“工作区技能”） |
+| `secrets_id` | 自动生成 | 本工作区对应哪个凭证存储（见下方“工作区凭证”）；移动工作区后保持不变 |
+
+*工作区凭证。* agent 需要使用、但不能看到的凭证（API key、密码、token）存放在工作区**之外**的用户级存储里，每个工作区一个：`<数据目录>/mythril-skills/secrets/<secrets_id>/credentials.ini`（macOS 为 `~/Library/Application Support`，Linux 为 `~/.local/share`，Windows 为 `%APPDATA%`）。格式是 INI：每个服务或环境一个 `[group]`，`KEY = value` 中的 KEY 就是环境变量名，带点的组会继承（`[db.dev]` 以 `[db]` 为基础）。你在终端里填写：`./workspace.py secrets edit` 用 nvim 或 vim 打开，不留 swap、undo、viminfo 副本；`set <group> <KEY>` 隐藏输入一个值；`manage` 是管理所有工作区存储的 curses 界面（新增、修改、删除、复制、临时查看 5 秒）。agent 能用的命令从不输出值：`list` / `check` 只显示名字、是否已填和长度；`require` 加上空 key 等你填；`run <group> -- <命令>` 以环境变量传值并对输出脱敏；`env-file` 给读取 dotenv 文件的应用写一个被 git 忽略的文件；`cat`、`check-file`、`scan --staged <repo>` 在不显示值的前提下读文件、检查提交。init 还会在工作区的 `.claude/settings.json` 里禁止 Claude Code 读取存储和 `env-file` 写出的文件，任何权限模式下都生效；`AGENTS.md` 的 *Workspace Secrets* 一节把规则告诉每个 agent。这些措施防的是意外，防不住存心要读文件的 agent。项目结束后用 `skills-secrets` 删除它的存储（见“CLI 命令”）。
 
 要改设置，可以直接编辑 `fullstack.json`，也可以带参数重跑 init。例如“重新运行 fullstack init，让 express 直接提交到主干”会传入 `--express-commit-target trunk`；`--github` / `--no-github` 和 `--lang` 同理。
 
@@ -425,7 +428,7 @@ pip install mythril-agent-skills
 pip install -U mythril-agent-skills
 ```
 
-安装后提供四个命令：
+安装后提供五个命令：
 
 | 命令 | 描述 |
 |---|---|
@@ -433,6 +436,7 @@ pip install -U mythril-agent-skills
 | `skills-cleanup` | 交互式卸载器 — 选择已安装的技能进行移除 |
 | `skills-check` | 依赖检查器 — 验证并配置所需的 CLI 工具和 API 密钥 |
 | `skills-clean-cache` | 缓存清理器 — 删除技能运行时产生的临时文件 |
+| `skills-secrets` | 凭证清理器 — 查看并删除 fullstack 工作区的凭证存储 |
 
 **安装技能：**
 
@@ -461,6 +465,16 @@ skills-clean-cache          # 交互式：列出缓存内容，确认后删除
 skills-clean-cache --force  # 直接删除，不询问确认
 skills-clean-cache --repos  # 交互式：选择要删除的仓库
 ```
+
+**项目结束后删除工作区凭证：**
+
+```bash
+skills-secrets               # 交互式：勾选存储，回车删除
+skills-secrets --list        # 列出所有存储：在用或无引用，只显示数量
+skills-secrets --prune       # 删除所有没有工作区引用的存储（先确认）
+```
+
+工作区的 `fullstack.json` 指向某个存储时，它就是“在用”；工作区被删除、或配置指向了别的存储后，它就是“无引用”。删除存储时，`env-file` 复制到该工作区文件里的值也会一并清除，且无法恢复；工作区若还在，下次运行 `fullstack-init` 会新建一个空存储。
 
 检查器将会：
 - 无参数运行时启动交互式 UI 让你选择技能

@@ -26,3 +26,17 @@ def _setup_skill_paths() -> None:
         scripts_dir = skill_dir / "scripts"
         if scripts_dir.is_dir():
             _add_scripts_to_path(skill_dir.name)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_secrets_store(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Keep fullstack-init's per-user secrets store out of the real home.
+
+    `bootstrap_workspace` creates a store under the user data directory;
+    `MYTHRIL_SECRETS_HOME` points it at a fresh temporary directory instead.
+    """
+    monkeypatch.setenv(
+        "MYTHRIL_SECRETS_HOME", str(tmp_path_factory.mktemp("secrets-home"))
+    )
