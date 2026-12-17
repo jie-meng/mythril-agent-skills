@@ -211,7 +211,6 @@ def specs() -> list[SyncSpec]:
         "confluence",
         "figma",
         "fullstack-init",
-        "glm-vision-fallback",
         "jenkins",
         "jira",
         "notion",

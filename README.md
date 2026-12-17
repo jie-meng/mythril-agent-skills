@@ -165,13 +165,6 @@ Use Glean CLI (`glean`) for enterprise knowledge search, AI chat, and full API o
 - **Try:** glean search "vacation policy"
 - **Deps:** `glean` CLI
 
-**[GLM Vision Fallback](./mythril_agent_skills/skills/glm-vision-fallback/)**
-
-Vision fallback for AI models that cannot process images — analyze screenshots and images via the free GLM-4.6V-Flash API (strong OCR / text extraction). Strictly a last-resort: use only when the main model fails to see an image.
-
-- **Try:** 当前模型不支持图片输入（附截图）
-- **Deps:** `ZAI_API_KEY` / `GLM_API_KEY`
-
 </details>
 
 <details>
@@ -534,7 +527,6 @@ You can use `/plugin discover` to interactively find and install plugins:
 | `jenkins` | Jenkins REST API integration — build trigger/wait, status, stages, console, stop |
 | `figma` | Extract Figma design specs |
 | `glean` | Glean CLI for enterprise knowledge search and AI chat |
-| `glm-vision-fallback` | Vision fallback for models that cannot see images — GLM-4.6V-Flash OCR / image analysis |
 | `excel` | Read, write, search, and manipulate Excel workbooks (.xlsx) |
 | `pdf` | Read, extract, and manipulate PDF files |
 | `word` | Read, extract, and inspect Word documents (.docx) |
@@ -837,7 +829,6 @@ mythril-agent-skills/
 │       ├── jenkins/             # Jenkins REST API build/stage/console ops
 │       ├── figma/               # Design extraction from Figma
 │       ├── glean/               # Glean CLI enterprise knowledge search & AI chat
-│       ├── glm-vision-fallback/ # GLM vision fallback for non-vision models
 │       ├── excel/               # Excel workbook operations via openpyxl
 │       ├── pdf/                 # PDF reading, extraction, and manipulation
 │       ├── word/                # Word (.docx) reading and extraction

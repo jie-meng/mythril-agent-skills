@@ -210,7 +210,7 @@ Skills appear in multiple listings: the README "Available Skills" table, the `sk
 | 2 | **Code Review** | Code review workflows (local and remote) | code-review-staged, branch-diff-review, github-code-review-pr |
 | 3 | **Testing** | Black-box GUI testing of web apps in a real browser | web-tester |
 | 4 | **Git & GitHub** | Git operations and GitHub platform integration | git-repo-reader, gh-operations, github-pr-create |
-| 5 | **API Integrations** | Third-party API clients requiring credentials | jira, confluence, notion, trello, jenkins, figma, glean, glm-vision-fallback |
+| 5 | **API Integrations** | Third-party API clients requiring credentials | jira, confluence, notion, trello, jenkins, figma, glean |
 | 6 | **Data Processing** | Python-based file processing tools | excel, pdf, word, md-to-pdf, qrcode |
 | 7 | **Media Processing** | Standalone CLI tools for media files | imagemagick, ffmpeg |
 | 8 | **Device Automation** | Reading connected phone, tablet, or simulator screens | android-screen-reader, ios-screen-reader |
@@ -319,7 +319,7 @@ NEVER hand-edit a bundled copy — the next sync overwrites it, and `tests/test_
 | `MERMAID-RULES.md` | `shared/mermaid/MERMAID-RULES.md` | `fullstack-apply`, `fullstack-express`, `fullstack-propose`, `fullstack-brief`, `user-journey` |
 | `graphify_check.py` | `shared/graphify/graphify_check.py` | `fullstack-init`, `fullstack-explore`, `fullstack-propose`, `fullstack-apply`, `fullstack-express`, `fullstack-brief` |
 | `compute_waves.py` | `shared/waves/compute_waves.py` | `fullstack-propose`, `fullstack-apply` |
-| `secret_guard.py` | `shared/secrets/secret_guard.py` | `confluence`, `figma`, `fullstack-init`, `glm-vision-fallback`, `jenkins`, `jira`, `notion`, `trello` |
+| `secret_guard.py` | `shared/secrets/secret_guard.py` | `confluence`, `figma`, `fullstack-init`, `jenkins`, `jira`, `notion`, `trello` |
 | `secret_scan.py` | `shared/secrets/secret_scan.py` | `fullstack-brief`, `fullstack-issue-create` |
 | `repo_manager.py` | `shared/git/repo_manager.py` | `git-repo-reader`, `github-code-review-pr` |
 | `git_preflight.py` | `shared/git/git_preflight.py` | `fullstack-apply`, `fullstack-archive`, `fullstack-express`, `fullstack-issue-archive`, `fullstack-issue-create`, `fullstack-propose` |

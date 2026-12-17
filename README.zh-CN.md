@@ -165,13 +165,6 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 - **示例：** glean search "请假政策"
 - **依赖：** `glean` CLI
 
-**[GLM 视觉回退](./mythril_agent_skills/skills/glm-vision-fallback/)**
-
-不支持图片输入的 AI 模型的视觉回退方案 —— 通过免费的 GLM-4.6V-Flash API 分析截图和图片（OCR / 文字提取能力强）。严格作为最后手段：仅在主模型无法识图时使用。
-
-- **示例：** 当前模型不支持图片输入（附截图）
-- **依赖：** `ZAI_API_KEY` / `GLM_API_KEY`
-
 </details>
 
 <details>
@@ -534,7 +527,6 @@ skills-secrets --prune       # 删除所有没有工作区引用的存储（先�
 | `jenkins` | Jenkins REST API 集成 — 触发/等待构建、状态、stage 进度、console 日志、中止 |
 | `figma` | 提取 Figma 设计规格 |
 | `glean` | Glean CLI 企业知识搜索与 AI 对话 |
-| `glm-vision-fallback` | 模型无法识图时的视觉兜底——通过 GLM-4.6V-Flash 做 OCR / 图片分析 |
 | `excel` | 读取、写入、搜索和操作 Excel 工作簿（.xlsx） |
 | `pdf` | 读取、提取和操作 PDF 文件 |
 | `word` | 读取、提取和查看 Word 文档（.docx） |
@@ -804,7 +796,6 @@ mythril-agent-skills/
 │       ├── jenkins/             # Jenkins REST API 构建/stage/console 操作
 │       ├── figma/               # 从 Figma 提取设计规格
 │       ├── glean/               # Glean CLI 企业知识搜索与 AI 对话
-│       ├── glm-vision-fallback/ # 非视觉模型的 GLM 识图兜底
 │       ├── excel/               # 通过 openpyxl 操作 Excel 工作簿
 │       ├── pdf/                 # PDF 读取、提取和操作
 │       ├── word/                # Word（.docx）读取与提取

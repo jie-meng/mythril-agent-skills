@@ -10,7 +10,7 @@
     {
       "name": "all-skills",
       "source": "./mythril_agent_skills",
-      "description": "All-in-one bundle: code review, web testing, Git/GitHub, Jira, Confluence, Trello, Notion, Jenkins, Figma, Glean, Excel, PDF, Word, Markdown-to-PDF, QR code encode/decode, ImageMagick, FFmpeg, Android screen reading, GLM vision fallback, blog writer, story point estimation, image reference, user-journey map drafter, skill creator, and fullstack workspace tools",
+      "description": "All-in-one bundle: code review, web testing, Git/GitHub, Jira, Confluence, Trello, Notion, Jenkins, Figma, Glean, Excel, PDF, Word, Markdown-to-PDF, QR code encode/decode, ImageMagick, FFmpeg, Android screen reading, blog writer, story point estimation, image reference, user-journey map drafter, skill creator, and fullstack workspace tools",
       "version": "0.3.5",
       "author": {
         "name": "Jie Meng"
@@ -34,7 +34,6 @@
         "word",
         "md-to-pdf",
         "qrcode",
-        "glm-vision-fallback",
         "imagemagick",
         "ffmpeg",
         "android",
@@ -330,24 +329,6 @@
         "xlsx",
         "spreadsheet",
         "openpyxl"
-      ],
-      "strict": false
-    },
-    {
-      "name": "glm-vision-fallback",
-      "source": "./plugins/glm-vision-fallback",
-      "description": "Vision fallback for models that cannot see images — analyze screenshots via the free GLM-4.6V-Flash API (OCR / text extraction)",
-      "version": "0.3.5",
-      "author": {
-        "name": "Jie Meng"
-      },
-      "license": "Apache-2.0",
-      "category": "productivity",
-      "tags": [
-        "vision",
-        "ocr",
-        "image",
-        "glm"
       ],
       "strict": false
     },
