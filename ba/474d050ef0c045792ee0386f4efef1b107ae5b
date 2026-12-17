@@ -1,0 +1,37 @@
+pyproject.toml
+  s_7468134c9a4318::t_709808d9d7a72a 41
+mythril_agent_skills/cli/skills_secrets.py
+  s_7468134c9a4318::t_879e7bd441e12a 78-80
+  s_7468134c9a4318::t_e2af2e5b1c504d 86-89,91
+  s_7468134c9a4318::t_d0ff47f38ac496 1-58,63-77,81-85,90,102-105,109,111-123,131-195,199-297
+  s_7468134c9a4318::t_22e1c5a8c99012 59-62,92-101,106-108,110,124-130,196-198
+scripts/skills-secrets.py
+  s_7468134c9a4318::t_d0ff47f38ac496 1-12
+tests/test_skills_secrets.py
+  s_7468134c9a4318::t_22e1c5a8c99012 66,68-74
+  s_7468134c9a4318::t_27800b1ac8753c 1-65,67,75-128
+README.zh-CN.md
+  s_7468134c9a4318::t_7c59aeabddcfd1 431,439,469-477
+  s_7468134c9a4318::t_54d4df88f65c9b 478
+AGENTS.md
+  s_7468134c9a4318::t_7c59aeabddcfd1 30-31,66
+README.md
+  s_7468134c9a4318::t_7c59aeabddcfd1 431,439,469-477
+  s_7468134c9a4318::t_94949942481ccd 478
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ba474d050ef0c045792ee0386f4efef1b107ae5b",
+  "prompts": {},
+  "sessions": {
+    "s_7468134c9a4318": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c0583e7e-0050-4a35-9568-b15c929c9523",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
