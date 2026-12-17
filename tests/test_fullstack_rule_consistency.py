@@ -269,6 +269,22 @@ class TestReviewSplit:
         assert "reviewed on its own" not in text
         assert "committed on its own" not in text
 
+    def test_split_slices_production_modules_only(self):
+        apply = " ".join(_read("fullstack-apply/SKILL.md").split())
+        assert "review_size.py" in apply
+        assert "never give docs, manifests, or \"compliance\" a reviewer" in apply
+        assert "phases are reviewed together, not one by one." in apply
+        reviewer = " ".join(_read("fullstack-init/agents/code-reviewer.md").split())
+        assert "no reviewer owns docs alone" in reviewer
+        loop = " ".join(_read("fullstack-apply/references/developer-loop.md").split())
+        assert "review_size.py" in loop
+
+    def test_repo_docs_carry_no_progress(self):
+        apply = " ".join(_read("fullstack-apply/SKILL.md").split())
+        assert "never this work item's progress" in apply
+        reviewer = " ".join(_read("fullstack-init/agents/code-reviewer.md").split())
+        assert "phase or task status — that belongs in `progress.md`" in reviewer
+
     def test_no_progress_entry_before_the_review(self):
         text = " ".join(_read("fullstack-apply/references/developer-loop.md").split())
         assert "gets no `progress.md` entry of its own" in text

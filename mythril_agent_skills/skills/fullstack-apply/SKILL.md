@@ -300,8 +300,13 @@ one — inside the repo:
    criterion names — never a mock of it. Porting existing logic → a
    differential check (original vs port on the same generated inputs),
    kept as a test or re-runnable script.
-7. No long-running dev servers or listening ports.
-8. Stage everything (`git add .`). Result: changed files (repo-relative),
+7. Repo docs (README, `docs/`, architecture notes) that describe what you
+   changed are updated in the same change. They describe the design as it
+   now stands, never this work item's progress ("Phase 1 done", "T12
+   landed"): that lives in `progress.md`, and in a repo doc every later
+   phase has to rewrite it.
+8. No long-running dev servers or listening ports.
+9. Stage everything (`git add .`). Result: changed files (repo-relative),
    test result (`tests: passed | failed | unknown (no run command
    documented) | none`), any drift from a frozen contract, a commit message
    in the repo's convention.
@@ -334,26 +339,49 @@ For each wave:
 Each repo — or each phase of a large repo slice — gets a fresh
 **developer** subagent, the repos of a wave in parallel; fix rounds go to
 a fresh developer. Phases only stage: the repo is reviewed and committed
-after its last one. You write only the tracking documents, commits, and
-PRs.
+after its last one, except where "Reviews and commits" below says
+otherwise. You write only the tracking documents, commits, and PRs.
 
 ### Reviews and commits (any size)
 
 **One review per repo**, once everything it has to do is staged — at any
-risk, and however many phases the plan marks high-risk. Only a repo whose
-whole change passes about 800 changed production lines (`git diff --cached
---stat`; before the last phase, judge from what is staged and the tasks
-left) is too large for one review. Then:
+risk, and however many phases the plan marks high-risk. Size it first:
 
-- **A high-risk phase that later phases build on** — it builds a frozen
-  contract, migrates persisted data, or changes auth or security — is
-  reviewed and committed before them. Consecutive high-risk phases share
-  one review.
-- **The rest, when it is still over that size**, is split by module among
-  2–4 fresh reviewers in parallel, because one reviewer reads about the
-  same amount however large the diff is. Each brief names the files it owns
-  and lists the rest, so a call that crosses the split is still followed.
-  Record their output as **one** round; the strictest verdict counts.
+```bash
+python3 SKILL_PATH/scripts/review_size.py <repo>
+```
+
+It counts changed **production** lines — moves detected, tests, docs, and
+lock files left out (`git diff --stat` counts a moved file twice and a test
+like code) — and prints `REVIEWERS`, `OVER_CAP`, and the production lines
+per `MODULE`.
+
+- **`REVIEWERS=1`** (up to about 800 production lines) → one reviewer.
+- **`REVIEWERS=2` or `3`** → split by module among that many fresh
+  reviewers in parallel, because one reviewer reads about the same amount
+  however large the diff is. Slice production modules only, from the
+  `MODULE` lines; each module's tests and the repo docs describing it go to
+  its reviewer. **Never give docs, manifests, or "compliance" a reviewer
+  of their own**: in one measured refactor that slice took 28% of the
+  review tokens and found almost only docs that had not caught up with the
+  code, which "Before each review" below exists to prevent. Each brief
+  names the files it owns and lists the rest, so a call that crosses the
+  split is still followed. Record their output as **one** round; the
+  strictest verdict counts.
+- **Phases are reviewed together, not one by one.** Each review round
+  costs its reviewers plus a fix round, so ten small rounds cost far more
+  than three large ones; a phase never gets its own review just because it
+  finished. Two exceptions, both reviewed and committed at the phase
+  boundary before work continues:
+  - **A high-risk phase that later phases build on** — it builds a frozen
+    contract, migrates persisted data, or changes auth or security — in a
+    repo whose whole change passes about 800 changed production lines (before the
+    last phase, judge from what is staged and the tasks left).
+    Consecutive high-risk phases share one review.
+  - **`OVER_CAP=true`** — more than three reviewers' worth (about 9000
+    production lines) is staged. Run `review_size.py` after each phase of
+    a large repo slice; when the next phase would cross the cap, review
+    and commit what is staged first.
 
 **Before each review — the documents catch up with the diff.** With the
 repo's change staged:
@@ -366,6 +394,9 @@ Add a Code Map row (path, symbols, what changed) for every `UNMAPPED:`
 line and re-run until `STATUS=PASS`. A diff that moved a responsibility,
 changed a call order, added or removed a component, or altered a contract
 has made `analysis.md` false: rewrite that section and its diagram now.
+The same goes for the repo's own docs: a section describing a module this
+diff changed is brought up to it now, and phase or task status found
+there moves to `progress.md` (implementer checklist, item 7).
 The reviewer then spends its attention on behavior, not on missing rows.
 
 If the host cannot load `code-reviewer`, use any fresh-context read-only

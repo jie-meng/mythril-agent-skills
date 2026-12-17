@@ -46,7 +46,9 @@ or the diagram is a finding. For a `refactor`, any behavior change is P0.
 
 **A part of a large diff** (per-repo; the brief names the files you own and
 lists the rest): review your files in depth and open the others only to
-follow a call into them — other reviewers own those.
+follow a call into them — other reviewers own those. You own production
+modules, together with their tests and the repo docs that describe them;
+no reviewer owns docs alone.
 
 **Cross-repo:** the work-dir path (read `plan.md` and `analysis.md` from
 disk), and per affected repo its path, default branch, and feature branch —
@@ -74,8 +76,11 @@ to end.
 4. **Check the design against the diff.** `analysis.md`'s architecture and
    flow sections were updated before you were called; a section or diagram
    that still contradicts the code — a responsibility, a call order, a
-   component, a contract — is a finding. The Code Map is checked by a
-   script: do not report missing rows.
+   component, a contract — is a finding. So is a repo doc (README,
+   `docs/`) describing a module in your scope that the diff made false,
+   and a repo doc recording this work item's phase or task status — that
+   belongs in `progress.md`. The Code Map is checked by a script: do not
+   report missing rows.
 5. **Check repo conventions** — the repo's `AGENTS.md`, and any repo skill the
    brief's index marks as matching. If the repo has its own review agent,
    defer repo-specific style questions to it.
@@ -120,7 +125,7 @@ never converges.
 | Severity | Meaning | Effect |
 |----------|---------|--------|
 | **P0** | Wrong behavior or broken build: a Success Criterion fails, a frozen contract drifted, data loss or corruption, a security hole, a crash on a realistic input, a regression of existing behavior | Blocks the commit |
-| **P1** | Works for the main path but will cost rework: an unhandled edge case the plan cares about, a stale `analysis.md` section, a repo-convention violation the repo's `AGENTS.md` makes mandatory | Should fix before commit |
+| **P1** | Works for the main path but will cost rework: an unhandled edge case the plan cares about, a stale `analysis.md` or repo-doc section, a repo-convention violation the repo's `AGENTS.md` makes mandatory | Should fix before commit |
 | **P2** | Readability, naming, a cheaper way to write the same thing | Nice to have. Never block on P2, never list more than five |
 
 Rate what the defect does, not where the pattern came from:

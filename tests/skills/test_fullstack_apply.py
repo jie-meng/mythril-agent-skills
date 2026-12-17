@@ -6,6 +6,7 @@ Covers pure/deterministic functions from:
 - mermaid_lint.py — Mermaid 10.2.3 compatibility lint (canonical
   source at mythril_agent_skills/shared/mermaid/mermaid_lint.py;
   byte-identical bundled copy at fullstack-apply/scripts/mermaid_lint.py)
+- review_size.py — staged-diff sizing and reviewer count
 """
 
 from __future__ import annotations
@@ -1325,4 +1326,186 @@ def _make_work_dir(
     )
     return work_dir
 
+
+class TestClassify:
+    """Tests for review_size.classify."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from review_size import classify
+        self.func = classify
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "src/app/App.cpp",
+            "custom/custom_main/custom_main.mk",
+            "CMakeLists.txt",
+            "requirements.txt",
+            "src/latest.c",
+            "src/Manifest.java",
+            "docs/conf.py",
+        ],
+    )
+    def test_production(self, path: str):
+        assert self.func(path) == "production"
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "tests/host/test_power.cpp",
+            "src/__tests__/app.ts",
+            "src/app.test.ts",
+            "pkg/server_test.go",
+            "app/src/LoginTest.kt",
+            "Sources/FooTests.swift",
+            "test_helpers.py",
+            "web/button.spec.tsx",
+        ],
+    )
+    def test_tests(self, path: str):
+        assert self.func(path) == "test"
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "docs/architecture.md",
+            "README.md",
+            "AGENTS.md",
+            "docs/notes.txt",
+            "custom/src/ble/NOTES.rst",
+        ],
+    )
+    def test_docs(self, path: str):
+        assert self.func(path) == "docs"
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "package-lock.json",
+            "dependencies.lock",
+            "go.sum",
+            "web/__snapshots__/app.ts.snap",
+            "static/app.min.js",
+        ],
+    )
+    def test_generated(self, path: str):
+        assert self.func(path) == "generated"
+
+
+class TestParseNumstatZ:
+    """Tests for review_size.parse_numstat_z."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from review_size import parse_numstat_z
+        self.func = parse_numstat_z
+
+    def test_plain_entries(self):
+        raw = "10\t2\tsrc/a.c\0" + "0\t5\tsrc/b.c\0"
+        assert self.func(raw) == [
+            (10, 2, "src/a.c", False),
+            (0, 5, "src/b.c", False),
+        ]
+
+    def test_rename_takes_new_path(self):
+        raw = "0\t0\t\0old/a.c\0new/a.c\0" + "3\t1\tsrc/c.c\0"
+        assert self.func(raw) == [
+            (0, 0, "new/a.c", True),
+            (3, 1, "src/c.c", False),
+        ]
+
+    def test_binary_counts_zero(self):
+        assert self.func("-\t-\timg/logo.png\0") == [
+            (0, 0, "img/logo.png", False)
+        ]
+
+    def test_path_with_tab_and_spaces(self):
+        raw = "1\t1\tdir name/a\tb.c\0"
+        assert self.func(raw) == [(1, 1, "dir name/a\tb.c", False)]
+
+    def test_empty(self):
+        assert self.func("") == []
+
+
+class TestReviewersFor:
+    """Tests for review_size.reviewers_for."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from review_size import reviewers_for
+        self.func = reviewers_for
+
+    @pytest.mark.parametrize(
+        ("lines", "expected"),
+        [
+            (0, (0, False)),
+            (1, (1, False)),
+            (800, (1, False)),
+            (801, (2, False)),
+            (6000, (2, False)),
+            (6001, (3, False)),
+            (9000, (3, False)),
+            (9001, (3, True)),
+            (50000, (3, True)),
+        ],
+    )
+    def test_thresholds(self, lines: int, expected: tuple[int, bool]):
+        assert self.func(lines) == expected
+
+
+class TestSummarize:
+    """Tests for review_size.summarize."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from review_size import summarize
+        self.func = summarize
+
+    def test_only_production_sizes_the_review(self):
+        entries = [
+            (500, 100, "custom/src/ble/Ble.cpp", False),
+            (300, 0, "custom/src/device/Key.cpp", False),
+            (2000, 0, "tests/host/test_ble.cpp", False),
+            (900, 50, "docs/architecture.md", False),
+            (4000, 0, "package-lock.json", False),
+        ]
+        result, modules = self.func(entries)
+        assert result["PRODUCTION_LINES"] == "900"
+        assert result["TEST_LINES"] == "2000"
+        assert result["DOCS_LINES"] == "950"
+        assert result["GENERATED_LINES"] == "4000"
+        assert result["REVIEWERS"] == "2"
+        assert result["OVER_CAP"] == "false"
+        assert modules == [("custom/src/ble", 600), ("custom/src/device", 300)]
+
+    def test_pure_rename_counts_zero(self):
+        entries = [
+            (0, 0, "custom/src/util/json.cpp", True),
+            (4, 2, "custom/src/util/bytes.cpp", True),
+        ]
+        result, modules = self.func(entries)
+        assert result["RENAMED_FILES"] == "2"
+        assert result["PURE_RENAMES"] == "1"
+        assert result["PRODUCTION_LINES"] == "6"
+        assert result["REVIEWERS"] == "1"
+        assert modules == [("custom/src/util", 6)]
+
+    def test_docs_only_change_still_gets_one_review(self):
+        result, modules = self.func([(30, 2, "docs/architecture.md", False)])
+        assert result["PRODUCTION_LINES"] == "0"
+        assert result["REVIEWERS"] == "1"
+        assert modules == []
+
+    def test_empty_diff(self):
+        result, _ = self.func([])
+        assert result["REVIEWERS"] == "0"
+
+    def test_depth_and_root_files(self):
+        entries = [
+            (10, 0, "main.c", False),
+            (20, 0, "a/b/c/d.c", False),
+        ]
+        _, modules = self.func(entries, depth=2)
+        assert modules == [("a/b", 20), (".", 10)]
 

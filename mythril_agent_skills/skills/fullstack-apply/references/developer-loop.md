@@ -36,7 +36,8 @@ about 2M. Therefore:
   agent in the repo at a time. Each is a fresh subagent; the next phase's
   brief carries the previous phase's returned summary and file list,
   never its transcript. Each phase validates and stages; nothing is
-  reviewed or committed until the last one is done (4d).
+  reviewed or committed until the last one is done, unless `SKILL.md`
+  "Reviews and commits" calls for a review at a phase boundary (4d).
 - **Fix rounds go to a fresh developer**, never to the agent that wrote
   the code (no resume / SendMessage of a finished implementation run).
   The fix brief is: the findings verbatim, the repo path and branch, the
@@ -68,12 +69,17 @@ unknown` / `tests: none` → flag it in the review brief and in the repo's
 gets no `progress.md` entry of its own: the one written when its review
 closes (`SKILL.md` 4e) covers it.
 
-**4d. Review the repo, not each phase.** When its last phase is staged,
-bring the documents up to the diff (`SKILL.md`, "Before each review"), then
-dispatch a fresh code-reviewer (repos of a wave in parallel), mode per-repo,
-with the slices the developers got, their summaries and test results, and
-the work-dir path; it runs `git diff --cached` itself. `SKILL.md` "One
-review per repo" says what changes in a repo too large for one review.
+**4d. Review the repo, not each phase.** After each phase of a large repo
+slice, run `review_size.py` on the repo: the next phase starts unless
+`SKILL.md` "Reviews and commits" calls for a review at this boundary (a
+high-risk phase others build on, or `OVER_CAP`). When the last phase is
+staged — or such a boundary is reached — bring the documents up to the
+diff (`SKILL.md`, "Before each review"), then dispatch `REVIEWERS` fresh
+code-reviewers (repos of a wave in parallel), mode per-repo, with the
+slices the developers got, their summaries and test results, and the
+work-dir path; each runs `git diff --cached` itself. Split among several
+reviewers, each brief owns production modules only, as `SKILL.md`
+describes.
 
 Re-reviews use the round 2+ brief in `SKILL.md`: one reviewer, on what the
 fixes changed.

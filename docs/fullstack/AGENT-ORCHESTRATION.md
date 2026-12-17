@@ -463,6 +463,26 @@ Existing work items continue to work with the new orchestration model.
 
 ## Changelog
 
+### 2026-12-17 — v1.9: reviews sized on production code, no docs-only reviewer
+
+Measured on one large firmware refactor (34 code reviewers over 11 review
+rounds): a fixed docs/manifest/compliance slice took 28% of the review
+tokens and found almost only repo docs that had not caught up with the
+code, and the orchestrator reviewed after every task, even at 1.2k lines.
+
+- `review_size.py` sizes a staged diff on production lines (moves detected;
+  tests, docs, lock files left out) and prints the reviewer count (1 up to
+  about 800 lines, 2 up to about 6000, 3 beyond) and the lines per module
+- A split review slices production modules only; each module's tests and
+  the repo docs describing it go to its reviewer, and no reviewer owns
+  docs alone
+- Phases are reviewed together; a boundary gets its own review only for a
+  high-risk phase others build on, or when `OVER_CAP` (about 9000 lines)
+  would be crossed
+- Repo docs describe the design as it stands; phase and task status stays
+  in `progress.md`. The orchestrator brings repo docs up to the diff before
+  each review, and a reviewer treats a stale one as P1
+
 ### 2026-12-16 — v1.8: fixes from a day of real use
 
 - A reviewer may not lower a severity because the existing code has the same
