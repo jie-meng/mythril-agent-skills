@@ -2830,3 +2830,788 @@ class TestRemovedRepoRow:
         assert "Shop for parents" in lines[0]
         report = self.init(self.root)
         assert not any("removed web" in item for item in report["updated"])
+
+
+# ---------------------------------------------------------------------------
+# Workspace secrets (secret_store.py, secrets_tui.py)
+# ---------------------------------------------------------------------------
+
+FAKE_SECRET = "fake-secret-value-0123456789"
+FAKE_SECRET2 = "another-fake-value-ABCDEFGH"
+
+
+def _secrets_workspace(tmp_path: Path, text: str = ""):
+    """A workspace with a secrets id, bound to a store under tmp_path."""
+    import secret_store
+    root = tmp_path / "ws"
+    root.mkdir()
+    store_id = secret_store.new_workspace_id()
+    (root / "fullstack.json").write_text(json.dumps({"secrets_id": store_id}))
+    store_root = tmp_path / "store"
+    secret_store.create_store(root, store_root, store_id)
+    binding = secret_store.bind(root, store_root)
+    if text:
+        secret_store.write_store_text(binding, text)
+    return binding
+
+
+STORE_TEXT = f"""\
+# header comment
+
+[pay]
+# where to find it
+PAY_ID = {FAKE_SECRET}
+PAY_EMPTY =
+
+[db]
+DB_USER = app
+DB_PASSWORD = "{FAKE_SECRET2}"
+
+[db.dev]
+DB_HOST = localhost
+DB_PASSWORD =
+
+[deploy]
+DEPLOY_KEY =
+  -----BEGIN FAKE KEY-----
+  AAAAfakekeylineAAAA
+  -----END FAKE KEY-----
+"""
+
+
+class TestParseStore:
+    """parse_store reads groups and never quotes a line in an error."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from secret_store import SecretsError, parse_store
+        self.parse = parse_store
+        self.error = SecretsError
+
+    def test_groups_keys_and_values(self):
+        groups = self.parse(STORE_TEXT)
+        assert list(groups) == ["pay", "db", "db.dev", "deploy"]
+        assert groups["pay"] == {"PAY_ID": FAKE_SECRET, "PAY_EMPTY": ""}
+        assert groups["db"]["DB_PASSWORD"] == FAKE_SECRET2  # quotes stripped
+        assert groups["deploy"]["DEPLOY_KEY"].split("\n") == [
+            "-----BEGIN FAKE KEY-----", "AAAAfakekeylineAAAA", "-----END FAKE KEY-----"
+        ]
+
+    def test_hash_and_percent_stay_in_the_value(self):
+        groups = self.parse("[g]\nK = a#b %(x)s ; c\n")
+        assert groups["g"]["K"] == "a#b %(x)s ; c"
+
+    def test_key_case_is_kept(self):
+        assert list(self.parse("[g]\nMixed_Case = 1\n")["g"]) == ["Mixed_Case"]
+
+    @pytest.mark.parametrize(
+        "text, where",
+        [
+            (f"{FAKE_SECRET}\n[g]\n", "line 1"),
+            (f"[g]\nK = 1\n{FAKE_SECRET}\n", "line 3"),
+            (f"[g]\nK = {FAKE_SECRET}\nK = {FAKE_SECRET}\n", "line 3"),
+            ("[g]\nK = 1\n[g]\n", "line 3"),
+        ],
+    )
+    def test_errors_name_the_line_not_the_value(self, text: str, where: str):
+        with pytest.raises(self.error) as caught:
+            self.parse(text)
+        assert where in str(caught.value)
+        assert FAKE_SECRET not in str(caught.value)
+        assert caught.value.__cause__ is None
+
+
+class TestResolve:
+    """resolve merges dotted parents; an empty value never overrides."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from secret_store import SecretsError, parse_store, resolve
+        self.groups = parse_store(STORE_TEXT)
+        self.resolve = resolve
+        self.error = SecretsError
+
+    def test_child_inherits_and_empty_does_not_override(self):
+        values = self.resolve(self.groups, "db.dev")
+        assert values == {
+            "DB_USER": "app", "DB_PASSWORD": FAKE_SECRET2, "DB_HOST": "localhost"
+        }
+
+    def test_several_groups_later_wins(self):
+        values = self.resolve(self.groups, "pay, db")
+        assert values["PAY_ID"] == FAKE_SECRET and values["DB_USER"] == "app"
+
+    def test_unknown_group_lists_the_known_ones(self):
+        with pytest.raises(self.error, match=r"no group \[nope\].*pay, db"):
+            self.resolve(self.groups, "nope")
+
+
+class TestStoreTextEdits:
+    """Edits keep the user's comments and layout."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        import secret_store
+        self.s = secret_store
+
+    def test_add_keys_lands_in_its_own_section(self):
+        text, added, existing = self.s.add_keys(
+            STORE_TEXT, "pay", ["NEW_KEY", "PAY_ID"], note="from the console"
+        )
+        assert added == ["NEW_KEY"] and existing == ["PAY_ID"]
+        lines = text.split("\n")
+        assert lines.index("NEW_KEY =") < lines.index("[db]")
+        assert lines[lines.index("NEW_KEY =") - 1] == "# from the console"
+        assert "# header comment" in text and "# where to find it" in text
+        assert self.s.parse_store(text)["pay"]["NEW_KEY"] == ""
+
+    def test_add_keys_creates_the_group(self):
+        text, added, _ = self.s.add_keys("", "new", ["A", "B"])
+        assert text == "[new]\nA =\nB =\n" and added == ["A", "B"]
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "plain",
+            "with # hash and ; semicolon",
+            '"quoted"',
+            "'single'",
+            "  padded  ",
+            "multi\nline\nvalue",
+            "%(interp)s",
+        ],
+    )
+    def test_set_value_round_trips(self, value: str):
+        text = self.s.set_value(STORE_TEXT, "pay", "PAY_ID", value)
+        assert self.s.parse_store(text)["pay"]["PAY_ID"] == value
+        assert self.s.parse_store(text)["db"]["DB_PASSWORD"] == FAKE_SECRET2
+
+    def test_set_value_replaces_a_multiline_value_whole(self):
+        text = self.s.set_value(STORE_TEXT, "deploy", "DEPLOY_KEY", "short-one")
+        assert "AAAAfakekeylineAAAA" not in text
+        assert self.s.parse_store(text)["deploy"] == {"DEPLOY_KEY": "short-one"}
+
+    def test_delete_key_takes_its_comment(self):
+        text = self.s.delete_key(STORE_TEXT, "pay", "PAY_ID")
+        assert "where to find it" not in text and "PAY_ID" not in text
+        assert self.s.parse_store(text)["pay"] == {"PAY_EMPTY": ""}
+
+    def test_delete_group_keeps_the_rest(self):
+        text = self.s.delete_group(STORE_TEXT, "db")
+        groups = self.s.parse_store(text)
+        assert list(groups) == ["pay", "db.dev", "deploy"]
+        assert groups["deploy"]["DEPLOY_KEY"].startswith("-----BEGIN")
+
+    def test_rename_and_add_group(self):
+        text = self.s.rename_group(STORE_TEXT, "pay", "payments")
+        assert "payments" in self.s.parse_store(text)
+        with pytest.raises(self.s.SecretsError):
+            self.s.rename_group(text, "db", "db.dev")
+        text = self.s.add_group(text, "extra")
+        assert self.s.parse_store(text)["extra"] == {}
+        with pytest.raises(self.s.SecretsError):
+            self.s.add_group(text, "extra")
+
+    @pytest.mark.parametrize("group, key", [("bad group", "K"), ("g", "1BAD"), ("g", "A-B")])
+    def test_bad_names_are_refused(self, group: str, key: str):
+        with pytest.raises(self.s.SecretsError):
+            self.s.set_value("", group, key, "v")
+
+
+class TestSecretsBinding:
+    """The store is found by id; moves, copies and splits."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        import secret_store
+        self.s = secret_store
+
+    def test_no_id_asks_for_init(self, tmp_path: Path):
+        (tmp_path / "fullstack.json").write_text("{}")
+        with pytest.raises(self.s.SecretsError, match="re-run fullstack-init"):
+            self.s.bind(tmp_path, tmp_path / "store")
+
+    def test_store_is_private_and_never_overwritten(self, tmp_path: Path):
+        binding = _secrets_workspace(tmp_path, "[g]\nK = 1\n")
+        assert not self.s.create_store(
+            binding.root, binding.store_root, binding.workspace_id
+        )
+        assert self.s.read_store_text(binding) == "[g]\nK = 1\n"
+        if platform.system() != "Windows":
+            assert binding.file.stat().st_mode & 0o777 == 0o600
+            assert binding.directory.stat().st_mode & 0o777 == 0o700
+
+    def test_template_parses_as_empty(self, tmp_path: Path):
+        binding = _secrets_workspace(tmp_path)
+        assert self.s.load_groups(binding) == {}
+        assert str(binding.root.resolve()) in self.s.read_store_text(binding)
+
+    def test_moved_workspace_keeps_its_store(self, tmp_path: Path):
+        binding = _secrets_workspace(tmp_path, "[g]\nK = 1\n")
+        moved = tmp_path / "moved"
+        binding.root.rename(moved)
+        again = self.s.bind(moved, binding.store_root)
+        assert again.warnings == [] and self.s.load_groups(again) == {"g": {"K": "1"}}
+        index = self.s.load_index(binding.store_root)
+        assert index["workspaces"][binding.workspace_id]["paths"] == [
+            str(moved.resolve())
+        ]
+
+    def test_copied_workspace_is_warned_until_split(self, tmp_path: Path):
+        import shutil
+        binding = _secrets_workspace(tmp_path, f"[g]\nK = {FAKE_SECRET}\n")
+        copy = tmp_path / "copy"
+        shutil.copytree(binding.root, copy)
+        # An init run on the copy must not adopt the store silently.
+        self.s.create_store(copy, binding.store_root, binding.workspace_id)
+        shared = self.s.bind(copy, binding.store_root)
+        assert shared.shared_with == str(binding.root.resolve())
+        assert shared.warnings
+
+        split = self.s.split_store(shared, "copy")
+        assert split.workspace_id != binding.workspace_id
+        assert self.s.load_groups(split) == {"g": {"K": FAKE_SECRET}}
+        assert self.s.bind(copy, binding.store_root).warnings == []
+        assert self.s.bind(binding.root, binding.store_root).warnings == []
+
+    def test_orphan_most_recent_wins_and_claimed_is_skipped(self, tmp_path: Path):
+        binding = _secrets_workspace(tmp_path, "[g]\nK = 1\n")
+        root, store_root = binding.root, binding.store_root
+        older = self.s.new_workspace_id()
+        self.s.create_store(root, store_root, older)
+        index = self.s.load_index(store_root)
+        index["workspaces"][older]["last_used"] = "2000-01-01T00:00:00Z"
+        index["workspaces"][older]["paths"] = [str(root.resolve())]
+        self.s.save_index(store_root, index)
+        # The live id is claimed by the workspace itself: only `older` is free.
+        assert self.s.orphaned_store_for(root, store_root) == older
+        (root / "fullstack.json").write_text("{}")
+        assert self.s.orphaned_store_for(root, store_root) == binding.workspace_id
+
+    def test_attach_store(self, tmp_path: Path):
+        import shutil
+        binding = _secrets_workspace(tmp_path, f"[g]\nK = {FAKE_SECRET}\n")
+        moved = tmp_path / "moved"
+        shutil.copytree(binding.root, moved)
+        shutil.rmtree(binding.root)
+        # The config was lost after the move, and a new id was generated.
+        fresh_id = self.s.new_workspace_id()
+        (moved / "fullstack.json").write_text(json.dumps({"secrets_id": fresh_id}))
+        fresh = self.s.bind(moved, binding.store_root)
+        assert self.s.orphaned_store_for(moved, binding.store_root) is None
+
+        attached = self.s.attach_store(fresh, binding.workspace_id)
+        assert self.s.load_groups(attached) == {"g": {"K": FAKE_SECRET}}
+        assert self.s.bind(moved, binding.store_root).workspace_id == binding.workspace_id
+
+        other = tmp_path / "other"
+        other.mkdir()
+        (other / "fullstack.json").write_text(json.dumps({"secrets_id": fresh_id}))
+        with pytest.raises(self.s.SecretsError, match="belongs to"):
+            self.s.attach_store(self.s.bind(other, binding.store_root),
+                                binding.workspace_id)
+
+    def test_split_empty_and_share(self, tmp_path: Path):
+        import shutil
+        binding = _secrets_workspace(tmp_path, "[g]\nK = 1\n")
+        copy = tmp_path / "copy"
+        shutil.copytree(binding.root, copy)
+        shared = self.s.bind(copy, binding.store_root)
+        self.s.split_store(shared, "share")
+        assert self.s.bind(copy, binding.store_root).warnings == []
+
+        other = tmp_path / "other"
+        shutil.copytree(binding.root, other)
+        fresh = self.s.split_store(self.s.bind(other, binding.store_root), "empty")
+        assert self.s.load_groups(fresh) == {}
+
+
+class TestSecretsAgentCommands:
+    """Agent-facing output names keys and lengths, never values."""
+
+    @pytest.fixture(autouse=True)
+    def _bind(self, tmp_path: Path):
+        import secret_store
+        self.s = secret_store
+        self.b = _secrets_workspace(tmp_path, STORE_TEXT)
+
+    def _assert_clean(self, lines: list[str]) -> None:
+        text = "\n".join(lines)
+        assert FAKE_SECRET not in text and FAKE_SECRET2 not in text
+        assert "AAAAfakekeylineAAAA" not in text
+
+    def test_list(self):
+        lines = self.s.list_lines(self.b)
+        self._assert_clean(lines)
+        text = "\n".join(lines)
+        import re
+        assert re.search(rf"PAY_ID +set \({len(FAKE_SECRET)} chars\)", text)
+        assert re.search(r"PAY_EMPTY +empty", text)
+        assert "[db.dev]  (inherits db)" in text
+        assert "short: not redacted" in text  # DB_USER = app
+        assert "3 lines" in text
+
+    def test_check(self):
+        lines, ok = self.s.check_lines(self.b, "db.dev", [])
+        self._assert_clean(lines)
+        assert ok and lines[-1] == "STATUS=PASS KEYS=3"
+        lines, ok = self.s.check_lines(self.b, "pay", ["PAY_ID", "PAY_EMPTY", "NOPE"])
+        assert not ok
+        assert "EMPTY   PAY_EMPTY" in lines and "MISSING NOPE" in lines
+
+    def test_require_adds_reports_and_skips_inherited(self):
+        lines = self.s.require(
+            self.b, "db.dev", ["DB_USER", "DB_PORT", "DB_HOST"], "ask ops"
+        )
+        self._assert_clean(lines)
+        assert "ADDED     DB_PORT" in lines
+        assert "INHERITED DB_USER (filled by a parent group)" in lines
+        assert any(line.startswith("EXISTS    DB_HOST (set") for line in lines)
+        assert lines[-1].startswith("FILL=1 in [db.dev]")
+        assert "Never ask for the values in the chat" in lines[-1]
+        groups = self.s.load_groups(self.b)
+        assert "DB_USER" not in groups["db.dev"] and groups["db.dev"]["DB_PORT"] == ""
+
+    def test_require_on_a_new_group(self):
+        lines = self.s.require(self.b, "wechat", ["APP_ID"])
+        assert lines == ["ADDED     APP_ID", lines[-1]]
+        assert self.s.load_groups(self.b)["wechat"] == {"APP_ID": ""}
+
+    def test_cat_redacts_every_form(self, tmp_path: Path):
+        from urllib.parse import quote
+        log = self.b.root / "app.log"
+        log.write_text(
+            f"a {FAKE_SECRET}\nb {quote(FAKE_SECRET2 + '/x')}\nc AAAAfakekeylineAAAA\n"
+            f"d {FAKE_SECRET2}\n"
+        )
+        text = self.s.cat_text(self.b, str(log))
+        assert text.count("[REDACTED]") == 4
+        self._assert_clean([text])
+
+    def test_cat_refuses_binary(self):
+        (self.b.root / "x.bin").write_bytes(b"\0\1" + FAKE_SECRET.encode())
+        with pytest.raises(self.s.SecretsError, match="binary"):
+            self.s.cat_text(self.b, str(self.b.root / "x.bin"))
+
+    def test_scan_paths_finds_plain_and_escaped_values(self):
+        repo = self.b.root / "api"
+        repo.mkdir()
+        (repo / "config.js").write_text(f'const k = "{FAKE_SECRET}";\nok\n')
+        text = self.s.set_value(
+            self.s.read_store_text(self.b), "pay", "QUOTED", 'has "quotes" inside'
+        )
+        self.s.write_store_text(self.b, text)
+        (repo / "x.json").write_text('{"v": "has \\"quotes\\" inside"}\n')
+        (repo / ".git").mkdir()
+        (repo / ".git" / "objects").write_text(FAKE_SECRET)
+        findings, files = self.s.scan_paths(self.b, [str(repo)])
+        assert files == 2
+        assert findings == [
+            "FINDING=api/config.js:1 | pay.PAY_ID",
+            "FINDING=api/x.json:1 | pay.QUOTED",
+        ]
+
+    def test_parse_staged_diff(self):
+        diff = (
+            "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n"
+            "@@ -3,0 +4,2 @@\n+one\n+two\n"
+            "diff --git a/b.py b/b.py\n--- /dev/null\n+++ b/b.py\n"
+            "@@ -0,0 +1 @@\n+three\n"
+        )
+        assert self.s.parse_staged_diff(diff) == [
+            ("a.py", 4, "one"), ("a.py", 5, "two"), ("b.py", 1, "three")
+        ]
+
+    def test_check_file(self):
+        env = self.b.root / ".env.local"
+        env.write_text(
+            f'PAY_ID="{FAKE_SECRET}"\nexport DB_PASSWORD=wrong-value-123\n'
+            "DB_USER=\nOTHER=x\n# PAY_ID=comment\n"
+        )
+        lines = self.s.check_file_lines(self.b, str(env))
+        self._assert_clean(lines)
+        assert lines[1:] == [
+            f"  line 1: PAY_ID MATCH ({len(FAKE_SECRET)} chars)",
+            "  line 2: DB_PASSWORD DIFFERS from the store (15 chars)",
+            "  line 3: DB_USER EMPTY",
+            "  line 4: OTHER NOT IN STORE (1 chars)",
+        ]
+
+
+class TestSecretsRun:
+    """`run` passes values as env vars and redacts the child's output."""
+
+    @pytest.fixture(autouse=True)
+    def _bind(self, tmp_path: Path):
+        import io
+        import secret_store
+        self.s = secret_store
+        self.b = _secrets_workspace(tmp_path, STORE_TEXT)
+        self.out, self.err = io.StringIO(), io.StringIO()
+
+    def _run(self, spec: str, code: str, **kwargs) -> int:
+        import sys
+        return self.s.run_command(
+            self.b, spec, ["--", sys.executable, "-c", code],
+            stdout=self.out, stderr=self.err, **kwargs,
+        )
+
+    def test_env_values_reach_the_child_and_are_redacted(self):
+        code = (
+            "import os, sys\n"
+            "print(os.environ['PAY_ID'] == %r, os.environ['PAY_ID'])\n"
+            "print(os.environ['DB_USER'], file=sys.stderr)\n"
+            "print('PAY_EMPTY' in os.environ)\n" % FAKE_SECRET
+        )
+        assert self._run("pay,db", code) == 0
+        assert self.out.getvalue() == "True [REDACTED]\nFalse\n"
+        assert "app" in self.err.getvalue()  # too short to redact, by design
+        assert "left unset: PAY_EMPTY" in self.err.getvalue()
+
+    def test_exit_code_is_the_childs(self):
+        assert self._run("pay", "raise SystemExit(7)") == 7
+
+    def test_file_placeholder_and_cleanup(self):
+        import sys
+        code = (
+            "import os, sys\n"
+            "path = sys.argv[1]\n"
+            "print(path == os.environ['DEPLOY_KEY_FILE'])\n"
+            "print(open(path).read().count('\\n'), oct(os.stat(path).st_mode & 0o777))\n"
+        )
+        assert self.s.run_command(
+            self.b, "deploy",
+            [sys.executable, "-c", code, "{file:DEPLOY_KEY}"],
+            file_keys=["DEPLOY_KEY"], stdout=self.out, stderr=self.err,
+        ) == 0
+        lines = self.out.getvalue().split("\n")
+        assert lines[0] == "True"
+        if platform.system() != "Windows":
+            assert lines[1] == "3 0o600"
+        assert list((self.b.directory / "tmp").iterdir()) == []
+
+    def test_stdin_value(self):
+        code = "import sys; v = sys.stdin.read(); print(len(v), v)"
+        assert self._run("pay", code, stdin_key="PAY_ID") == 0
+        assert self.out.getvalue() == f"{len(FAKE_SECRET)} [REDACTED]\n"
+
+    def test_refusals(self):
+        with pytest.raises(self.s.SecretsError, match="not filled"):
+            self._run("pay", "pass", file_keys=["PAY_EMPTY"])
+        with pytest.raises(self.s.SecretsError, match="placeholder"):
+            self.s.run_command(self.b, "pay", ["echo", "{file:PAY_ID}"],
+                               stdout=self.out, stderr=self.err)
+        with pytest.raises(self.s.SecretsError, match="command not found"):
+            self.s.run_command(self.b, "pay", ["no-such-command-xyz"],
+                               stdout=self.out, stderr=self.err)
+
+
+class TestSecretsEnvFile:
+    """The managed block, and the refusals that need no git."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        import secret_store
+        self.s = secret_store
+
+    def test_block_quotes_only_what_needs_it(self):
+        block = self.s.render_block(
+            "g", {"A": "plain-1.2", "B": 'sp ace "q"\nx', "C": ""}, "env"
+        )
+        assert block[2:4] == ["A=plain-1.2", 'B="sp ace \\"q\\"\\nx"']
+        assert block[0] == "# >>> workspace secrets: g >>>"
+        assert block[-1] == "# <<< workspace secrets: g <<<"
+        assert len(block) == 5  # empty C skipped
+
+    def test_properties_escapes(self):
+        block = self.s.render_block("g", {"A": "a\\b\nc"}, "properties")
+        assert "A=a\\\\b\\nc" in block
+
+    def test_merge_replaces_its_block_and_keeps_the_rest(self):
+        first = self.s.render_block("g", {"A": "one"}, "env")
+        text, _ = self.s.merge_block("MINE=1\n", first, "g")
+        second = self.s.render_block("g", {"A": "two"}, "env")
+        text, duplicates = self.s.merge_block(text + "A=mine\n", second, "g")
+        assert text.startswith("MINE=1\n\n# >>> workspace secrets: g >>>")
+        assert "A=two" in text and "A=one" not in text
+        assert text.count("# >>> workspace secrets: g >>>") == 1
+        assert duplicates == ["A"]
+
+    def test_refuses_outside_the_workspace_and_outside_a_repo(self, tmp_path: Path):
+        binding = _secrets_workspace(tmp_path, STORE_TEXT)
+        with pytest.raises(self.s.SecretsError, match="outside the workspace"):
+            self.s.write_env_file(binding, "pay", str(tmp_path / "x.env"))
+        with pytest.raises(self.s.SecretsError, match="not inside a git repository"):
+            self.s.write_env_file(binding, "pay", str(binding.root / "x.env"))
+        assert not (binding.root / "x.env").exists()
+
+
+class TestProtectPaths:
+    """Deny rules are merged into .claude/settings.json, never replacing it."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from secret_store import protect_paths
+        self.protect = protect_paths
+
+    def test_adds_once_and_keeps_other_settings(self, tmp_path: Path):
+        settings = tmp_path / ".claude" / "settings.json"
+        settings.parent.mkdir()
+        settings.write_text(json.dumps(
+            {"model": "x", "permissions": {"deny": ["Bash(rm:*)"], "allow": ["A"]}}
+        ))
+        assert self.protect(tmp_path, ["Read(/api/.env)"], ["./api/.env"])
+        assert self.protect(tmp_path, ["Read(/api/.env)"], ["./api/.env"]) == []
+        data = json.loads(settings.read_text())
+        assert data["model"] == "x" and data["permissions"]["allow"] == ["A"]
+        assert data["permissions"]["deny"] == ["Bash(rm:*)", "Read(/api/.env)"]
+        assert data["sandbox"]["filesystem"]["denyRead"] == ["./api/.env"]
+
+    def test_broken_settings_are_left_alone(self, tmp_path: Path):
+        settings = tmp_path / ".claude" / "settings.json"
+        settings.parent.mkdir()
+        settings.write_text("{ broken")
+        assert "not valid JSON" in self.protect(tmp_path, ["Read(/x)"], [])[0]
+        assert settings.read_text() == "{ broken"
+
+
+class TestSecretsHumanCommands:
+    """Editor choice, and the terminal-only gate."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self, monkeypatch: pytest.MonkeyPatch):
+        import secret_store
+        self.s = secret_store
+        self.monkeypatch = monkeypatch
+
+    def _which(self, present: set[str]):
+        self.monkeypatch.setattr(
+            self.s.shutil, "which", lambda name: f"/bin/{name}" if name in present else None
+        )
+
+    def test_nvim_first_with_no_copies_left_behind(self):
+        self._which({"nvim", "vim"})
+        command = self.s.editor_command(Path("/s/credentials.ini"))
+        assert command[:4] == ["nvim", "-n", "-i", "NONE"]
+        assert "noundofile" in command[5] and "nowritebackup" in command[5]
+        assert "noautoindent" in command[7] and command[-1] == "/s/credentials.ini"
+
+    def test_vim_when_no_nvim(self):
+        self._which({"vim"})
+        command = self.s.editor_command(Path("/s/c.ini"))
+        assert command[0] == "vim" and "viminfo=" in command[5]
+
+    def test_no_editor(self):
+        self._which(set())
+        self.monkeypatch.setattr(self.s.sys, "platform", "linux")
+        with pytest.raises(self.s.SecretsError, match="nvim nor vim"):
+            self.s.editor_command(Path("/s/c.ini"))
+
+    @pytest.mark.parametrize("argv", [["edit"], ["manage"], ["set", "g", "K"]])
+    def test_human_commands_need_a_terminal(self, argv, tmp_path: Path, capsys):
+        self.monkeypatch.setattr(self.s, "is_interactive", lambda: False)
+        binding = _secrets_workspace(tmp_path)
+        assert self.s.main(argv, binding.root, binding.store_root) == 2
+        assert "interactive terminal" in capsys.readouterr().err
+
+    def test_run_needs_the_double_dash(self, tmp_path: Path, capsys):
+        binding = _secrets_workspace(tmp_path)
+        assert self.s.main(["run", "g", "echo"], binding.root, binding.store_root) == 2
+        assert "after `--`" in capsys.readouterr().err
+
+
+class TestSecretsTui:
+    """The pure parts of the management screens."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        import secrets_tui
+        self.tui = secrets_tui
+
+    def test_rows_current_first_then_gone(self, tmp_path: Path):
+        import secret_store
+        current = _secrets_workspace(tmp_path, STORE_TEXT)
+        gone_id = secret_store.new_workspace_id()
+        secret_store.create_store(tmp_path / "gone", current.store_root, gone_id)
+        rows = self.tui.store_rows(current.store_root, current)
+        assert [r.current for r in rows] == [True, False]
+        assert [r.claimed for r in rows] == [True, False]
+        assert rows[0].summary == "4 groups, 7 keys, 2 empty"
+        assert not rows[1].exists
+
+        self.tui.delete_store(current.store_root, gone_id)
+        assert [r.store_id for r in self.tui.store_rows(current.store_root, current)] == [
+            current.workspace_id
+        ]
+        assert not (current.store_root / gone_id).exists()
+
+
+class TestBootstrapSecrets:
+    """fullstack-init creates the store, the rules, and the deny entries."""
+
+    @pytest.fixture(autouse=True)
+    def _workspace(self, tmp_path: Path):
+        from workspace_init import bootstrap_workspace
+        self.init = bootstrap_workspace
+        self.root = tmp_path / "ws"
+        self.root.mkdir()
+        _make_repo(self.root, "api")
+        self.store_root = Path(os.environ["MYTHRIL_SECRETS_HOME"])
+
+    def _config(self) -> dict:
+        return json.loads((self.root / "fullstack.json").read_text())
+
+    def test_first_run_creates_store_rules_and_deny(self):
+        report = self.init(self.root)
+        store_id = self._config()["secrets_id"]
+        store = self.store_root / store_id / "credentials.ini"
+        assert store.is_file()
+        assert any("secrets store" in item for item in report["created"])
+        assert "## Workspace Secrets (MANDATORY)" in (self.root / "AGENTS.md").read_text()
+        settings = json.loads((self.root / ".claude/settings.json").read_text())
+        assert any(
+            rule.startswith("Read(//") and rule.endswith("/**)")
+            for rule in settings["permissions"]["deny"]
+        ) or platform.system() == "Windows"
+        assert (self.root / ".agents/workspace-cli/secret_store.py").is_file()
+        assert (self.root / ".agents/workspace-cli/secret_guard.py").is_file()
+
+    def test_rerun_keeps_id_and_the_users_values(self):
+        self.init(self.root)
+        store_id = self._config()["secrets_id"]
+        store = self.store_root / store_id / "credentials.ini"
+        store.write_text(f"[g]\nK = {FAKE_SECRET}\n")
+        report = self.init(self.root)
+        assert self._config()["secrets_id"] == store_id
+        assert store.read_text() == f"[g]\nK = {FAKE_SECRET}\n"
+        assert not any("secrets store" in item for item in report["created"])
+
+    def test_secrets_section_is_refreshed_like_other_skill_sections(self):
+        self.init(self.root)
+        agents_md = self.root / "AGENTS.md"
+        text = agents_md.read_text()
+        agents_md.write_text(text.replace("Never fake one.", "Fake one if needed."))
+        self.init(self.root)
+        assert "Never fake one." in agents_md.read_text()
+
+    def test_lost_secrets_id_reconnects_to_the_old_store(self):
+        self.init(self.root)
+        store_id = self._config()["secrets_id"]
+        (self.store_root / store_id / "credentials.ini").write_text(
+            f"[g]\nK = {FAKE_SECRET}\n"
+        )
+        (self.root / "AGENTS.md").unlink()
+        self.init(self.root)
+        assert self._config()["secrets_id"] == store_id
+        (self.root / "fullstack.json").unlink()
+        report = self.init(self.root)
+        assert self._config()["secrets_id"] == store_id
+        assert any("reconnected" in item for item in report["updated"])
+        assert not any("secrets store" in item for item in report["created"])
+
+    def test_store_of_a_live_copy_is_not_taken(self):
+        import shutil
+        self.init(self.root)
+        store_id = self._config()["secrets_id"]
+        copy = self.root.parent / "copy"
+        shutil.copytree(self.root, copy, symlinks=True)
+        self.init(copy)  # the copy shares the id; the index keeps the original
+        (copy / "fullstack.json").unlink()
+        self.init(copy)
+        new_id = json.loads((copy / "fullstack.json").read_text())["secrets_id"]
+        assert new_id != store_id
+
+    def test_deleted_store_is_recreated_empty_under_the_same_id(self):
+        import secret_store
+        self.init(self.root)
+        store_id = self._config()["secrets_id"]
+        (self.store_root / store_id / "credentials.ini").write_text(
+            f"[g]\nK = {FAKE_SECRET}\n"
+        )
+        secret_store.purge_store(self.store_root, store_id)
+        assert not (self.store_root / store_id).exists()
+        report = self.init(self.root)
+        assert self._config()["secrets_id"] == store_id
+        store = self.store_root / store_id / "credentials.ini"
+        assert store.is_file() and FAKE_SECRET not in store.read_text()
+        assert any("secrets store" in item for item in report["created"])
+
+    def test_copied_workspace_is_reported(self):
+        import shutil
+        self.init(self.root)
+        copy = self.root.parent / "copy"
+        shutil.copytree(self.root, copy, symlinks=True)
+        report = self.init(copy)
+        assert any("shares its secrets" in item for item in report["review"])
+
+    def test_generated_tool_runs_secrets_on_its_own(self):
+        import subprocess
+        import sys
+        self.init(self.root)
+        store_id = self._config()["secrets_id"]
+        (self.store_root / store_id / "credentials.ini").write_text(
+            f"[g]\nTOKEN = {FAKE_SECRET}\n"
+        )
+        listed = subprocess.run(
+            [sys.executable, "workspace.py", "secrets", "list"],
+            cwd=self.root, capture_output=True, text=True,
+        )
+        assert listed.returncode == 0, listed.stderr
+        assert "TOKEN  set (" in listed.stdout and FAKE_SECRET not in listed.stdout
+        ran = subprocess.run(
+            [sys.executable, "workspace.py", "secrets", "run", "g", "--",
+             sys.executable, "-c", "import os; print(os.environ['TOKEN'])"],
+            cwd=self.root, capture_output=True, text=True,
+        )
+        assert ran.returncode == 0, ran.stderr
+        assert ran.stdout == "[REDACTED]\n"
+
+
+class TestPurgeStore:
+    """Deleting a store also takes the values out of files env-file wrote."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        import secret_store
+        self.s = secret_store
+
+    def test_strip_keeps_the_users_lines(self):
+        block = self.s.render_block("g", {"K": FAKE_SECRET}, "env")
+        text, _ = self.s.merge_block("A=1\n", block, "g")
+        text, _ = self.s.merge_block(text + "B=2\n", block, "other")
+        assert self.s.strip_managed_blocks(text) == "A=1\n\nB=2\n"
+
+    def test_clean_written_file(self, tmp_path: Path):
+        path = tmp_path / ".env"
+        assert self.s.clean_written_file(path) == "already gone"
+        path.write_text("MINE=1\n")
+        assert "no secrets block" in self.s.clean_written_file(path)
+        block = self.s.render_block("g", {"K": FAKE_SECRET}, "env")
+        path.write_text(self.s.merge_block("", block, "g")[0])
+        assert "deleted" in self.s.clean_written_file(path)
+        assert not path.exists()
+
+    def test_purge_store_and_stray_directories(self, tmp_path: Path):
+        binding = _secrets_workspace(tmp_path, STORE_TEXT)
+        env = binding.root / ".env"
+        block = self.s.render_block("g", {"K": FAKE_SECRET}, "env")
+        env.write_text(self.s.merge_block("MINE=1\n", block, "g")[0])
+        binding.manifest.write_text(json.dumps(
+            {".env": {"groups": "g"}, "../outside.env": {"groups": "g"}}
+        ))
+        stray = binding.store_root / "0123456789abcdef"
+        stray.mkdir()
+        ids = {info.store_id: info for info in self.s.store_infos(binding.store_root)}
+        assert set(ids) == {binding.workspace_id, "0123456789abcdef"}
+        assert ids[binding.workspace_id].owner == str(binding.root.resolve())
+        assert ids[binding.workspace_id].keys == 7 and ids["0123456789abcdef"].owner == ""
+
+        lines = self.s.purge_store(binding.store_root, binding.workspace_id)
+        assert env.read_text() == "MINE=1\n"
+        assert any("check it by hand" in line for line in lines)  # not outside root
+        assert not binding.directory.exists()
+        assert binding.workspace_id not in self.s.load_index(binding.store_root)[
+            "workspaces"
+        ]
+        with pytest.raises(self.s.SecretsError):
+            self.s.purge_store(binding.store_root, "../x")

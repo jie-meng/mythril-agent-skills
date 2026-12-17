@@ -3,8 +3,9 @@ name: fullstack-init
 description: >
   Initializes or updates a multi-repo fullstack workspace: discovers repos,
   generates AGENTS.md, creates the docs directory and workspace agents, and
-  mounts team skills from the docs repo so they load from the workspace root.
-  Run it first in a new workspace, or again after repos are added or removed.
+  mounts team skills from the docs repo so they load from the workspace root,
+  and creates the workspace's secrets store outside it (credentials agents use
+  through `workspace.py secrets` without reading). Run it first in a new workspace, or again after repos are added or removed.
   Triggers: "fullstack init", "fullstack setup", "全栈初始化", "初始化全栈工作区", "全栈
   init".
 license: Apache-2.0
@@ -26,7 +27,7 @@ it generates now.
 
 | Unit | How it is refreshed |
 |------|---------------------|
-| `AGENTS.md` H2 sections | Three-way per section. Skill-owned sections (*Docs-Code Lockstep*, *Documentation Diagrams*) always take the template; the retired *Directory Structure* section is removed |
+| `AGENTS.md` H2 sections | Three-way per section. Skill-owned sections (*Docs-Code Lockstep*, *Workspace Secrets*, *Documentation Diagrams*) always take the template; the retired *Directory Structure* section is removed |
 | *Workspace Conventions* bullets | Three-way per bullet; shipped bullets (*Repo Skills* with its skill index, *Team Skills*, *Knowledge Graph*) always take the template; a bullet the template dropped is removed only if you never edited it; your own bullets are never touched |
 | *Repositories* table | Row by row: rows follow the current repo set, an untouched row refreshes its detected role / stack / description, an edited row keeps your cells, notes around the table stay. The row of a repo that is gone is removed; the report names it and quotes a row you had edited |
 | `.agents/agents/*.md` | Three-way per file |
@@ -35,6 +36,8 @@ it generates now.
 | Skill symlinks in `.agents/skills/` | Synced to the docs repo's team skills plus `expose_repo_skills` — see *Workspace Skills*. Only links this script made are touched |
 | `workspace.py`, `.agents/workspace-cli/` | The workspace command-line tool: replaced on every run, not for editing. A `workspace.py` of the user's own is left alone and reported |
 | `fullstack.json`, `<docs-dir>/` content, `scripts/`, real directories in `.agents/skills/` | Never overwritten; directories created if missing |
+| Secrets store (outside the workspace) and `secrets_id` in `fullstack.json` | Created once, never overwritten — see *Workspace Secrets* |
+| `.claude/settings.json` | Deny rules for the secrets store added when missing; every other key kept |
 
 Three-way outcomes, as the report prints them:
 
@@ -145,6 +148,63 @@ same name inside the docs repo, or inside a repo and recorded in
 
 A team skill added to the docs repo after the last run is mounted by the
 next run — tell the user to re-run init after pulling one.
+
+## Workspace Secrets
+
+Credentials an agent must use but never see go into a per-user store
+**outside** the workspace, one per workspace:
+`<data dir>/mythril-skills/secrets/<secrets_id>/credentials.ini` (macOS
+`~/Library/Application Support`, Linux `${XDG_DATA_HOME:-~/.local/share}`,
+Windows `%APPDATA%`; `MYTHRIL_SECRETS_HOME` replaces the `.../secrets`
+path). It is not the skill cache: `skills-clean-cache` must never delete it,
+and agents may not read it.
+
+What init does:
+
+- Saves a `secrets_id` in `fullstack.json` (kept on re-runs, so a moved
+  workspace keeps its store) and creates the store with a commented example
+  (format: INI, one `[group]` per service or environment, `KEY = value`,
+  dotted groups inherit) — never overwritten.
+- Adds `Read(//<store>/**)` to `permissions.deny` and the store to
+  `sandbox.filesystem.denyRead` in the workspace's `.claude/settings.json`.
+  Deny rules hold in every permission mode; the sandbox rule matters only
+  when the user turns the sandbox on.
+- Writes the *Workspace Secrets (MANDATORY)* section of `AGENTS.md`, the
+  rules for every agent, and installs `secret_store.py`, `secrets_tui.py`,
+  and `secret_guard.py` into `.agents/workspace-cli/` for
+  `python3 workspace.py secrets`.
+- A workspace whose `secrets_id` was lost (`fullstack.json` deleted or
+  rewritten) is reconnected to the store last used at its path that no live
+  workspace claims, reported as `secrets store reconnected`; only when there
+  is none does it get a new, empty store. A workspace that was also moved
+  cannot be matched by path: in `secrets manage`, the user selects the old
+  store (marked "no workspace uses it") and presses `a` to attach it.
+- A store deleted with `skills-secrets` (the global cleaner for finished
+  projects: it lists stores as in use or not referenced and deletes the
+  chosen ones, with the values `env-file` copied into workspace files) is
+  recreated empty by the next init under the same `secrets_id`; the deleted
+  values are gone for good.
+- A copied workspace whose `secrets_id` is live at another path is reported
+  under `Review once`: the two share one store until the user runs
+  `python3 workspace.py secrets manage`, which offers share / copy / empty.
+
+`workspace.py secrets` commands — agent-safe ones never print a value;
+`manage`, `set`, and `edit` refuse to run without a terminal:
+
+| Who | Command | Does |
+|---|---|---|
+| Agent | `list`, `check GROUP[,GROUP] [KEY...]` | Names, set / empty, lengths; `check` exits 1 when a key is empty |
+| Agent | `require GROUP KEY... [--note TEXT]` | Adds empty keys for the user to fill; prints what to ask for |
+| Agent | `run GROUP[,GROUP] [--file KEY] [--stdin KEY] -- CMD` | Values as env vars (`{file:KEY}` → private temp file, deleted after); child output redacted |
+| Agent | `env-file GROUP[,GROUP] PATH` | Writes a managed block into a git-ignored dotenv / `.properties` file, records it, and adds its deny rule |
+| Agent | `cat PATH`, `check-file PATH`, `scan PATH... \| --staged REPO` | Read with values redacted; compare keys; find stored values (exit 1) |
+| User | `edit` | nvim, else vim (no swap, viminfo / shada, backup, or undo file); validated after saving |
+| User | `set GROUP KEY` | Hidden prompt for one value |
+| User | `manage` | curses: stores by workspace path → groups → keys; add, rename, delete, copy to clipboard, show a value for 5 seconds |
+
+After a first run, tell the user in one line where the store is and that
+`python3 workspace.py secrets edit` opens it. Never open, read, or print the
+store yourself — not to "check the template", not after the user edits it.
 
 ## Docs Directory — Independent Git Repo
 
@@ -330,10 +390,11 @@ project-workspace/
 ├── AGENTS.md                     # Refreshed three-way on re-runs
 ├── README.md                     # Refreshed three-way (language saved)
 ├── workspace.py                  # Workspace command-line tool (`skills`)
-├── fullstack.json                # docs_dir, github_repos, readme_lang, express_commit_target, expose_repo_skills
+├── fullstack.json                # docs_dir, github_repos, readme_lang, express_commit_target, expose_repo_skills, secrets_id
 ├── .opencode/
 │   └── agents -> ../.agents/agents/   # OpenCode subagent symlink
 ├── .claude/
+│   ├── settings.json             # Deny rules for the secrets store (merged, never replaced)
 │   ├── agents -> ../.agents/agents/   # Claude Code subagent symlink
 │   └── skills -> ../.agents/skills/   # Claude Code skill symlink
 ├── .cursor/
@@ -343,7 +404,7 @@ project-workspace/
 ├── .agents/
 │   ├── .fullstack-init-baseline.json  # What the last run generated (three-way base)
 │   ├── .fullstack-init-skill-links.json  # Repo-skill links the script made
-│   ├── workspace-cli/            # Modules of workspace.py
+│   ├── workspace-cli/            # Modules of workspace.py (skills, secrets)
 │   ├── init-pending/             # Templates awaiting a by-hand merge (if any)
 │   ├── agents/                   # Refreshed three-way
 │   │   ├── planner.md            # + YAML frontmatter for subagent tools

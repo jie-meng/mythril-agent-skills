@@ -3,6 +3,8 @@
 
 Usage (from any directory):
     ./workspace.py skills     Choose which repo skills load natively
+    ./workspace.py secrets    Credentials agents use without reading them
+                              (`./workspace.py secrets --help`)
 
 On Windows: `python workspace.py skills`.
 
@@ -14,8 +16,9 @@ the skills of the repo you pick. Saving updates `expose_repo_skills` in
 `fullstack.json`, the links in the workspace's `.agents/skills/`, and the
 "mounted" marks in `AGENTS.md` together.
 
-To add a command: write a `cmd_<name>(root)` function that returns an exit
-code and register it in `COMMANDS`.
+To add a command: write a `cmd_<name>(root, args)` function that returns an
+exit code and register it in `COMMANDS`; `args` are the words after the
+command name.
 """
 
 # The modules below are found at run time (see `MODULES`), which an editor
@@ -30,7 +33,6 @@ import locale
 import os
 import re
 import sys
-import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,6 +42,14 @@ MODULES = HERE / ".agents" / "workspace-cli"
 # Inside the skill itself the modules sit beside this file.
 sys.path.insert(0, str(MODULES if MODULES.is_dir() else HERE))
 from repo_skills import parse_frontmatter  # noqa: E402
+from workspace_tui import (  # noqa: E402
+    BACK_KEYS,
+    ENTER_KEYS,
+    fit,
+)
+from workspace_tui import draw as _draw  # noqa: E402
+from workspace_tui import move as _move  # noqa: E402
+from workspace_tui import read_key as _read_key  # noqa: E402
 from workspace_core import (  # noqa: E402
     CONFIG_FILENAME,
     DEFAULT_DOCS_DIR,
@@ -243,77 +253,6 @@ def apply_selection(root: Path, repo: str, chosen: set[str]) -> dict[str, list[s
 # Terminal UI
 # ---------------------------------------------------------------------------
 
-def fit(text: str, width: int) -> str:
-    """Cut `text` to `width` terminal cells; CJK characters take two."""
-    def cells(part: str) -> int:
-        return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in part)
-
-    if cells(text) <= width:
-        return text
-    while text and cells(text) > width - 1:
-        text = text[:-1]
-    return text + "…" if width > 0 else ""
-
-
-def _draw(stdscr, title: str, hint: str, rows: list[str], cursor: int, status: str):
-    """Draw one screen, scrolled so the cursor row is visible."""
-    import curses
-
-    def put(y: int, text: str, attr: int = 0) -> None:
-        try:
-            stdscr.addstr(y, 0, fit(text, width - 1), attr)
-        except curses.error:
-            pass  # the window shrank while drawing
-
-    height, width = stdscr.getmaxyx()
-    visible = max(1, height - 5)
-    top = max(0, min(cursor - visible // 2, len(rows) - visible))
-    stdscr.erase()
-    put(0, title, curses.A_BOLD)
-    put(1, hint, curses.A_DIM)
-    for offset, row in enumerate(rows[top:top + visible]):
-        index = top + offset
-        put(3 + offset, row, curses.A_REVERSE if index == cursor else 0)
-    if status:
-        put(height - 1, status, curses.A_BOLD)
-    stdscr.refresh()
-
-
-def _read_key(stdscr) -> int:
-    """Read one key; decode arrows that curses left as a raw Esc sequence.
-
-    Some terminals send `Esc [ A` where terminfo announces `Esc O A`. Taken
-    as a bare Esc, an arrow would leave the screen and drop the ticks.
-    """
-    import curses
-
-    key = stdscr.getch()
-    if key != 27:
-        return key
-    stdscr.timeout(25)
-    try:
-        if stdscr.getch() not in (ord("["), ord("O")):
-            return 27
-        final = stdscr.getch()
-    finally:
-        stdscr.timeout(-1)
-    return {ord("A"): curses.KEY_UP, ord("B"): curses.KEY_DOWN}.get(final, -1)
-
-
-def _move(key: int, cursor: int, count: int) -> int:
-    import curses
-
-    if key in (curses.KEY_UP, ord("k")):
-        return (cursor - 1) % count
-    if key in (curses.KEY_DOWN, ord("j")):
-        return (cursor + 1) % count
-    return cursor
-
-
-ENTER_KEYS = (10, 13, 343)  # 343 = curses.KEY_ENTER
-BACK_KEYS = (27, ord("q"))
-
-
 def _pick_repo(stdscr, root: Path, cursor: int, status: str) -> int | None:
     choices = list_repo_choices(root)
     name_width = max(len(choice.name) for choice in choices)
@@ -401,8 +340,16 @@ def _skills_screen(stdscr, root: Path, log: list[str]) -> None:
             return
 
 
-def cmd_skills(root: Path) -> int:
+def cmd_skills(root: Path, args: list[str]) -> int:
     """Choose which repo skills load natively."""
+    if args and args[0] in ("-h", "--help"):
+        print("usage: workspace.py skills\n\nChoose which repo skills load "
+              "natively (interactive).")
+        return 0
+    if args:
+        print(f"Error: `skills` takes no arguments, got {' '.join(args)}",
+              file=sys.stderr)
+        return 2
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print("Error: run this in an interactive terminal.", file=sys.stderr)
         return 1
@@ -442,8 +389,16 @@ def cmd_skills(root: Path) -> int:
 # Entry point
 # ---------------------------------------------------------------------------
 
-COMMANDS: dict[str, Callable[[Path], int]] = {
+def cmd_secrets(root: Path, args: list[str]) -> int:
+    """Credentials agents use without reading them (see `secrets --help`)."""
+    from secret_store import main as secrets_main
+
+    return secrets_main(args, root)
+
+
+COMMANDS: dict[str, Callable[[Path, list[str]], int]] = {
     "skills": cmd_skills,
+    "secrets": cmd_secrets,
 }
 
 
@@ -459,10 +414,14 @@ def main(argv: list[str] | None = None, root: Path = HERE) -> int:
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="replace")  # legacy Windows code pages
-    args = parser.parse_args(argv)
-    if args.command is None:
+    argv = sys.argv[1:] if argv is None else argv
+    # A command parses its own arguments (`secrets` has subcommands and a
+    # `--`-separated command line), so only the command name is matched here.
+    if not argv or argv[0] not in COMMANDS:
+        parser.parse_args(argv)  # prints help, or exits with the usage error
         parser.print_help()
         return 0
+    name, rest = argv[0], argv[1:]
     if not any((root / n).is_file() for n in (CONFIG_FILENAME, LEGACY_CONFIG_FILENAME)):
         print(
             f"Error: no {CONFIG_FILENAME} in {root} — run fullstack-init first.",
@@ -470,7 +429,7 @@ def main(argv: list[str] | None = None, root: Path = HERE) -> int:
         )
         return 1
     try:
-        return COMMANDS[args.command](root)
+        return COMMANDS[name](root, rest)
     except WorkspaceConfigError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

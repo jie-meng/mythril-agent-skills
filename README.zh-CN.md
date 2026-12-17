@@ -318,6 +318,9 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 | `readme_lang` | `en` / `zh` | 生成的工作区 `README.md` 用哪种语言 |
 | `express_commit_target` | 未设置 / `branch` / `trunk` | `fullstack-express` 提交到哪里。`branch`：开功能分支并提 PR；`trunk`：直接提交到各仓库的默认分支，不提 PR（适合 trunk-based 团队）。设置后只展示、直接采用，未设置时每次都问。`fullstack-apply` 总是开功能分支 |
 | `expose_repo_skills` | `[]` / `["api/db-migrate"]` | 要挂载为工作区原生技能的仓库技能；用 `./workspace.py skills` 选择（见下方“工作区技能”） |
+| `secrets_id` | 自动生成 | 本工作区对应哪个凭证存储（见下方“工作区凭证”）；移动工作区后保持不变 |
+
+*工作区凭证。* agent 需要使用、但不能看到的凭证（API key、密码、token）存放在工作区**之外**的用户级存储里，每个工作区一个：`<数据目录>/mythril-skills/secrets/<secrets_id>/credentials.ini`（macOS 为 `~/Library/Application Support`，Linux 为 `~/.local/share`，Windows 为 `%APPDATA%`）。格式是 INI：每个服务或环境一个 `[group]`，`KEY = value` 中的 KEY 就是环境变量名，带点的组会继承（`[db.dev]` 以 `[db]` 为基础）。你在终端里填写：`./workspace.py secrets edit` 用 nvim 或 vim 打开，不留 swap、undo、viminfo 副本；`set <group> <KEY>` 隐藏输入一个值；`manage` 是管理所有工作区存储的 curses 界面（新增、修改、删除、复制、临时查看 5 秒）。agent 能用的命令从不输出值：`list` / `check` 只显示名字、是否已填和长度；`require` 加上空 key 等你填；`run <group> -- <命令>` 以环境变量传值并对输出脱敏；`env-file` 给读取 dotenv 文件的应用写一个被 git 忽略的文件；`cat`、`check-file`、`scan --staged <repo>` 在不显示值的前提下读文件、检查提交。init 还会在工作区的 `.claude/settings.json` 里禁止 Claude Code 读取存储和 `env-file` 写出的文件，任何权限模式下都生效；`AGENTS.md` 的 *Workspace Secrets* 一节把规则告诉每个 agent。这些措施防的是意外，防不住存心要读文件的 agent。项目结束后用 `skills-secrets` 删除它的存储（见“CLI 命令”）。
 
 要改设置，可以直接编辑 `fullstack.json`，也可以带参数重跑 init。例如“重新运行 fullstack init，让 express 直接提交到主干”会传入 `--express-commit-target trunk`；`--github` / `--no-github` 和 `--lang` 同理。
 
