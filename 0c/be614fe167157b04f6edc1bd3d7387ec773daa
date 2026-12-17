@@ -1,0 +1,25 @@
+mythril_agent_skills/skills/fullstack-brief/SKILL.md
+  s_7468134c9a4318::t_8db0defbd11146 71-76
+mythril_agent_skills/skills/fullstack-apply/SKILL.md
+  s_7468134c9a4318::t_4a7ae6b26ff6a9 396-402
+mythril_agent_skills/skills/fullstack-issue-create/SKILL.md
+  s_7468134c9a4318::t_8db0defbd11146 150-153
+mythril_agent_skills/skills/fullstack-express/SKILL.md
+  s_7468134c9a4318::t_4a7ae6b26ff6a9 388-394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0cbe614fe167157b04f6edc1bd3d7387ec773daa",
+  "prompts": {},
+  "sessions": {
+    "s_7468134c9a4318": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c0583e7e-0050-4a35-9568-b15c929c9523",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
