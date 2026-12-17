@@ -1,0 +1,19 @@
+mythril_agent_skills/skills/fullstack-init/scripts/secrets_tui.py
+  s_1ad0e72eefa642::t_a56ee7a6eb563b 44,47-53,244,265-266,309,325-326,381-382,445
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5a2e738f62118258cce99fc345fa5478cec4575c",
+  "prompts": {},
+  "sessions": {
+    "s_1ad0e72eefa642": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad2861f9-52cb-4fe9-ad49-97be0df1842e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
