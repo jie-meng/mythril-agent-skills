@@ -214,7 +214,7 @@ Skills appear in multiple listings: the README "Available Skills" table, the `sk
 | 6 | **Data Processing** | Python-based file processing tools | excel, pdf, word, md-to-pdf, qrcode |
 | 7 | **Media Processing** | Standalone CLI tools for media files | imagemagick, ffmpeg |
 | 8 | **Device Automation** | Reading connected phone, tablet, or simulator screens | android-screen-reader, ios-screen-reader |
-| 9 | **Content** | Content creation and writing tools | blog-writer, image-reference |
+| 9 | **Content** | Content creation tools | image-reference |
 | 10 | **Project Planning** | Estimation, scoping, and planning tools | story-point-estimate |
 | 11 | **Product / UX** | Journey maps and wireframes for product work | user-journey |
 | 12 | **Fullstack Workspace** | Multi-repo workspace scaffolding, lifecycle, and cross-repo implementation | fullstack-init, fullstack-explore, fullstack-brief, fullstack-issue-create, fullstack-issue-archive, fullstack-propose, fullstack-apply, fullstack-express, fullstack-archive, fullstack-docs-migration |

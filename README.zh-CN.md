@@ -252,13 +252,6 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 <summary><b>内容创作</b></summary>
 <br>
 
-**[Blog Writer](./mythril_agent_skills/skills/blog-writer/)**
-
-通过交互式信息收集，撰写、润色和适配博客内容。该技能会先确认写作语言，并以技术主题为主但不限于技术。支持个人博客、内部邮件/通讯类博客和公众号文章。
-
-- **示例：** 帮我写一篇关于这个开源项目的博客
-- **依赖：** —
-
 **[Image Reference](./mythril_agent_skills/skills/image-reference/)**
 
 在 Markdown 文档中引用指定图片——将图片复制到文档同路径下的 `<文档名>.assets/` 目录并插入引用链接，复刻 nvim 的粘贴图片工作流。当来源文件名缺失或杂乱时，会根据图片内容自动生成简洁的 slug 文件名（如 `mobile-arch.png`）。
@@ -536,7 +529,6 @@ skills-secrets --prune       # 删除所有没有工作区引用的存储（先�
 | `ffmpeg` | 通过 FFmpeg CLI 处理视频和音频 |
 | `android-screen-reader` | 通过 adb 读取已连接 Android 设备的当前屏幕 |
 | `ios-screen-reader` | 通过 Xcode 工具读取已连接 iOS 设备或已启动模拟器的当前屏幕 |
-| `blog-writer` | 撰写、润色和适配以技术为主的多语言博客 |
 | `image-reference` | 在 Markdown 文档中引用指定图片——`<文档名>.assets/` + 基于内容的 slug 命名 |
 | `user-journey` | 通过自然语言起草用户旅程地图与低保真线框图——HTML/CSS 工作区，Map/Stage/Presenter 三视图 |
 | `story-point-estimate` | 斐波那契点数估算——任意输入、CFR 覆盖、Buffer 策略、XLSX 输出 |
@@ -671,7 +663,7 @@ Up/Down move | Space toggle | a all/none | Enter confirm | q quit
   [x]  Select All / Deselect All
   ------------------------------------
   Builtin Skills (16)
-  [x]  blog-writer
+  [x]  branch-diff-review
   [x]  code-review-staged
   [x]  figma
   [x]  image-reference
@@ -805,7 +797,6 @@ mythril-agent-skills/
 │       ├── ffmpeg/              # 通过 FFmpeg CLI 处理视频和音频
 │       ├── android-screen-reader/ # 通过 adb 读取 Android 设备屏幕
 │       ├── ios-screen-reader/   # 通过 Xcode 工具读取 iOS 设备/模拟器屏幕
-│       ├── blog-writer/         # 以技术为主的多语言博客写作
 │       ├── image-reference/     # 在文档中引用图片（<文档名>.assets/）
 │       ├── story-point-estimate/ # 斐波那契点数估算 — 含 CFR + Buffer + XLSX
 │       ├── user-journey/        # 自然语言起草用户旅程地图与线框图

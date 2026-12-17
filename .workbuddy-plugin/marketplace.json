@@ -9,7 +9,7 @@
     {
       "name": "all-skills",
       "source": "./mythril_agent_skills",
-      "description": "All-in-one bundle: code review, web testing, Git/GitHub, Jira, Confluence, Trello, Notion, Jenkins, Figma, Glean, Excel, PDF, Word, Markdown-to-PDF, QR code encode/decode, ImageMagick, FFmpeg, Android screen reading, blog writer, story point estimation, image reference, user-journey map drafter, skill creator, and fullstack workspace tools",
+      "description": "All-in-one bundle: code review, web testing, Git/GitHub, Jira, Confluence, Trello, Notion, Jenkins, Figma, Glean, Excel, PDF, Word, Markdown-to-PDF, QR code encode/decode, ImageMagick, FFmpeg, Android screen reading, story point estimation, image reference, user-journey map drafter, skill creator, and fullstack workspace tools",
       "version": "0.3.5",
       "author": {
         "name": "Jie Meng"
@@ -38,7 +38,6 @@
         "android",
         "adb",
         "skill-creator",
-        "blog-writer",
         "image-reference",
         "story-point-estimate",
         "user-journey",
@@ -472,24 +471,6 @@
         "xcode",
         "screen",
         "mobile"
-      ],
-      "strict": false
-    },
-    {
-      "name": "blog-writer",
-      "source": "./plugins/blog-writer",
-      "description": "Write, refine, and adapt blog posts with a tech-first focus — asks language first, supports technical and non-technical topics",
-      "version": "0.3.5",
-      "author": {
-        "name": "Jie Meng"
-      },
-      "license": "Apache-2.0",
-      "category": "productivity",
-      "tags": [
-        "blog",
-        "writing",
-        "technical",
-        "multilingual"
       ],
       "strict": false
     },

@@ -252,13 +252,6 @@ Read the current screen of a connected iPhone/iPad (USB or Wi-Fi paired) or a bo
 <summary><b>Content</b></summary>
 <br>
 
-**[Blog Writer](./mythril_agent_skills/skills/blog-writer/)**
-
-Write, refine, and adapt blog posts through an interactive intake process. The skill asks language first and is tech-first but not limited to technical topics. Supports personal blogs, internal email/blog newsletters, and WeChat articles.
-
-- **Try:** Write a blog post about my open-source project
-- **Deps:** —
-
 **[Image Reference](./mythril_agent_skills/skills/image-reference/)**
 
 Reference a specific image in a Markdown document — copy it into a `<doc-stem>.assets/` directory next to the doc and insert the link, mirroring the nvim paste-image workflow. Derives clean content-based slug filenames (e.g. `mobile-arch.png`) when the source name is messy or missing.
@@ -536,7 +529,6 @@ You can use `/plugin discover` to interactively find and install plugins:
 | `ffmpeg` | Video and audio processing via FFmpeg CLI |
 | `android-screen-reader` | Read the current screen of a connected Android device via adb |
 | `ios-screen-reader` | Read the current screen of a connected iOS device or booted simulator via Xcode tools |
-| `blog-writer` | Write, refine, and adapt tech-first multilingual blog posts |
 | `image-reference` | Reference a specific image in a Markdown document — `<doc-stem>.assets/` + content-based slug names |
 | `user-journey` | Draft user journey maps and lo-fi wireframes via natural language — HTML/CSS workspace with map/stage/presenter views |
 | `story-point-estimate` | Estimate effort using Fibonacci story points — any input, CFR coverage, buffer strategy, XLSX output |
@@ -704,7 +696,7 @@ Up/Down move | Space toggle | a all/none | Enter confirm | q quit
   [x]  Select All / Deselect All
   ------------------------------------
   Builtin Skills (16)
-  [x]  blog-writer
+  [x]  branch-diff-review
   [x]  code-review-staged
   [x]  figma
   [x]  image-reference
@@ -838,7 +830,6 @@ mythril-agent-skills/
 │       ├── ffmpeg/              # Video & audio processing via FFmpeg CLI
 │       ├── android-screen-reader/ # Read Android device screen via adb
 │       ├── ios-screen-reader/   # Read iOS device / simulator screen via Xcode tools
-│       ├── blog-writer/         # Tech-first multilingual blog writing
 │       ├── image-reference/     # Reference images in docs via <stem>.assets/
 │       ├── story-point-estimate/ # Fibonacci story point estimation
 │       ├── user-journey/        # User journey maps & lo-fi wireframes via natural language
