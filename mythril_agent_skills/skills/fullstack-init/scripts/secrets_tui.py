@@ -103,27 +103,58 @@ def clipboard_command() -> list[str] | None:
 # Small curses widgets
 # ---------------------------------------------------------------------------
 
-def _status_line(stdscr, text: str) -> None:
+INPUT_PAIR = 1  # curses color pair of a line that waits for typed text
+
+
+def _input_attr() -> int:
+    """Return the attribute of a typing prompt: bold yellow where colors work.
+
+    Choosing an option keeps the plain bold line, so yellow always means
+    "type something now".
+    """
+    import curses
+
+    try:
+        if not curses.has_colors():
+            return curses.A_BOLD
+        try:
+            curses.use_default_colors()
+            background = -1
+        except curses.error:
+            background = curses.COLOR_BLACK
+        curses.init_pair(INPUT_PAIR, curses.COLOR_YELLOW, background)
+        return curses.color_pair(INPUT_PAIR) | curses.A_BOLD
+    except curses.error:
+        return curses.A_BOLD
+
+
+def _status_line(stdscr, text: str, attr: int | None = None) -> None:
     import curses
 
     height, width = stdscr.getmaxyx()
     try:
         stdscr.move(height - 1, 0)
         stdscr.clrtoeol()
-        stdscr.addstr(height - 1, 0, fit(text, width - 1), curses.A_BOLD)
+        stdscr.addstr(
+            height - 1, 0, fit(text, width - 1),
+            curses.A_BOLD if attr is None else attr,
+        )
     except curses.error:
         pass
     stdscr.refresh()
 
 
 def prompt(stdscr, label: str, hidden: bool = False) -> str | None:
-    """Read a line at the bottom; Esc cancels. Hidden input shows a count."""
+    """Read a line at the bottom, in yellow; Esc cancels.
+
+    Hidden input shows a count.
+    """
     import curses
 
-    text = ""
+    text, attr = "", _input_attr()
     while True:
         shown = f"({len(text)} chars)" if hidden else text
-        _status_line(stdscr, f"{label} {shown}")
+        _status_line(stdscr, f"{label} {shown}", attr)
         try:
             char = stdscr.get_wch()
         except curses.error:
