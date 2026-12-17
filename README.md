@@ -428,7 +428,7 @@ To upgrade to the latest version:
 pip install -U mythril-agent-skills
 ```
 
-This gives you four commands:
+This gives you five commands:
 
 | Command | Description |
 |---|---|
@@ -436,6 +436,7 @@ This gives you four commands:
 | `skills-cleanup` | Interactive remover — select installed skills to remove |
 | `skills-check` | Dependency checker — verify and configure required CLI tools and API keys |
 | `skills-clean-cache` | Cache cleaner — remove temp files created by skills at runtime |
+| `skills-secrets` | Secrets cleaner — review and delete the credentials stores of fullstack workspaces |
 
 **Install skills:**
 
@@ -464,6 +465,16 @@ skills-clean-cache          # Interactive: list cache, confirm before deleting
 skills-clean-cache --force  # Delete without confirmation
 skills-clean-cache --repos  # Interactive: select repos to delete
 ```
+
+**Delete workspace secrets when a project ends:**
+
+```bash
+skills-secrets               # Interactive: tick stores, Enter to delete
+skills-secrets --list        # Every store: in use or not referenced, counts only
+skills-secrets --prune       # Delete every store no workspace references (asks first)
+```
+
+A store is *in use* while a workspace's `fullstack.json` names it, and *not referenced* once the workspace is gone or its config names another store. Deleting a store also removes the values `env-file` copied into that workspace's files, and cannot be undone; the next `fullstack-init` in a workspace that still exists creates a new, empty store.
 
 The checker will:
 - Launch an interactive UI to select skills (when run without arguments)

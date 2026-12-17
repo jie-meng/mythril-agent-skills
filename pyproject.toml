@@ -38,6 +38,7 @@ skills-setup = "mythril_agent_skills.cli.skills_setup:main"
 skills-cleanup = "mythril_agent_skills.cli.skills_cleanup:main"
 skills-check = "mythril_agent_skills.cli.skills_check:main"
 skills-clean-cache = "mythril_agent_skills.cli.skills_clean_cache:main"
+skills-secrets = "mythril_agent_skills.cli.skills_secrets:main"
 
 [project.optional-dependencies]
 xls = [

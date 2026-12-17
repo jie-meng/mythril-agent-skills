@@ -27,7 +27,8 @@ mythril-agent-skills/
 │   │   ├── skills_setup.py      # Interactive installer
 │   │   ├── skills_cleanup.py    # Interactive remover
 │   │   ├── skills_check.py      # Dependency checker & configurator
-│   │   └── skills_clean_cache.py # Cache directory cleaner
+│   │   ├── skills_clean_cache.py # Cache directory cleaner
+│   │   └── skills_secrets.py    # Workspace secrets store cleaner
 │   ├── shared/                  # Canonical shared assets (see "Shared assets")
 │   └── skills/                  # Bundled skill definitions
 ├── plugins/                     # Per-skill plugin wrappers (symlinks into skills/)
@@ -62,6 +63,7 @@ Installed via `pip install mythril-agent-skills` (or `pip install -e .` for deve
 | `skills-cleanup` | `mythril_agent_skills.cli.skills_cleanup:main` | Remove installed skills per tool |
 | `skills-check <skill>...` | `mythril_agent_skills.cli.skills_check:main` | Install missing CLIs, prompt for missing tokens, verify auth |
 | `skills-clean-cache [--force\|--repos]` | `mythril_agent_skills.cli.skills_clean_cache:main` | Clean the skill cache: ephemeral temp files and/or long-lived repo clones |
+| `skills-secrets [--list\|--prune [--yes]]` | `mythril_agent_skills.cli.skills_secrets:main` | List fullstack workspace secrets stores (in use / not referenced, counts only) and delete the chosen ones, with the values `env-file` copied into workspace files. Reuses `fullstack-init/scripts/secret_store.py` |
 
 `scripts/skills-*.py` run the same commands without `pip install`. Forks sync from upstream with `python3 scripts/sync-upstream.py [--dry-run|--force]`; `.sync-upstream.json` → `exclude_skills` protects skills from being overwritten (see [docs/FORK-SYNC.md](./docs/FORK-SYNC.md)).
 

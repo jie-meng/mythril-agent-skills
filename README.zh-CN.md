@@ -428,7 +428,7 @@ pip install mythril-agent-skills
 pip install -U mythril-agent-skills
 ```
 
-安装后提供四个命令：
+安装后提供五个命令：
 
 | 命令 | 描述 |
 |---|---|
@@ -436,6 +436,7 @@ pip install -U mythril-agent-skills
 | `skills-cleanup` | 交互式卸载器 — 选择已安装的技能进行移除 |
 | `skills-check` | 依赖检查器 — 验证并配置所需的 CLI 工具和 API 密钥 |
 | `skills-clean-cache` | 缓存清理器 — 删除技能运行时产生的临时文件 |
+| `skills-secrets` | 凭证清理器 — 查看并删除 fullstack 工作区的凭证存储 |
 
 **安装技能：**
 
@@ -464,6 +465,16 @@ skills-clean-cache          # 交互式：列出缓存内容，确认后删除
 skills-clean-cache --force  # 直接删除，不询问确认
 skills-clean-cache --repos  # 交互式：选择要删除的仓库
 ```
+
+**项目结束后删除工作区凭证：**
+
+```bash
+skills-secrets               # 交互式：勾选存储，回车删除
+skills-secrets --list        # 列出所有存储：在用或无引用，只显示数量
+skills-secrets --prune       # 删除所有没有工作区引用的存储（先确认）
+```
+
+工作区的 `fullstack.json` 指向某个存储时，它就是“在用”；工作区被删除、或配置指向了别的存储后，它就是“无引用”。删除存储时，`env-file` 复制到该工作区文件里的值也会一并清除，且无法恢复；工作区若还在，下次运行 `fullstack-init` 会新建一个空存储。
 
 检查器将会：
 - 无参数运行时启动交互式 UI 让你选择技能
