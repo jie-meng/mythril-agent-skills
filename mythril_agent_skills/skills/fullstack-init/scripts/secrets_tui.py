@@ -104,6 +104,32 @@ def clipboard_command() -> list[str] | None:
 # ---------------------------------------------------------------------------
 
 INPUT_PAIR = 1  # curses color pair of a line that waits for typed text
+_input_attr_value: int | None = None
+
+
+def _init_colors() -> None:
+    """Set up colors once, before the first screen is drawn.
+
+    `use_default_colors()` also changes how plain text is drawn (terminal
+    default instead of curses white), so calling it later, at the first
+    prompt, made the rest of the screen change color mid-session.
+    """
+    import curses
+
+    global _input_attr_value
+    _input_attr_value = curses.A_BOLD
+    try:
+        if not curses.has_colors():
+            return
+        try:
+            curses.use_default_colors()
+            background = -1
+        except curses.error:
+            background = curses.COLOR_BLACK
+        curses.init_pair(INPUT_PAIR, curses.COLOR_YELLOW, background)
+        _input_attr_value = curses.color_pair(INPUT_PAIR) | curses.A_BOLD
+    except curses.error:
+        pass
 
 
 def _input_attr() -> int:
@@ -112,20 +138,9 @@ def _input_attr() -> int:
     Choosing an option keeps the plain bold line, so yellow always means
     "type something now".
     """
-    import curses
-
-    try:
-        if not curses.has_colors():
-            return curses.A_BOLD
-        try:
-            curses.use_default_colors()
-            background = -1
-        except curses.error:
-            background = curses.COLOR_BLACK
-        curses.init_pair(INPUT_PAIR, curses.COLOR_YELLOW, background)
-        return curses.color_pair(INPUT_PAIR) | curses.A_BOLD
-    except curses.error:
-        return curses.A_BOLD
+    if _input_attr_value is None:
+        _init_colors()
+    return _input_attr_value if _input_attr_value is not None else 0
 
 
 def _status_line(stdscr, text: str, attr: int | None = None) -> None:
@@ -328,6 +343,7 @@ def _groups_screen(stdscr, binding: Binding, where: str) -> None:
 def _stores_screen(stdscr, binding: Binding) -> None:
     import curses
 
+    _init_colors()
     try:
         curses.curs_set(0)
     except curses.error:
