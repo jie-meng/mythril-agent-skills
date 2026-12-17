@@ -41,9 +41,16 @@ from secret_store import (  # noqa: E402
     store_infos,
     write_store_text,
 )
-from workspace_tui import BACK_KEYS, ENTER_KEYS, draw, fit, move, read_key  # noqa: E402
+from workspace_tui import ENTER_KEYS, draw, fit, move, read_key  # noqa: E402
 
 REVEAL_SECONDS = 5
+# Outside a typing prompt: b or Esc goes up one screen, q leaves at once.
+BACK_KEYS = (27, ord("b"))
+QUIT_KEY = ord("q")
+
+
+class _Quit(Exception):
+    """Raised by q on any screen to leave `secrets manage`."""
 
 
 @dataclass(frozen=True)
@@ -234,7 +241,7 @@ def _change(binding: Binding, edit) -> str:
 def _keys_screen(stdscr, binding: Binding, group: str) -> None:
     cursor, status = 0, ""
     hint = ("↑/↓ move · Enter set value · a add key · d delete · v show 5s · "
-            "c copy · q back")
+            "c copy · b back · q quit")
     while True:
         try:
             groups = parse_store(read_store_text(binding))
@@ -255,6 +262,8 @@ def _keys_screen(stdscr, binding: Binding, group: str) -> None:
         draw(stdscr, title, hint, rows, cursor, status)
         key, status = read_key(stdscr), ""
         selected = keys[cursor] if keys else None
+        if key == QUIT_KEY:
+            raise _Quit
         if key in BACK_KEYS:
             return
         if key in ENTER_KEYS + (ord("e"),) and selected:
@@ -297,7 +306,7 @@ def _keys_screen(stdscr, binding: Binding, group: str) -> None:
 def _groups_screen(stdscr, binding: Binding, where: str) -> None:
     cursor, status = 0, ""
     hint = ("↑/↓ move · Enter open · a add · r rename · d delete · E edit file · "
-            "q back")
+            "b back · q quit")
     while True:
         try:
             groups = parse_store(read_store_text(binding))
@@ -313,6 +322,8 @@ def _groups_screen(stdscr, binding: Binding, where: str) -> None:
         draw(stdscr, f"Secrets of {where}", hint, rows, cursor, status)
         key, status = read_key(stdscr), ""
         selected = names[cursor] if names else None
+        if key == QUIT_KEY:
+            raise _Quit
         if key in BACK_KEYS:
             return
         if key in ENTER_KEYS and selected:
@@ -367,6 +378,8 @@ def _stores_screen(stdscr, binding: Binding) -> None:
         draw(stdscr, "Secrets stores (one per workspace)", hint, lines, cursor, status)
         key, status = read_key(stdscr), ""
         row = rows[cursor]
+        if key == QUIT_KEY:
+            raise _Quit
         if key in BACK_KEYS:
             return
         if key in ENTER_KEYS:
@@ -429,6 +442,6 @@ def run_manage(binding: Binding) -> int:
     os.environ.setdefault("ESCDELAY", "25")
     try:
         curses.wrapper(_stores_screen, binding)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, _Quit):
         pass
     return 0
