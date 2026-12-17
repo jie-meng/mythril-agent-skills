@@ -385,7 +385,13 @@ Once per repo, in the Repositories table's order:
 1. **Commit** in the repo's convention. The body: what changed, why (the
    cause with its evidence anchor), how it was verified, the record's path,
    and the other repos this change spans. In a traceless fix this body is
-   the only record — never trim it to a subject line.
+   the only record — never trim it to a subject line. Secrets gate:
+   `python3 workspace.py secrets scan --staged <repo>` (from the workspace
+   root) must print `STATUS=PASS` first; skip it only when `workspace.py`
+   has no `secrets` command. A `FINDING=` is a stored credential in a
+   staged line: look at the file only through
+   `python3 workspace.py secrets cat <file>` (never `git diff` or a plain
+   read), replace the value with an environment lookup, and restage.
 2. **Push** with `git push -u origin HEAD`. Straight to `<default>` and
    rejected because the remote moved → stop and ask (offer
    `git pull --rebase`, then push).
