@@ -1,0 +1,27 @@
+mythril_agent_skills/skills/repo-baseline/references/CHECKS.md
+  s_f0393aee2acd20::t_cd21b85e64e98c 43-51,63-65
+  s_f0393aee2acd20::t_4e6af914dc4330 66
+mythril_agent_skills/skills/repo-baseline/scripts/repo_scan.py
+  s_f0393aee2acd20::t_4d07a7d992ea93 463-470,472,504-508,554-569,575-579,631-632,645-646,648-653,660,1612-1635,1647,1657
+  s_f0393aee2acd20::t_3875b7cbc35697 629-630,741-754
+  s_f0393aee2acd20::t_96472b997f8958 755-756
+tests/skills/test_repo_baseline.py
+  s_f0393aee2acd20::t_e18a96a19076a3 442-510,523-563
+  s_f0393aee2acd20::t_3875b7cbc35697 511-522
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e866d0dde32008bb318fef9b261374eacf202424",
+  "prompts": {},
+  "sessions": {
+    "s_f0393aee2acd20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "82d98636-5bec-45fd-8913-3e1b982506cd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
