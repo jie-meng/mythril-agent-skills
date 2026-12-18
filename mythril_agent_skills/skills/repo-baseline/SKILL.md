@@ -173,7 +173,13 @@ starts:
    lockfile with the project's own package manager.
 4. **Lint, format and type check configs**: add the dev dependencies with the
    project's package manager (show the manifest diff) and write the config
-   with a sensible baseline rule set.
+   with a sensible baseline rule set. Scope every tool to the repo's own
+   hand-written code. Exclude vendored trees, submodules, and **generated
+   files**: the scanner's `quality.generated` lists files that carry an
+   AUTO-GENERATED / DO NOT EDIT marker. Reformatting a generated file means
+   every regeneration produces a huge diff and fails the format check. Use
+   the tool's own excludes, plus the ignore file editors honour on save
+   (`.clang-format-ignore`, `.prettierignore`, ruff `extend-exclude`, …).
 5. **Tests**: when there are none, add the runner, its config, and one real
    test of an existing pure function as the pattern to follow. Do not write
    placeholder tests.
@@ -213,8 +219,10 @@ with the next item that does not depend on it.
    must do (rotate secrets, run the installer on other clones, fix existing
    lint errors), and what was skipped and why.
 5. Propose commits split one logical change each (ignore rules / tooling /
-   hooks / docs), with messages in the repo's commit style. Commit only when
-   asked.
+   hooks / docs), with messages in the repo's commit style. Each message gets
+   a body saying **why** the change was made and anything a reviewer must
+   know: for a mass reformat, which tool and version, what was excluded, and
+   that it changes formatting only. Commit only when asked.
 
 ## Adopting a linter on existing code
 
@@ -231,6 +239,18 @@ autofix everything silently. Count the issues, show the top rules, and offer:
 
 Whichever the user picks, the pre-commit hook must pass on a clean checkout
 right after setup.
+
+A whole-repo reformat (a first run of clang-format, ruff format, Prettier…)
+follows three rules:
+
+1. **Exclude generated and vendored files first** (see Step 5 item 4), then
+   run the formatter.
+2. **Commit the reformat on its own**, with nothing else in it, so it can be
+   reviewed as "formatting only".
+3. **List that commit in `.git-blame-ignore-revs`** so `git blame` skips it.
+   Have the setup step (the same one that installs the hooks) run
+   `git config blame.ignoreRevsFile .git-blame-ignore-revs`: the setting is
+   per clone. GitHub and GitLab read the file automatically.
 
 ## Monorepos
 

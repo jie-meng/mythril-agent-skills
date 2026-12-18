@@ -93,6 +93,16 @@ class RepoFacts:
                 self._cache[rel] = ""
         return self._cache[rel]
 
+    def listed(self, rel: str) -> bool:
+        """Whether REL is in the file listing with this exact case.
+
+        exists() is case-insensitive on macOS and Windows, so it would
+        report both `Makefile` and `makefile` for one file.
+        """
+        if "_listed" not in self._cache:
+            self._cache["_listed"] = "\0".join(self.files)
+        return f"\0{rel}\0" in f"\0{self._cache['_listed']}\0"
+
     def first_existing(self, names: list[str], base: str = ".") -> str | None:
         for name in names:
             rel = join(base, name)
@@ -182,6 +192,23 @@ def is_skipped(path: str) -> bool:
     return any(p in SKIP_DIRS or p in FIXTURE_DIRS for p in parts(path)[:-1])
 
 
+def is_vendored(path: str) -> bool:
+    """True when the path sits in a third-party source tree."""
+    return any(p.lower() in VENDOR_DIRS for p in parts(path)[:-1])
+
+
+def ancestors(base: str) -> list[str]:
+    """BASE and every dir above it, ending with the repo root '.'."""
+    if base in ("", "."):
+        return ["."]
+    chain = [base]
+    parent = PurePosixPath(base).parent
+    while parent.as_posix() not in ("", "."):
+        chain.append(parent.as_posix())
+        parent = parent.parent
+    return chain + ["."]
+
+
 def parent_dir(path: str) -> str:
     parent = PurePosixPath(path).parent.as_posix()
     return "." if parent in ("", ".") else parent
@@ -208,6 +235,14 @@ MANIFESTS: dict[str, tuple[str, ...]] = {
     "php": ("composer.json",),
     "cpp": ("CMakeLists.txt", "meson.build"),
 }
+CPP_SUFFIXES = (".c", ".cc", ".cpp", ".cxx")
+CPP_MIN_LOOSE_FILES = 10
+# Third-party source trees: not the repo's own code.
+VENDOR_DIRS = {"third_party", "third-party", "thirdparty", "3rdparty",
+               "external", "extern", "deps", "submodules"}
+# Ecosystems whose nested manifests belong to the enclosing project, so a
+# nested dir is checked as part of its parent rather than on its own.
+NESTED_SAME_PROJECT = {"jvm", "cpp", "python"}
 MANIFESTLESS: dict[str, tuple[str, ...]] = {
     "node": (".js", ".ts", ".mjs", ".jsx", ".tsx"),
     "python": (".py",),
@@ -260,16 +295,25 @@ def detect_ecosystems(files: list[str]) -> list[Ecosystem]:
                 found[eco].evidence[-1:] = [f"no manifest: {len(hits)} "
                                             f"{'/'.join(suffixes)} files"]
 
+    # C/C++ built by make, a vendor SDK or an IDE has no CMake/meson file:
+    # count hand-written sources outside the dirs already found.
+    cpp_dirs = found["cpp"].dirs if "cpp" in found else []
+    loose_cpp = [p for p in files if p.endswith(CPP_SUFFIXES)
+                 and not is_skipped(p) and not is_vendored(p)
+                 and not any(under(p, d) for d in cpp_dirs)]
+    if len(loose_cpp) >= CPP_MIN_LOOSE_FILES:
+        add("cpp", ".", f"{len(loose_cpp)} C/C++ files without CMake/meson")
+
     for item in found.values():
-        item.dirs = collapse_dirs(item.dirs) if item.id == "jvm" else sorted(
-            item.dirs, key=lambda d: (d != ".", d)
-        )
+        item.dirs = collapse_dirs(item.dirs) if item.id in NESTED_SAME_PROJECT \
+            else sorted(item.dirs, key=lambda d: (d != ".", d))
     order = list(MANIFESTS) + list(SUFFIX_ECOSYSTEMS)
     return sorted(found.values(), key=lambda e: order.index(e.id))
 
 
 def collapse_dirs(dirs: list[str]) -> list[str]:
-    """Drop dirs nested in another listed dir (Gradle/Maven submodules)."""
+    """Drop dirs nested in another listed dir (Gradle modules, ESP-IDF
+    components, a tools/requirements.txt under a Python project)."""
     result: list[str] = []
     for d in sorted(dirs, key=lambda x: (x != ".", len(parts(x)), x)):
         if not any(under(d, kept) for kept in result):
@@ -621,18 +665,26 @@ def detect_tools(facts: RepoFacts, eco: str, base: str,
     found: list[ToolSpec] = []
     pkg = package_json(facts, base) if eco == "node" else {}
     deps = node_deps(pkg)
-    pyproject = facts.read(join(base, "pyproject.toml"))
-    tables = toml_tables(pyproject)
-    sections = ini_sections(facts.read(join(base, "setup.cfg"))
-                            + "\n" + facts.read(join(base, "tox.ini")))
-    blob = dep_text(facts, eco, base)
+    # Config files apply to the dirs below them (.clang-format, ruff,
+    # ESLint, Prettier, .editorconfig all search upwards), so a package
+    # inherits what its ancestors configure. JS workspace packages are the
+    # exception: each declares its own tooling and dependencies.
+    chain = [base] if eco == "node" else ancestors(base)
+    tables: set[str] = set()
+    for d in chain:
+        tables |= toml_tables(facts.read(join(d, "pyproject.toml")))
+    sections = ini_sections("\n".join(
+        facts.read(join(d, n)) for d in chain for n in ("setup.cfg",
+                                                         "tox.ini")))
+    blob = "\n".join(dep_text(facts, eco, d) for d in chain)
     automation = automation_text(facts) if base in ("", ".") else (
         package_automation(facts, base))
-    editorconfig = facts.read(join(base, ".editorconfig")) + facts.read(
-        ".editorconfig") if eco == "jvm" else ""
+    editorconfig = "\n".join(facts.read(join(d, ".editorconfig"))
+                             for d in chain) if eco == "jvm" else ""
     for spec in TOOLS.get(eco, ()):
         hit = spec.builtin
-        hit = hit or any(facts.exists(join(base, f)) for f in spec.files)
+        hit = hit or any(facts.exists(join(d, f)) for d in chain
+                         for f in spec.files)
         hit = hit or any(t in tables or any(x.startswith(t + ".")
                                             for x in tables)
                          for t in spec.tables)
@@ -715,7 +767,7 @@ def automation_text(facts: RepoFacts) -> str:
     key = str(facts.root)
     if key in _AUTOMATION_CACHE:
         return _AUTOMATION_CACHE[key]
-    paths = [p for p in TASK_FILES if facts.exists(p)]
+    paths = [p for p in TASK_FILES if facts.listed(p)]
     paths += [p for p in facts.files if p.endswith("/package.json")
               and not is_skipped(p)][:30]
     paths += ci_files(facts)
@@ -752,6 +804,12 @@ def package_automation(facts: RepoFacts, base: str) -> str:
                  "tox.ini", "noxfile.py"):
         blobs.append(facts.read(join(base, name)))
     return "\n".join(blobs)
+
+
+def test_entry_calls(automation: str, name: str) -> int:
+    """How often the entry point NAME appears in automation text."""
+    return len(re.findall(rf"(?<![\w\-]){re.escape(name)}(?![\w\-])",
+                          automation))
 
 
 def tool_is_wired(spec: ToolSpec, automation: str) -> bool:
@@ -799,7 +857,7 @@ def test_files(files: list[str], eco: str, base: str) -> list[str]:
     suffixes = SOURCE_SUFFIXES.get(eco, ())
     result = []
     for path in files:
-        if not under(path, base) or is_skipped(path):
+        if not under(path, base) or is_skipped(path) or is_vendored(path):
             continue
         if eco != "shell" and suffixes and not path.endswith(suffixes):
             continue
@@ -814,7 +872,7 @@ def test_files(files: list[str], eco: str, base: str) -> list[str]:
 def source_files(files: list[str], eco: str, base: str) -> list[str]:
     suffixes = SOURCE_SUFFIXES.get(eco, ())
     return [p for p in files if under(p, base) and not is_skipped(p)
-            and p.endswith(suffixes)]
+            and not is_vendored(p) and p.endswith(suffixes)]
 
 
 # ---------------------------------------------------------------------------
@@ -1040,6 +1098,36 @@ def check_ignored(facts: RepoFacts, paths: list[str]) -> dict[str, tuple[str,
     return parsed
 
 
+GENERATED_MARKER = re.compile(
+    rb"auto-?generated|do not edit|generated by|code generated .* do not edit",
+    re.IGNORECASE)
+GENERATED_SCAN_LIMIT = 4000
+ALL_SOURCE_SUFFIXES = tuple(sorted({s for v in SOURCE_SUFFIXES.values()
+                                    for s in v} | {".h", ".hpp", ".hh"}))
+
+
+def is_generated_text(head: bytes) -> bool:
+    """Whether a file's first bytes carry a generated-code marker."""
+    return GENERATED_MARKER.search(head) is not None
+
+
+def find_generated(facts: RepoFacts) -> list[str]:
+    """Tracked source files whose header marks them as generated."""
+    result = []
+    candidates = [p for p in sorted(facts.tracked or facts.files)
+                  if p.endswith(ALL_SOURCE_SUFFIXES) and not is_skipped(p)
+                  and not is_vendored(p)][:GENERATED_SCAN_LIMIT]
+    for path in candidates:
+        try:
+            with open(facts.root / path, "rb") as f:
+                head = f.read(600)
+        except OSError:
+            continue
+        if is_generated_text(head):
+            result.append(path)
+    return result
+
+
 # ---------------------------------------------------------------------------
 # Docs: README, agent instructions, stale references
 # ---------------------------------------------------------------------------
@@ -1126,6 +1214,29 @@ def extract_doc_refs(markdown: str) -> dict[str, list[str]]:
     return refs
 
 
+def submodule_dirs(facts: RepoFacts) -> list[str]:
+    """Checked-out git submodules (tracked dirs: gitlinks)."""
+    return [p for p in facts.tracked if (facts.root / p).is_dir()
+            and not (facts.root / p).is_symlink()]
+
+
+def in_submodule(sub: Path, rel: str, cap: int = 20000) -> bool:
+    """Whether REL exists in submodule SUB, as a path or a bare name."""
+    if (sub / rel).exists():
+        return True
+    if "/" in rel:
+        return False
+    seen = 0
+    for _dirpath, dirnames, filenames in os.walk(sub):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        if rel in filenames or rel in dirnames:
+            return True
+        seen += len(filenames)
+        if seen > cap:
+            return False
+    return False
+
+
 def stale_refs(facts: RepoFacts, doc: str) -> list[str]:
     """References in DOC to paths, scripts or targets that do not exist."""
     refs = extract_doc_refs(facts.read(doc))
@@ -1144,8 +1255,13 @@ def stale_refs(facts: RepoFacts, doc: str) -> list[str]:
             if norm in file_set or norm in all_dirs or facts.exists(norm):
                 return True
         # a nested reference, e.g. `scripts/run.py` inside some skill dir
-        return any(p.endswith("/" + rel) for p in file_set) or any(
-            d.endswith("/" + rel) for d in all_dirs)
+        if any(p.endswith("/" + rel) for p in file_set) or any(
+                d.endswith("/" + rel) for d in all_dirs):
+            return True
+        # git does not list files inside submodules; look on disk
+        return any(in_submodule(facts.root / sub, rel) for sub in submodules)
+
+    submodules = submodule_dirs(facts)
 
     missing = [f"path `{p}`" for p in refs["paths"] if not exists(p)]
     missing += [f"link ({p})" for p in refs["links"]
@@ -1303,7 +1419,7 @@ def find_hook_installer(facts: RepoFacts, hook_dirs: list[str]) -> list[str]:
                   ("scripts", "tools", "bin", ".", "dev", "hack")
                   and p.endswith((".sh", ".py", ".ps1", ".bash", ".js",
                                   ".mjs"))]
-    candidates += [p for p in TASK_FILES if facts.exists(p)]
+    candidates += [p for p in TASK_FILES if facts.listed(p)]
     for path in candidates:
         text = facts.read(path, 200_000)
         if not text:
@@ -1390,6 +1506,7 @@ class Scanner:
         self.check_ci()
         self.check_toolchain()
         self.check_legacy()
+        self.check_generated()
         self.check_editor()
         self.check_security()
         self.check_community()
@@ -1722,7 +1839,8 @@ class Scanner:
         ratio = f"{len(tests)} test files / {len(sources)} source files"
         runner_names = ", ".join(r.name for r in runners) or "none detected"
         wired = any(tool_is_wired(r, self.automation) for r in runners) or (
-            bool(test_script) and has_dep(self.automation, "test"))
+            bool(test_script) and has_dep(self.automation, "test")) or (
+            self.test_entry_is_called())
         if eco == "node" and not test_script:
             self.add(fid, "tests", "issue", "should",
                      f"{eco}: tests exist but package.json has no test script",
@@ -1732,8 +1850,20 @@ class Scanner:
                      f"{eco}: tests exist ({runner_names}) but no hook or CI "
                      "runs them", ratio, scope=base)
         else:
+            via = ", ".join(r.name for r in runners) or "a repo test entry point"
             self.add(fid, "tests", "ok", "must",
-                     f"{eco}: tests via {runner_names}", ratio, scope=base)
+                     f"{eco}: tests via {via}", ratio, scope=base)
+
+    def test_entry_is_called(self) -> bool:
+        """Whether a test entry point (`test-host`, `test`, …) is invoked.
+
+        A name seen at least twice in hooks, CI and task files means it is
+        defined and also called: by a hook, a CI job, or another target such
+        as `check: lint test-host`.
+        """
+        names = {n for entries in self.task_entries().values()
+                 for n in entries if re.search(r"test", n, re.I)}
+        return any(test_entry_calls(self.automation, n) >= 2 for n in names)
 
     # -- task runner -------------------------------------------------------
 
@@ -2089,6 +2219,18 @@ class Scanner:
                      "Move hooks into the repo hook dir", scope=base)
 
     # -- editor / attributes ----------------------------------------------
+
+    def check_generated(self) -> None:
+        """List generated sources so formatters and linters can skip them."""
+        generated = find_generated(self.facts)
+        if generated:
+            dirs = sorted({parent_dir(p) for p in generated})
+            self.add("quality.generated", "quality", "info", "should",
+                     f"{len(generated)} generated source file(s) in "
+                     + ", ".join(dirs[:4]) + ("…" if len(dirs) > 4 else ""),
+                     "Keep them out of format/lint scope (formatter ignore "
+                     "file, tool excludes) or regeneration fails the checks",
+                     generated[:8])
 
     def check_editor(self) -> None:
         facts = self.facts
