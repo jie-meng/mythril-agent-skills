@@ -1,0 +1,41 @@
+mythril_agent_skills/skills/repo-baseline/references/CHECK-OUTPUT.md
+  s_866896c7d0c58d::t_c952c258459aa8 69
+  s_866896c7d0c58d::t_f9f848e5a02f6b 1-68,70-138
+mythril_agent_skills/skills/repo-baseline/assets/check.sh
+  s_866896c7d0c58d::t_35d45d4b50bb00 1-45,47-77,79-102,104-122,125-126
+  s_866896c7d0c58d::t_a15e3dc33f43ce 127
+  s_866896c7d0c58d::t_132e88cd4be0c6 46,78,103,123-124
+mythril_agent_skills/skills/repo-baseline/SKILL.md
+  s_866896c7d0c58d::t_c952c258459aa8 39-42,47-54,58,99,199-209,218-219,235-236
+  s_866896c7d0c58d::t_5b86f56bfb3817 107-109
+  s_866896c7d0c58d::t_9fc81102983d9a 110-112
+mythril_agent_skills/skills/repo-baseline/assets/githooks/pre-push
+  s_866896c7d0c58d::t_90cc10d159af4d 18
+mythril_agent_skills/skills/repo-baseline/references/HOOKS.md
+  s_866896c7d0c58d::t_90cc10d159af4d 36-37,61-65
+  s_866896c7d0c58d::t_6e731c67e7f539 66
+mythril_agent_skills/skills/repo-baseline/references/AGENTS-MD.md
+  s_866896c7d0c58d::t_90cc10d159af4d 36-42,97-99
+mythril_agent_skills/skills/repo-baseline/assets/githooks/pre-commit
+  s_866896c7d0c58d::t_90cc10d159af4d 17
+README.md
+  s_866896c7d0c58d::t_44ca649a06edc1 121
+mythril_agent_skills/skills/repo-baseline/references/CHECKS.md
+  s_866896c7d0c58d::t_90cc10d159af4d 93,155-158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1b2b57d5beeb5df519d2c2e0df98b8f0bf28f46e",
+  "prompts": {},
+  "sessions": {
+    "s_866896c7d0c58d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4242dcc4-4676-4f98-8c17-a581d7253c76",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
