@@ -41,8 +41,8 @@ about 2M. Therefore:
 - **Fix rounds go to a fresh developer**, never to the agent that wrote
   the code (no resume / SendMessage of a finished implementation run).
   The fix brief is: the findings verbatim, the repo path and branch, the
-  slice paths, the implementer checklist, and "fix exactly these, then
-  re-validate and re-stage". The staged diff and the work-dir documents
+  slice paths, the implementer checklist with the check gate path, and
+  "fix exactly these, then pass the check gate again". The staged diff and the work-dir documents
   are on disk.
 - A silent agent is not evidence of a long test run; check its latest
   activity before telling the user why it is quiet.
@@ -55,15 +55,18 @@ relevant `analysis.md` sections; for consumers, the **frozen contracts**
 of every upstream interface (code targets exactly these names); the
 `repo_skills.py` output verbatim; branch and "wave N of k"; the implementer
 checklist and the Code Comment Policy verbatim (the developer cannot see
-this file); the work-dir path; "return results — the orchestrator writes
-the documents".
+this file), with the absolute path of `SKILL_PATH/references/check-gate.md`
+for the developer to read; the work-dir path; "return results — the
+orchestrator writes the documents".
 
 **4b. Delegate** every repo of the wave to its developer **in one turn**
 (the first phase's developer, for a repo split into phases).
 
 **4c. Handle each result as it returns** — never block a healthy sibling on
-a broken one. Tests failed → a fresh developer for THAT repo on a fix
-brief (the failure output plus the brief above). `tests:
+a broken one. Tests failed, or `checks: failed` on something the change
+caused → a fresh developer for THAT repo on a fix brief (the failure output
+plus the brief above). `checks: failed` on something outside the change (a
+missing tool, a broken environment) → take it to the user before review. `tests:
 unknown` / `tests: none` → flag it in the review brief and in the repo's
 `progress.md` entry; untested code never passes silently. A returned result
 gets no `progress.md` entry of its own: the one written when its review
@@ -76,7 +79,8 @@ high-risk phase others build on, or `OVER_CAP`). When the last phase is
 staged — or such a boundary is reached — bring the documents up to the
 diff (`SKILL.md`, "Before each review"), then dispatch `REVIEWERS` fresh
 code-reviewers (repos of a wave in parallel), mode per-repo, with the
-slices the developers got, their summaries and test results, and the
+slices the developers got, their summaries with the `tests:`, `checks:`
+and `baseline:` lines, and the
 work-dir path; each runs `git diff --cached` itself. Split among several
 reviewers, each brief owns production modules only, as `SKILL.md`
 describes.
@@ -85,7 +89,7 @@ Re-reviews use the round 2+ brief in `SKILL.md`: one reviewer, on what the
 fixes changed.
 
 - `NEEDS_FIXES` → P0/P1 to a fresh developer for that repo on a fix
-  brief (see "Context budget") → re-validate → re-stage → re-review. P1-only
+  brief (see "Context budget") → check gate → re-stage → re-review. P1-only
   fixes proven by tests / lint / build skip the re-review, as in the
   small-item loop. Review rounds per repo: at most 2 at low risk, 3 at high.
   A P0/P1 that survives one fix round, or whose cause is not evident from

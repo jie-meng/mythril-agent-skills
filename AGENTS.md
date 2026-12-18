@@ -325,6 +325,7 @@ NEVER hand-edit a bundled copy — the next sync overwrites it, and `tests/test_
 | `repo_manager.py` | `shared/git/repo_manager.py` | `git-repo-reader`, `github-code-review-pr` |
 | `git_preflight.py` | `shared/git/git_preflight.py` | `fullstack-apply`, `fullstack-archive`, `fullstack-express`, `fullstack-issue-archive`, `fullstack-issue-create`, `fullstack-propose` |
 | `commit-format.md` | `shared/commit/commit-format.md` | `code-review-staged`, `github-pr-create` |
+| `check-gate.md` | `shared/checks/check-gate.md` | `fullstack-apply`, `fullstack-express` |
 | `plan_lint.py` | `shared/plan/plan_lint.py` | `fullstack-propose`, `fullstack-apply`, `fullstack-express` |
 | `record_lint.py` | `shared/express/record_lint.py` | `fullstack-express`, `fullstack-archive` |
 | `repo_skills.py` | `shared/workspace/repo_skills.py` | `fullstack-init`, `fullstack-explore`, `fullstack-apply`, `fullstack-express` |

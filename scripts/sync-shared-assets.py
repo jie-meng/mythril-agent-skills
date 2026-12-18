@@ -202,6 +202,22 @@ def specs() -> list[SyncSpec]:
         )
     )
 
+    # --- shared/checks/check-gate.md → <skill>/references/check-gate.md
+    # The machine checks (format, lint, types, build, commit hooks) that
+    # run before a code review, so the review reads behavior and the commit
+    # after it passes the hooks.
+    check_gate_consumers = ("fullstack-apply", "fullstack-express")
+    out.append(
+        SyncSpec(
+            source=SHARED_ROOT / "checks" / "check-gate.md",
+            targets=tuple(
+                SKILLS_ROOT / skill / "references" / "check-gate.md"
+                for skill in check_gate_consumers
+            ),
+            description="pre-review check gate",
+        )
+    )
+
     # --- shared/secrets/secret_guard.py → <skill>/scripts/secret_guard.py
     # Every skill whose script reads an API token from the environment
     # redacts it from all output and refuses misordered request arguments.

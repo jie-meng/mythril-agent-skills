@@ -28,8 +28,9 @@ directory:
    item:
    - **One repo, no frozen contract touched** (the common case — a pasted
      log, a manual-test finding, a small tweak) → small and low risk: you
-     edit the code yourself, one independent code-reviewer pass, at most
-     one confirmation.
+     edit the code yourself, pass the check gate
+     (`references/check-gate.md` section 3), then one independent
+     code-reviewer pass, at most one confirmation.
    - **Several repos, or a frozen contract changes** → re-run
      `compute_waves.py` on the work dir (it layers every repo in the
      table; run only the affected repos, in that wave order), run

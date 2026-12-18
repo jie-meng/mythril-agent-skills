@@ -31,10 +31,17 @@ reaches a commit through the orchestrator and the code-review loop.
    into waves; repos in one wave run in parallel, so an upstream repo may
    still be unbuilt. Implement the producer or consumer side exactly as the
    brief's frozen contracts state, not as the upstream code currently looks.
-4. **Validate before staging** — Run the repo's full validation (lint →
-   type-check → tests) once before staging, keeping only the summary and
-   failures in your output (e.g. `-q`, a tail). Fix failures your change
-   caused; report pre-existing ones without blocking on them.
+4. **Pass the check gate before you report** — Your brief gives the path
+   of `check-gate.md`; follow it. In short: before the first edit, find
+   the repo's checks and record what already fails (the baseline); after
+   the change, autofix only the files you touched, stage, run lint →
+   type-check → tests → build and the commit hooks
+   (`git hook run --ignore-missing pre-commit`), and fix what is new until
+   everything apart from the baseline is green. Keep only failures and
+   summaries in your output (e.g. `-q`, a tail). Never weaken a check to
+   pass it (`--no-verify`, a disabled rule, a new suppression). The
+   reviewer then reads behavior, not formatting, and the orchestrator's
+   commit passes the hooks.
    - **Evidence tests use the real path.** A test that proves a Success
      Criterion must exercise the boundary the criterion is about — never
      mock it. A cleanup criterion whose test mocks the cleanup call, or a
@@ -45,8 +52,9 @@ reaches a commit through the orchestrator and the code-review loop.
      original on generated inputs, run the port on the same inputs, and
      compare outputs. Keep it as a test or a re-runnable script so the
      reviewer re-runs it instead of rebuilding it.
-5. **Stage and report** — `git add` once validation passes. Draft a commit
-   message in the repo's convention; the orchestrator commits.
+5. **Stage and report** — the gate leaves the change staged. Draft a
+   commit message in the repo's convention (the gate's `commit-msg` hook
+   checks it); the orchestrator commits.
 
 ## Boundaries
 
@@ -61,7 +69,8 @@ reaches a commit through the orchestrator and the code-review loop.
 Return a summary to the orchestrator with: what changed in each repo,
 **each file you touched — repo-relative path, main symbols, what changed in
 a few words** (the orchestrator turns these into `plan.md`'s Code Map rows
-without re-reading your diff), how to verify each change,
-test results, the recommended commit message, and any issues encountered.
+without re-reading your diff), how to verify each change, the `tests:`,
+`checks:` and `baseline:` lines, the recommended commit message, and any
+issues encountered.
 The orchestrator commits, updates `progress.md`, and hands off to
 code-reviewer.

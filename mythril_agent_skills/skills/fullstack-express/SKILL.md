@@ -37,6 +37,7 @@ independent review are the same in both.
 | File | Read when |
 |------|-----------|
 | `references/template-record.<lang>.md` | Step 4, before writing `record.md` |
+| `references/check-gate.md` | Step 5: before the first edit in a repo, and before every review |
 | `references/acceptance-loop.md` | Feedback on an active express item, or the user accepts it |
 | `references/MERMAID-RULES.md` | Only when a `mermaid_lint` error is unclear |
 
@@ -311,7 +312,8 @@ the git questions of Step 3 that are still open, and go to Step 5.
    `python3 SKILL_PATH/scripts/repo_skills.py <repo>` and the `SKILL.md` of
    each matching repo skill. Find the documented test command — else
    `tests: unknown` (tests exist, no documented command) or `tests: none`.
-   Never run a guessed test command.
+   Never run a guessed test command. Then find the repo's checks and take
+   the baseline: `references/check-gate.md` sections 1–2.
 3. **Implement the approach and nothing else.** `fix` → a regression test
    that fails without the fix, in each repo that has tests; `feat` → tests
    for the new behavior; `refactor` → no existing assertion changes. A test
@@ -320,10 +322,15 @@ the git questions of Step 3 that are still open, and go to Step 5.
    database row, a console setting, also one made while investigating — is
    part of the item: undo it when it was only a probe, otherwise write it
    under **Outside the repos** with how to undo it. Nothing else shows it.
-4. Run lint → type-check → tests → build as the repo supports, keeping only
-   the summary and failures. No long-running servers or open ports.
-5. `git add` the change. In record mode the record then catches up with the
-   diff, before anyone reviews it:
+4. **Pass the check gate** (`check-gate.md` section 3): autofix the touched
+   files, `git add` the change, run lint → type-check → tests → build as the
+   repo supports and the commit hooks on the staged change, fix what is
+   new, repeat until green. Keep only failures and summaries in the
+   output. No long-running servers or open ports. A failure outside the
+   change (a missing tool, a broken environment) → stop and tell the user
+   before the review.
+5. In record mode the record then catches up with the staged diff, before
+   anyone reviews it:
 
    ```bash
    python3 SKILL_PATH/scripts/plan_lint.py --code-map <repo> <work-dir>
@@ -351,7 +358,7 @@ together. Its brief:
   is the plan"; traceless: "no work item — the criteria in this brief are
   the plan";
 - the Success Criteria quoted, the cause or current state in one line, your
-  change summary, and the test result;
+  change summary, and the `tests:`, `checks:` and `baseline:` lines;
 - the acceptance line: "the change meets every SC and nothing else changes
   behavior" (`refactor`: "behavior is unchanged"); in record mode "and
   `record.md`'s Approach and diagram match the diff"; with several repos
@@ -363,8 +370,8 @@ Never self-review when a subagent is available. The host cannot load
 brief; failing that, self-review and say so in Verification.
 
 - `PASS` / `PASS_WITH_RISKS` → Step 7.
-- `NEEDS_FIXES` → fix, re-run the checks, and stage again (Step 5, items 4
-  and 5). Every finding is a P1 and tests / lint / build prove each fix →
+- `NEEDS_FIXES` → fix and pass the check gate again (Step 5, items 4 and
+  5). Every finding is a P1 and the tests and the gate prove each fix →
   the review is closed, no new round. A P0, or a fix nothing mechanical
   proves → **one** confirmation round: a fresh reviewer on the previous
   output plus the new diff. Still open after it → stop and ask the user; a
@@ -391,7 +398,9 @@ Once per repo, in the Repositories table's order:
    has no `secrets` command. A `FINDING=` is a stored credential in a
    staged line: look at the file only through
    `python3 workspace.py secrets cat <file>` (never `git diff` or a plain
-   read), replace the value with an environment lookup, and restage.
+   read), replace the value with an environment lookup, and restage. A
+   commit hook still fails → `check-gate.md` section 5: a mechanical fix
+   is restaged and committed without a new review; never `--no-verify`.
 2. **Push** with `git push -u origin HEAD`. Straight to `<default>` and
    rejected because the remote moved → stop and ask (offer
    `git pull --rebase`, then push).

@@ -68,6 +68,7 @@ for them.
 | `references/template-rules.<lang>.md` | Writing document prose or the final report |
 | `references/review-formats.<lang>.md` | Writing a code review or cross-repo section in `review.md` |
 | `references/cross-repo-review.md` | After the final wave of a multi-repo item |
+| `references/check-gate.md` | Step 4: before the first edit in a repo, and before every review or re-review |
 | `references/developer-loop.md` | Step 4, only for a large item |
 | `references/pr-creation.md` | Step 7, only when `github_repos=true` |
 | `references/no-vcs-repos.md` | A repo in scope has no git metadata |
@@ -292,24 +293,26 @@ one — inside the repo:
 5. Find the test command: documented in README/AGENTS → use it; a test
    layout but no documented command → `tests: unknown`; nothing → `tests:
    none`. Never invent or run a guessed test command.
-6. Set up the environment (venv, nvm, …), implement per the plan and the
-   Code Comment Policy. While iterating, run the tests of the touched
-   modules; before staging, run lint → type-check → tests → build once as
-   the repo supports, keeping only the summary and failures in the output.
-   A test that proves a Success Criterion exercises the boundary the
-   criterion names — never a mock of it. Porting existing logic → a
-   differential check (original vs port on the same generated inputs),
-   kept as a test or re-runnable script.
-7. Repo docs (README, `docs/`, architecture notes) that describe what you
+6. Set up the environment (venv, nvm, …). Then find the repo's checks and
+   take the baseline: `references/check-gate.md` sections 1–2.
+7. Implement per the plan and the Code Comment Policy. While iterating, run
+   the tests of the touched modules. A test that proves a Success Criterion
+   exercises the boundary the criterion names — never a mock of it.
+   Porting existing logic → a differential check (original vs port on the
+   same generated inputs), kept as a test or re-runnable script.
+8. Repo docs (README, `docs/`, architecture notes) that describe what you
    changed are updated in the same change. They describe the design as it
    now stands, never this work item's progress ("Phase 1 done", "T12
    landed"): that lives in `progress.md`, and in a repo doc every later
    phase has to rewrite it.
-8. No long-running dev servers or listening ports.
-9. Stage everything (`git add .`). Result: changed files (repo-relative),
-   test result (`tests: passed | failed | unknown (no run command
-   documented) | none`), any drift from a frozen contract, a commit message
-   in the repo's convention.
+9. No long-running dev servers or listening ports.
+10. Pass the check gate (`check-gate.md` section 3): autofix the touched
+    files, stage everything (`git add .`), run the checks and the commit
+    hooks, fix what is new, repeat until green. Result: changed files
+    (repo-relative), test result (`tests: passed | failed | unknown (no run
+    command documented) | none`), the `checks:` and `baseline:` lines, any
+    drift from a frozen contract, a commit message in the repo's
+    convention.
 
 ### Small item — you write the code
 
@@ -321,15 +324,17 @@ For each wave:
    **code-reviewer** subagent, all repos of the wave in one turn, mode
    per-repo, with: the repo's tasks and the Success Criteria it proves
    (quote them), the relevant `analysis.md` section paths, your change
-   summary and test result, the repo skills you followed, and the work-dir
-   path. It runs `git diff --cached` itself. Never self-review when a
-   subagent is available — you wrote the code and carry its assumptions.
-4. `NEEDS_FIXES` → fix. If every finding is P1 and each fix is proven by
-   tests / lint / build, re-run those instead of a review round. A P0, or a
-   fix nothing mechanical proves, gets a confirmation review — a fresh
-   code-reviewer on the round-2+ brief below; one at low risk, up to two at
-   high. Still open after it → escalate to the user (a P0 never closes as a
-   known risk). `FAIL` → stop that repo and take it to the user.
+   summary, the `tests:`, `checks:` and `baseline:` lines, the repo skills
+   you followed, and the work-dir path. It runs `git diff --cached` itself.
+   Never self-review when a subagent is available — you wrote the code and
+   carry its assumptions.
+4. `NEEDS_FIXES` → fix, then pass the check gate again. If every finding
+   is P1 and each fix is proven by tests and the gate, that replaces a
+   review round. A P0, or a fix nothing mechanical proves, gets a
+   confirmation review — a fresh code-reviewer on the round-2+ brief
+   below; one at low risk, up to two at high. Still open after it →
+   escalate to the user (a P0 never closes as a known risk). `FAIL` → stop
+   that repo and take it to the user.
 5. The review is closed (below) → record and commit (4e), then the wave
    gate.
 
@@ -431,6 +436,9 @@ green repo hostage to a red sibling):
    staged line: look at the file only through
    `python3 workspace.py secrets cat <file>` (never `git diff` or a plain
    read), replace the value with an environment lookup, and restage.
+   A commit hook still fails → `check-gate.md` section 5: a mechanical
+   fix is restaged and committed without a new review; never
+   `--no-verify`.
 3. `progress.md` — one dated entry per commit: the result first
    (`**Result**:` / `**结果**：`), then the commit line; see the template.
    No separate entry for "implemented, awaiting review". A change made

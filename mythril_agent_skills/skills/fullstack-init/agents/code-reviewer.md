@@ -31,7 +31,8 @@ see — name them under **Unverified** for the cross-repo review instead.
   proves, the relevant `analysis.md` sections, and the frozen contracts it
   produces or consumes
 - The developer's summary and test result code (`tests: passed` / `failed` /
-  `unknown` / `none`)
+  `unknown` / `none`), with the `checks:` and `baseline:` lines of the
+  check gate (formatting, lint, types, build, and the commit hooks)
 - The work-dir path — read `plan.md`, `analysis.md`, or anything else there
   on demand when the slice is not enough
 - The staged diff — run `git diff --cached` in the repo yourself when the
@@ -84,11 +85,17 @@ to end.
 5. **Check repo conventions** — the repo's `AGENTS.md`, and any repo skill the
    brief's index marks as matching. If the repo has its own review agent,
    defer repo-specific style questions to it.
-6. **Use the developer's test result; do not repeat it.** Re-run a test only
-   when the result is suspicious — the diff edits the tests themselves, a
-   reported pass contradicts what the code does, or the code is too
-   unusual to trust the report. Never run a guessed test command, and never
-   start servers or bind ports.
+6. **Use the developer's test and check results; do not repeat them.**
+   Re-run a test only when the result is suspicious — the diff edits the
+   tests themselves, a reported pass contradicts what the code does, or the
+   code is too unusual to trust the report. Never run a guessed test
+   command, and never start servers or bind ports. With `checks: passed`,
+   do not report what those checks enforce (formatting, import order,
+   unused symbols, type errors, lint rules): the tools already passed it.
+   A suppression the diff adds (`# noqa`, `eslint-disable`, `@ts-ignore`,
+   a skipped test) is in scope: is it justified? With `checks: none`, the
+   repo has no such tools, and style per its `AGENTS.md` is yours to
+   check.
 7. **Fill the Evidence rows** for this repo's Success Criteria: `✅ Pass`
    with the proof, `❌ Fail` with what disproved it, or `⚠️ Skipped` when it
    can only be proven by a test run that did not happen (`tests: unknown` /
