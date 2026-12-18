@@ -1,0 +1,70 @@
+mythril_agent_skills/skills/repo-baseline/references/TOOLCHAINS.md
+  s_f0393aee2acd20::t_9739333eacfa13 1-120
+.workbuddy-plugin/marketplace.json
+  s_f0393aee2acd20::t_c109f8b5bbc46b 12,24,191-207
+  s_f0393aee2acd20::t_75505aa4c60c8e 208-210
+README.zh-CN.md
+  s_f0393aee2acd20::t_cf9caec3da7561 116-127,521,530,799
+  s_f0393aee2acd20::t_9df6ab3fa0519c 115
+mythril_agent_skills/skills/repo-baseline/SKILL.md
+  s_f0393aee2acd20::t_f5aaad2901e0f6 209-211
+  s_f0393aee2acd20::t_bc757374c151f0 1-208,212-246
+mythril_agent_skills/skills/repo-baseline/assets/githooks/commit-msg
+  s_f0393aee2acd20::t_fb23208b475144 1-16
+mythril_agent_skills/skills/repo-baseline/references/CHECKS.md
+  s_f0393aee2acd20::t_c2f7102b43826e 1-109,111-130
+  s_f0393aee2acd20::t_00806cdab998cf 110,131
+mythril_agent_skills/cli/skills_check.py
+  s_f0393aee2acd20::t_cf9caec3da7561 82,107,1418
+tests/skills/test_repo_baseline.py
+  s_f0393aee2acd20::t_da0d48f149ef82 65-74
+  s_f0393aee2acd20::t_748d36da78bd6a 1-64,75-441
+pyproject.toml
+  s_f0393aee2acd20::t_cf9caec3da7561 95
+AGENTS.md
+  s_f0393aee2acd20::t_cf9caec3da7561 213-221
+mythril_agent_skills/skills/repo-baseline/assets/githooks/pre-push
+  s_f0393aee2acd20::t_78e6077f7fb1e4 1-19
+.claude-plugin/marketplace.json
+  s_f0393aee2acd20::t_cf9caec3da7561 13,25,192-208
+  s_f0393aee2acd20::t_badb54d29bb0e2 209-211
+mythril_agent_skills/skills/repo-baseline/scripts/repo_scan.py
+  s_f0393aee2acd20::t_51fbfddc3bd1e1 1-210,215-251,263-374,376-377,379-472,474,477-584,591-613,616-619,621-678,681-686,697-702,705-770,772-1040,1043-1196,1203-1318,1324-1453,1456-1458,1460,1464,1466,1468-1541,1551-1557,1560-1598,1601-1714,1719-1755,1757-1845,1848-1983,1985-2021,2027-2164,2170-2219
+  s_f0393aee2acd20::t_0e02ae26ca285f 375,378,473,475-476,585-590,614-615,703-704,771,1041-1042,1454-1455,1459,1461-1463,1465,1467,1558-1559,1599-1600,1715-1718,1756
+  s_f0393aee2acd20::t_bc389806786093 1846-1847
+  s_f0393aee2acd20::t_2261f1ac091946 1197-1202
+  s_f0393aee2acd20::t_da0d48f149ef82 211-214,252-262,1542-1550
+  s_f0393aee2acd20::t_086c7b4a43d328 620,1319-1323,1984,2165,2169
+  s_f0393aee2acd20::t_efc4124c9873c4 2166-2168
+  s_f0393aee2acd20::t_6a69ab7dd78e7e 679-680,687-696
+  s_f0393aee2acd20::t_80889e75fbc596 2022-2026
+mythril_agent_skills/skills/repo-baseline/assets/githooks/pre-commit
+  s_f0393aee2acd20::t_2bab7a6fa56ae5 1-18
+mythril_agent_skills/skills/repo-baseline/references/HOOKS.md
+  s_f0393aee2acd20::t_b7adaaea4828d5 1-120
+mythril_agent_skills/skills/repo-baseline/assets/githooks/install-git-hooks.sh
+  s_f0393aee2acd20::t_1bae0cb2ff7654 1-117
+mythril_agent_skills/skills/repo-baseline/references/AGENTS-MD.md
+  s_f0393aee2acd20::t_93086f9d893e11 1-92
+README.md
+  s_f0393aee2acd20::t_cf9caec3da7561 116-127,521,530,832
+  s_f0393aee2acd20::t_464737824a24fd 115
+plugins/repo-baseline/skills/repo-baseline
+  s_f0393aee2acd20::t_d57ffb61605604 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1a7baf3724a3364df10612115f841b8c060a6e1c",
+  "prompts": {},
+  "sessions": {
+    "s_f0393aee2acd20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "82d98636-5bec-45fd-8913-3e1b982506cd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
