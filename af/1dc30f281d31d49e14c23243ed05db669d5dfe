@@ -1,0 +1,31 @@
+mythril_agent_skills/skills/repo-baseline/SKILL.md
+  s_f0393aee2acd20::t_5d2ed75e5d34bb 176-182,222-225,243-253
+  s_f0393aee2acd20::t_72a387c40d967e 254
+tests/skills/test_repo_baseline.py
+  s_f0393aee2acd20::t_0e2825911051c5 564-686
+mythril_agent_skills/skills/repo-baseline/scripts/repo_scan.py
+  s_f0393aee2acd20::t_68e7b1736da5a5 195-211,238-245,298-306,308-309,315-316,668-669,673-679,682-683,686-687
+  s_f0393aee2acd20::t_21c7a81039bf53 96-105,770,1101-1130,1217-1239,1258-1264,1422,1509,2223-2233
+  s_f0393aee2acd20::t_21a929f1bfbd74 809-814,860,875,1842-1843,1856-1866
+  s_f0393aee2acd20::t_df13e92b94e369 1853,1855
+  s_f0393aee2acd20::t_8331b36b52ae7c 670-672
+  s_f0393aee2acd20::t_3ed04381c6f80d 2234
+mythril_agent_skills/skills/repo-baseline/references/CHECKS.md
+  s_f0393aee2acd20::t_5d2ed75e5d34bb 60-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "af1dc30f281d31d49e14c23243ed05db669d5dfe",
+  "prompts": {},
+  "sessions": {
+    "s_f0393aee2acd20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "82d98636-5bec-45fd-8913-3e1b982506cd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
