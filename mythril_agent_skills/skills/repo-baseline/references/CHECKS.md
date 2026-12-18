@@ -40,7 +40,15 @@ existing file".
 ## Code quality
 
 `quality.<eco>.<kind>[@dir]` for kind in `lint`, `format`, `types` (Python,
-TS, Terraform), and `test`:
+TS, Terraform), and `test`. Shell gets `lint` (must) and `format` (shfmt,
+nice).
+
+A tool counts as configured when it has a config file or a dependency
+entry, or when a pre-commit config, hook, CI job or task script runs it (for
+tools that need no config, such as shfmt, shellcheck, `npx prettier`).
+Monorepo sub-packages are credited only with what their own scripts run.
+Tools that both lint and format count for both slots: ruff, Biome, RuboCop,
+Standard, ktlint (whose config is `ktlint_*` keys in `.editorconfig`).
 
 | Status | Meaning | Action |
 |---|---|---|
@@ -51,6 +59,10 @@ TS, Terraform), and `test`:
 
 Also: `quality.node.ts-strict` (tsconfig without `"strict": true`; check the
 `extends` chain before reporting).
+
+`quality.markup.format` (nice) only appears in repos with 10 or more
+Markdown/YAML files: it looks for markdownlint, yamllint, Prettier, dprint
+or mdformat. Recommend it for doc-heavy repos only.
 
 Tests (`quality.<eco>.test`) report the test-file / source-file counts. Zero
 tests is `missing`. Tests that nothing runs is `review`. Judge whether the tests

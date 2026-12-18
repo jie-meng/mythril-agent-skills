@@ -439,3 +439,125 @@ class TestScanner:
         text = self.render(report)
         assert "Summary:" in text
         assert report["summary"]["must"] >= 1
+
+
+class TestFormatDetection:
+    """Format checks per ecosystem, including tools without config files."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from repo_scan import Scanner
+        self.scanner = Scanner
+
+    def _run(self, root: Path):
+        scanner = self.scanner(_facts(root), today=dt.date(2026, 12, 1))
+        return {f.id: f for f in scanner.run()}
+
+    def test_rubocop_counts_as_formatter(self, tmp_path):
+        _write(tmp_path, "Gemfile", 'gem "rubocop"\ngem "rspec"\n')
+        _write(tmp_path, ".rubocop.yml", "AllCops: {}\n")
+        _write(tmp_path, "Rakefile", "task :lint do\n  sh 'rubocop'\nend\n")
+        _write(tmp_path, "lib/app.rb")
+        found = self._run(tmp_path)
+        assert found["quality.ruby.lint"].status == "ok"
+        assert found["quality.ruby.format"].status == "ok"
+
+    def test_ktlint_counts_as_formatter(self, tmp_path):
+        _write(tmp_path, "build.gradle.kts",
+               'plugins { id("org.jlleitschuh.gradle.ktlint") }\n')
+        _write(tmp_path, "src/main/kotlin/App.kt")
+        found = self._run(tmp_path)
+        assert found["quality.jvm.lint"].status != "missing"
+        assert found["quality.jvm.format"].status != "missing"
+
+    def test_plain_editorconfig_is_not_ktlint(self, tmp_path):
+        _write(tmp_path, "build.gradle.kts", "plugins { java }\n")
+        _write(tmp_path, ".editorconfig", "root = true\n[*]\nindent_size = 4\n")
+        _write(tmp_path, "src/main/java/App.java")
+        found = self._run(tmp_path)
+        assert found["quality.jvm.lint"].status == "missing"
+        assert found["quality.jvm.format"].status == "missing"
+
+    def test_ktlint_keys_in_editorconfig(self, tmp_path):
+        _write(tmp_path, "build.gradle.kts", "plugins { kotlin }\n")
+        _write(tmp_path, ".editorconfig",
+               "[*.{kt,kts}]\nktlint_standard_no-wildcard-imports = disabled\n")
+        _write(tmp_path, "src/main/kotlin/App.kt")
+        found = self._run(tmp_path)
+        assert found["quality.jvm.format"].status != "missing"
+
+    def test_shell_tools_without_config_detected_when_run(self, tmp_path):
+        _write(tmp_path, "scripts/deploy.sh", "#!/bin/sh\n")
+        _write(tmp_path, "Makefile",
+               "lint:\n\tshellcheck scripts/*.sh\n\tshfmt -d scripts\n")
+        found = self._run(tmp_path)
+        assert found["quality.shell.lint"].status == "ok"
+        assert found["quality.shell.format"].status == "ok"
+
+    def test_shell_format_missing_is_nice(self, tmp_path):
+        _write(tmp_path, "scripts/deploy.sh", "#!/bin/sh\n")
+        found = self._run(tmp_path)
+        assert found["quality.shell.lint"].severity == "must"
+        assert found["quality.shell.format"].status == "missing"
+        assert found["quality.shell.format"].severity == "nice"
+
+    def test_prettier_run_via_npx_counts(self, tmp_path):
+        _write(tmp_path, "package.json",
+               '{"scripts": {"format:check": "npx prettier --check ."}}')
+        _write(tmp_path, "src/a.js")
+        found = self._run(tmp_path)
+        assert found["quality.node.format"].status == "ok"
+
+    def test_root_command_not_credited_to_sub_package(self, tmp_path):
+        _write(tmp_path, "package.json",
+               '{"devDependencies": {"eslint": "^9"},'
+               ' "scripts": {"lint": "eslint ."}}')
+        _write(tmp_path, "eslint.config.js")
+        _write(tmp_path, "src/a.js")
+        _write(tmp_path, "site/package.json", '{"scripts": {"dev": "vite"}}')
+        _write(tmp_path, "site/main.js")
+        found = self._run(tmp_path)
+        assert found["quality.node.lint"].status == "ok"
+        assert found["quality.node.lint@site"].status == "missing"
+
+    def test_generic_command_does_not_imply_tool(self, tmp_path):
+        _write(tmp_path, "Gemfile", "source 'https://rubygems.org'\n")
+        _write(tmp_path, "Makefile", "check:\n\tbundle exec rake test\n")
+        _write(tmp_path, "lib/app.rb")
+        found = self._run(tmp_path)
+        assert found["quality.ruby.format"].status == "missing"
+
+
+class TestMarkupCheck:
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from repo_scan import Scanner
+        self.scanner = Scanner
+
+    def _markup(self, root: Path):
+        scanner = self.scanner(_facts(root), today=dt.date(2026, 12, 1))
+        return {f.id: f for f in scanner.run()}.get("quality.markup.format")
+
+    def _docs(self, root: Path, count: int) -> None:
+        for i in range(count):
+            _write(root, f"docs/page{i}.md", "# x\n")
+
+    def test_skipped_for_few_docs(self, tmp_path):
+        self._docs(tmp_path, 3)
+        assert self._markup(tmp_path) is None
+
+    def test_missing_for_doc_heavy_repo(self, tmp_path):
+        self._docs(tmp_path, 12)
+        finding = self._markup(tmp_path)
+        assert (finding.status, finding.severity) == ("missing", "nice")
+
+    def test_markdownlint_config_ok(self, tmp_path):
+        self._docs(tmp_path, 12)
+        _write(tmp_path, ".markdownlint.json", "{}")
+        assert self._markup(tmp_path).status == "ok"
+
+    def test_prettier_dependency_ok(self, tmp_path):
+        self._docs(tmp_path, 12)
+        _write(tmp_path, "package.json",
+               '{"devDependencies": {"prettier": "^3"}}')
+        assert self._markup(tmp_path).status == "ok"

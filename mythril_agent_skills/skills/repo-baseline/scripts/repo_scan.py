@@ -460,11 +460,16 @@ TOOLS: dict[str, tuple[ToolSpec, ...]] = {
         ToolSpec("cargo test", "test", builtin=True, command="cargo test"),
     ),
     "jvm": (
-        ToolSpec("spotless", "format", deps=("spotless",), command="spotless"),
-        ToolSpec("ktlint", "lint", (".ktlint", ".editorconfig"),
-                 deps=("ktlint",), command="ktlint"),
+        ToolSpec("spotless", "format", deps=("spotless",), command="spotless",
+                 wire=r"spotless\w*"),
+        # ktlint both lints and formats; its config lives in .editorconfig
+        # (ktlint_* keys), which detect_tools checks separately.
+        ToolSpec("ktlint", "lint", (".ktlint",), deps=("ktlint",),
+                 command="ktlint", wire=r"ktlint\w*"),
+        ToolSpec("ktlint-format", "format", (".ktlint",), deps=("ktlint",),
+                 command="ktlint", wire=r"ktlint\w*"),
         ToolSpec("detekt", "lint", ("detekt.yml", "config/detekt/detekt.yml"),
-                 deps=("detekt",), command="detekt"),
+                 deps=("detekt",), command="detekt", wire=r"detekt\w*"),
         ToolSpec("checkstyle", "lint", ("checkstyle.xml",
                                         "config/checkstyle/checkstyle.xml"),
                  deps=("checkstyle",), command="checkstyle"),
@@ -496,6 +501,11 @@ TOOLS: dict[str, tuple[ToolSpec, ...]] = {
                  command="rubocop"),
         ToolSpec("standard", "lint", (".standard.yml",), deps=("standard",),
                  command="standardrb"),
+        # RuboCop's Layout cops and Standard are the Ruby formatters too.
+        ToolSpec("rubocop-format", "format", (".rubocop.yml",),
+                 deps=("rubocop",), command="rubocop"),
+        ToolSpec("standard-format", "format", (".standard.yml",),
+                 deps=("standard",), command="standardrb"),
         ToolSpec("rspec", "test", (".rspec",), deps=("rspec",),
                  command="rspec"),
         ToolSpec("minitest", "test", deps=("minitest",), command="test"),
@@ -541,12 +551,32 @@ TOOLS: dict[str, tuple[ToolSpec, ...]] = {
     ),
 }
 
+MARKUP_MIN_FILES = 10
+MARKUP_TOOLS: dict[str, tuple[str, ...]] = {
+    "markdownlint": (".markdownlint.json", ".markdownlint.jsonc",
+                     ".markdownlint.yaml", ".markdownlint.yml",
+                     ".markdownlint-cli2.jsonc", ".markdownlint-cli2.yaml",
+                     ".markdownlint-cli2.cjs", ".markdownlint-cli2.mjs",
+                     ".markdownlintrc"),
+    "yamllint": (".yamllint", ".yamllint.yml", ".yamllint.yaml"),
+    "prettier": (".prettierrc", ".prettierrc.json", ".prettierrc.yml",
+                 ".prettierrc.yaml", ".prettierrc.js", ".prettierrc.cjs",
+                 ".prettierrc.mjs", "prettier.config.js",
+                 "prettier.config.mjs"),
+    "dprint": ("dprint.json", ".dprint.json"),
+    "mdformat": (".mdformat.toml",),
+}
+
 KIND_SEVERITY = {"lint": "must", "format": "should", "types": "should",
                  "test": "must"}
 # Type checking only applies where the language is dynamically typed or
 # offers an optional checker.
 TYPES_APPLY = {"python", "node", "terraform"}
-NO_FORMAT_CHECK = {"shell"}
+# (ecosystem, kind) pairs whose default severity differs from KIND_SEVERITY.
+SEVERITY_OVERRIDES = {("shell", "format"): "nice", ("terraform", "types"): "nice"}
+# Commands too generic to prove that a specific tool is wired in.
+GENERIC_COMMANDS = {"test", "lint", "fmt", "format", "build", "analyze",
+                    "validate", "check"}
 
 
 def dep_text(facts: RepoFacts, eco: str, base: str) -> str:
@@ -596,6 +626,10 @@ def detect_tools(facts: RepoFacts, eco: str, base: str,
     sections = ini_sections(facts.read(join(base, "setup.cfg"))
                             + "\n" + facts.read(join(base, "tox.ini")))
     blob = dep_text(facts, eco, base)
+    automation = automation_text(facts) if base in ("", ".") else (
+        package_automation(facts, base))
+    editorconfig = facts.read(join(base, ".editorconfig")) + facts.read(
+        ".editorconfig") if eco == "jvm" else ""
     for spec in TOOLS.get(eco, ()):
         hit = spec.builtin
         hit = hit or any(facts.exists(join(base, f)) for f in spec.files)
@@ -608,16 +642,22 @@ def detect_tools(facts: RepoFacts, eco: str, base: str,
             hit = hit or any(d in deps for d in spec.deps)
         else:
             hit = hit or any(has_dep(blob, d) for d in spec.deps)
+        specific = bool(spec.command) and not spec.builtin and (
+            spec.command.split()[0] not in GENERIC_COMMANDS)
         # pre-commit framework hooks count as configuration
-        hit = hit or (spec.command and not spec.builtin and len(spec.command)
-                      > 4 and has_dep(precommit, spec.command.split()[0]))
+        hit = hit or (specific and has_dep(precommit,
+                                           spec.command.split()[0]))
+        # so does a hook, CI job or task script that runs the tool
+        hit = hit or (specific and tool_is_wired(spec, automation))
+        if spec.name.startswith("ktlint") and "ktlint" in editorconfig:
+            hit = True
         if spec.name == "android-lint" and android:
             hit = True
         if hit:
             found.append(spec)
     names = {t.name for t in found}
     if "ruff" in names and "ruff-format" not in names and has_dep(
-        automation_text(facts), "ruff format"
+        automation, "ruff format"
     ):
         found.append(next(t for t in TOOLS["python"] if t.name ==
                           "ruff-format"))
@@ -696,6 +736,22 @@ def automation_text(facts: RepoFacts) -> str:
     text = "\n".join(blobs)
     _AUTOMATION_CACHE[key] = text
     return text
+
+
+def package_automation(facts: RepoFacts, base: str) -> str:
+    """Commands run by a sub-package's own scripts and task files.
+
+    Used to decide what a monorepo package has set up, so a tool the root
+    runs is not credited to every package.
+    """
+    blobs = []
+    scripts = package_json(facts, base).get("scripts")
+    if isinstance(scripts, dict):
+        blobs += [f"{k}: {v}" for k, v in scripts.items()]
+    for name in ("Makefile", "makefile", "justfile", "Taskfile.yml",
+                 "tox.ini", "noxfile.py"):
+        blobs.append(facts.read(join(base, name)))
+    return "\n".join(blobs)
 
 
 def tool_is_wired(spec: ToolSpec, automation: str) -> bool:
@@ -1553,6 +1609,30 @@ class Scanner:
                 continue
             for base in eco.dirs[:8]:
                 self.check_package_quality(eco.id, base)
+        self.check_markup()
+
+    def check_markup(self) -> None:
+        """Markdown/YAML/JSON lint or format — only for doc-heavy repos."""
+        facts = self.facts
+        markup = [p for p in facts.files if not is_skipped(p)
+                  and p.endswith((".md", ".yml", ".yaml"))]
+        if len(markup) < MARKUP_MIN_FILES:
+            return
+        tools = [name for name, cfgs in MARKUP_TOOLS.items()
+                 if facts.first_existing(list(cfgs))
+                 or has_dep(self.automation + self.precommit,
+                            name.split()[0])]
+        if any("prettier" in node_deps(package_json(facts, d))
+               for e in self.ecosystems if e.id == "node" for d in e.dirs):
+            tools.append("prettier")
+        if tools:
+            self.add("quality.markup.format", "quality", "ok", "nice",
+                     f"Markdown/YAML via {', '.join(sorted(set(tools)))}")
+        else:
+            self.add("quality.markup.format", "quality", "missing", "nice",
+                     f"{len(markup)} Markdown/YAML files, no linter or "
+                     "formatter for them",
+                     "Optional: markdownlint-cli2, yamllint, or Prettier")
 
     def check_package_quality(self, eco: str, base: str) -> None:
         tools = detect_tools(self.facts, eco, base, self.precommit,
@@ -1563,10 +1643,8 @@ class Scanner:
         kinds = ["lint", "format", "test"]
         if eco in TYPES_APPLY:
             kinds.insert(2, "types")
-        if eco in NO_FORMAT_CHECK:
-            kinds.remove("format")
         if eco == "shell":
-            kinds = ["lint"]
+            kinds = ["lint", "format"]
         if eco == "node" and not self.is_typescript(base):
             kinds = [k for k in kinds if k != "types"]
         for kind in kinds:
@@ -1576,9 +1654,7 @@ class Scanner:
             if kind == "test":
                 self.check_tests(eco, base, specs, fid)
                 continue
-            sev = KIND_SEVERITY[kind]
-            if eco == "terraform" and kind == "types":
-                sev = "nice"
+            sev = SEVERITY_OVERRIDES.get((eco, kind), KIND_SEVERITY[kind])
             if not specs and not legacy:
                 self.add(fid, "quality", "missing", sev,
                          f"{eco}: no {kind} tool configured", scope=base)
