@@ -160,6 +160,29 @@ def is_usable(device: dict[str, str]) -> bool:
     return device.get("state") in {"ready", "locked", "unknown"}
 
 
+def wda_matches(device: dict[str, str], info: dict[str, Any] | None) -> bool:
+    """Whether the reachable WDA may be running on this device.
+
+    WDA does not expose the UDID, and iOS reports a generic device name,
+    so match on what it does report: simulator or not, phone or pad.
+    ``info`` None means WDA is not reachable; {} means reachable, details
+    unknown.
+    """
+    if info is None or device.get("platform") != "ios":
+        return False
+    if "isSimulator" in info and bool(info["isSimulator"]) != (
+        device.get("kind") == "simulator"
+    ):
+        return False
+    idiom = info.get("userInterfaceIdiom")
+    family = f"{device.get('model', '')} {device.get('name', '')}".lower()
+    if idiom == 0:
+        return "ipad" not in family
+    if idiom == 1:
+        return "ipad" in family
+    return True
+
+
 def choose_backend(
     device: dict[str, str], axe_ok: bool, wda_ok: bool
 ) -> str:
@@ -289,11 +312,13 @@ def resolve_target(
     rid: str | None = None,
     nth: int | None = None,
     exact: bool = False,
+    prefer_editable: bool = False,
 ) -> Element:
     """Pick exactly one element by text or id.
 
-    Exact text matches beat partial ones; among several, a single tappable
-    or editable one wins. Still ambiguous → NeedsChoice (use --nth/--index).
+    Exact text matches beat partial ones; among several, a single editable
+    one wins when typing (``prefer_editable``), then a single tappable or
+    editable one. Still ambiguous → NeedsChoice (use --nth/--index).
     """
     hits = find_elements(listed, text=text, rid=rid, exact=exact)
     what = f'id "{rid}"' if rid else f'text "{text}"'
@@ -313,6 +338,10 @@ def resolve_target(
         hits = exact_hits or hits
     if len(hits) == 1:
         return hits[0]
+    if prefer_editable:
+        editable = [e for e in hits if e.editable]
+        if len(editable) == 1:
+            return editable[0]
     actionable = [e for e in hits if e.clickable or e.editable]
     if len(actionable) == 1:
         return actionable[0]
@@ -490,8 +519,8 @@ def simulator_apps(udid: str, grep: str) -> list[str]:
 
 def physical_ios_apps(udid: str, grep: str) -> list[str]:
     """Installed apps of a physical iOS device via devicectl."""
-    raw = _run(["xcrun", "devicectl", "device", "info", "apps",
-                "--device", udid, "-j", "-"], timeout=60)
+    raw = _run(["xcrun", "devicectl", "device", "info", "apps", "--device", udid,
+                "--include-all-apps", "-j", "-"], timeout=60)
     start = raw.find("{")
     data = json.loads(raw[start:]) if start >= 0 else {}
     apps = data.get("result", {}).get("apps", [])
@@ -748,9 +777,13 @@ class Operator:
         axe_ok = ios_devices.axe_available()
         needs_wda = any(d.get("platform") == "ios" and not (
             d.get("kind") == "simulator" and axe_ok) for d in devices)
-        wda_ok = needs_wda and WdaClient(wda_url).status() is not None
+        info: dict[str, Any] | None = None
+        if needs_wda:
+            client = WdaClient(wda_url)
+            if client.status() is not None:
+                info = client.device_info()
         for dev in devices:
-            dev["backend"] = choose_backend(dev, axe_ok, wda_ok)
+            dev["backend"] = choose_backend(dev, axe_ok, wda_matches(dev, info))
 
     def cmd_devices(self, platform_name: str | None, as_json: bool) -> int:
         wda_url = self.session.get("wda_url") or default_url()
@@ -939,7 +972,8 @@ class Operator:
                               "the screen changed; run `ui` again")
         else:
             el = resolve_target(before, text=args.text, rid=args.id,
-                                nth=args.nth, exact=args.exact)
+                                nth=args.nth, exact=args.exact,
+                                prefer_editable=getattr(args, "editable", False))
         if not el.enabled:
             print(f"WARNING: target is disabled: {format_element(el)}")
         x, y = el.center
@@ -968,7 +1002,8 @@ class Operator:
         if args.into or args.into_id or args.into_index is not None:
             ns = argparse.Namespace(text=args.into, id=args.into_id,
                                     index=args.into_index, nth=args.nth,
-                                    exact=args.exact, xy=None, img_xy=None)
+                                    exact=args.exact, xy=None, img_xy=None,
+                                    editable=True)
             x, y, label = self.target(backend, ns, before)
             field_el = next((e for e in before if e.center == (x, y)), None)
             backend.tap(x, y)

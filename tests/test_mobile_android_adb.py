@@ -165,3 +165,14 @@ class TestIsPng:
         from android_adb import is_png
         assert is_png(b"\x89PNG\r\n\x1a\nrest")
         assert not is_png(b"error: device offline")
+
+
+class TestIsConnectionError:
+    """Tests for android_adb.is_connection_error."""
+
+    def test_messages(self):
+        from android_adb import is_connection_error
+        assert is_connection_error("adb: device 'ABCD1234' not found")
+        assert is_connection_error("error: device offline")
+        assert is_connection_error("error: device unauthorized.")
+        assert not is_connection_error("ERROR: could not get idle state.")

@@ -164,6 +164,14 @@ def keycode(name: str) -> str:
     )
 
 
+def is_connection_error(message: str) -> bool:
+    """True when adb failed because the device itself is not reachable."""
+    lowered = message.lower()
+    return any(s in lowered for s in (
+        "not found", "offline", "unauthorized", "no devices", "device still",
+    ))
+
+
 def is_png(data: bytes) -> bool:
     """True when the bytes start with a PNG signature."""
     return data.startswith(b"\x89PNG\r\n\x1a\n")
@@ -217,6 +225,9 @@ def dump_ui_raw(serial: str, attempts: int = 3) -> str:
             out = run_adb(serial, ["exec-out", "uiautomator", "dump", "/dev/tty"],
                           DUMP_TIMEOUT)
         except AdbError as exc:
+            if is_connection_error(str(exc)):
+                raise AdbError(f"{exc} — is the device still connected? "
+                               "Run `adb devices`") from exc
             out, last_error = "", str(exc)
         if "<hierarchy" in out:
             return out

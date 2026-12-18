@@ -153,6 +153,15 @@ class WdaClient:
             return None
         return data if isinstance(data, dict) else None
 
+    def device_info(self) -> dict[str, Any]:
+        """``GET /wda/device/info``: idiom (0 phone, 1 pad), isSimulator, ..."""
+        try:
+            value = self.request("GET", "/wda/device/info",
+                                 timeout=STATUS_TIMEOUT).get("value", {})
+        except WdaError:
+            return {}
+        return value if isinstance(value, dict) else {}
+
     def ensure_session(self) -> str:
         """Reuse the current session, or create one."""
         if self.session_id:

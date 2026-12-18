@@ -230,3 +230,21 @@ class TestParser:
         from mobile import build_parser
         args = build_parser().parse_args(["swipe", "--from", "1,2", "--to", "3,4"])
         assert (args.start, args.end) == ("1,2", "3,4")
+
+
+class TestResolveTargetEditable:
+    """Tests for resolve_target(prefer_editable=True)."""
+
+    def test_search_field_wins_when_typing(self):
+        import mobile
+        from ui_tree import Element
+        listed = [
+            Element(kind="Button", text="搜索", clickable=True, index=1),
+            Element(kind="SearchField", text="搜索", clickable=True,
+                    editable=True, index=2),
+            Element(kind="Image", text="搜索", clickable=True, index=3),
+        ]
+        with pytest.raises(mobile.NeedsChoice):
+            mobile.resolve_target(listed, text="搜索")
+        assert mobile.resolve_target(listed, text="搜索",
+                                     prefer_editable=True).index == 2

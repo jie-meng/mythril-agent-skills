@@ -445,3 +445,48 @@ class TestCleanLabel:
         assert clean_label("icon_close@3x.png 关闭") == "关闭"
         assert clean_label("  a \n b ") == "a b"
         assert clean_label("Version 2.0") == "Version 2.0"
+
+
+class TestScreenBox:
+    """Tests for ui_tree.screen_box."""
+
+    def test_root_beats_oversized_background(self):
+        from ui_tree import Element, screen_box, visible_elements
+        els = [
+            Element(kind="Application", text="设置", bounds=(0, 0, 414, 896)),
+            Element(kind="Other", bounds=(-12, 797, 426, 2680)),
+            Element(kind="StaticText", text="词典", bounds=(38, 75, 114, 103)),
+        ]
+        assert screen_box(els) == (0, 0, 414, 896)
+        assert any(e.text == "词典" for e in visible_elements(els))
+
+    def test_android_first_node(self):
+        from ui_tree import Element, screen_box
+        els = [Element(kind="FrameLayout", bounds=(0, 0, 1080, 2400)),
+               Element(kind="View", bounds=(0, 0, 1080, 5000))]
+        assert screen_box(els) == (0, 0, 1080, 2400)
+
+    def test_empty(self):
+        from ui_tree import screen_box
+        assert screen_box([]) == (0, 0, 0, 0)
+
+
+class TestRenderKeyboard:
+    """Tests for collapsing an on-screen keyboard in render_lines."""
+
+    def test_collapses_key_run(self):
+        from ui_tree import Element, render_lines
+        keys = [Element(kind="Key", text=c, bounds=(0, 600, 10, 640), index=i + 2)
+                for i, c in enumerate("qwertyuiopas")]
+        shift = Element(kind="Button", text="shift", bounds=(0, 650, 10, 690),
+                        index=14)
+        above = Element(kind="Button", text="OK", bounds=(0, 0, 10, 10), index=1)
+        lines = render_lines([above] + keys + [shift])
+        assert len(lines) == 2
+        assert lines[1].startswith("[2-14] keyboard: 12 keys (q w e r t …)")
+
+    def test_keeps_few_keys(self):
+        from ui_tree import Element, render_lines
+        keys = [Element(kind="Key", text=c, bounds=(0, 0, 1, 1), index=i + 1)
+                for i, c in enumerate("abc")]
+        assert len(render_lines(keys)) == 3

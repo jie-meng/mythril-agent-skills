@@ -35,6 +35,28 @@ python3 SKILL_PATH/scripts/wda_client.py status --url http://<ip>:8100
 If it is `ready`, run `mobile.py use <id> --wda-url http://<ip>:8100` and stop
 here.
 
+### Built before, but not running?
+
+`mobile.py apps --grep xctrunner` shows a `WebDriverAgentRunner` already on the
+device. Look for its build products (an earlier build's `.xctestrun` file):
+
+```bash
+find ~/Library/Developer/Xcode/DerivedData ~/.cache -maxdepth 6 \
+  -name 'WebDriverAgentRunner_*.xctestrun' 2>/dev/null
+```
+
+If more than one turns up, ask the user which one belongs to this device. Then
+start WDA without rebuilding or signing again, as a background command:
+
+```bash
+xcodebuild test-without-building -xctestrun "<path>.xctestrun" \
+  -destination "id=$UDID" > "<cache>/mobile-operator/wda.log" 2>&1
+```
+
+Read the log the same way as in step 3 below, and use the table there for
+failures. If the profile has expired (a free Apple ID's profile lasts 7 days),
+rebuild with step 3. Then continue with step 4.
+
 ### Build and start it
 
 Requirements:
@@ -84,7 +106,8 @@ Requirements:
    |---|---|
    | `ServerURLHere->http://192.168.x.y:8100` | WDA is running at that URL |
    | Signing or provisioning errors | Ask the user to open `WebDriverAgent.xcodeproj` in Xcode, select their team under Signing & Capabilities for the WebDriverAgentRunner target, then run step 3 again |
-   | Untrusted developer, or the app will not launch | The user trusts it on the device: Settings › General › VPN & Device Management › their Apple ID › Trust. Then run step 3 again |
+   | `Developer App Certificate is not trusted` / `invalid code signature` | First check that the device is online. iOS verifies a developer app over the network at launch, and Airplane Mode alone causes this error. A free Apple ID also needs trusting on the device: Settings › General › VPN & Device Management › their Apple ID › Trust. A paid team has no such entry. Then start it again |
+   | `Timed out while enabling automation mode` | The device must allow UI automation. The user unlocks it and turns on Settings › Developer › Enable UI Automation, or enters the passcode when the device asks. Then start it again |
    | `Developer Mode disabled` | The user turns it on (see requirements) and restarts the device |
 
 4. **Reach the port.**

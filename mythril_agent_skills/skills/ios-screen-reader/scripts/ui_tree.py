@@ -259,13 +259,19 @@ def parse_wda_source(data: Any) -> list[Element]:
     out: list[Element] = []
 
     def walk(node: dict[str, Any], parent_clickable: bool) -> None:
-        if not _truthy(node.get("isVisible")):
-            return
+        # WDA marks some containers invisible while their children are
+        # visible, so skip the node itself but keep walking its subtree.
+        visible = _truthy(node.get("isVisible"))
         kind = _ios_kind(_str(node.get("type")))
         label = _str(node.get("label"))
         name = _str(node.get("name"))
         ident = _str(node.get("rawIdentifier"))
         clickable = kind in IOS_TAPPABLE
+        if not visible:
+            for child in node.get("children") or []:
+                if isinstance(child, dict):
+                    walk(child, parent_clickable)
+            return
         out.append(
             Element(
                 kind=kind or "Other",
@@ -305,10 +311,19 @@ def parse(raw: str, fmt: str) -> list[Element]:
 
 
 def screen_box(elements: list[Element]) -> tuple[int, int, int, int]:
-    """The screen's bounds: the largest box in the dump."""
-    if not elements:
-        return (0, 0, 0, 0)
-    return max(elements, key=lambda e: e.area).bounds
+    """The screen's bounds: the root element's box.
+
+    The root (iOS Application/Window, Android's top node) spans the screen.
+    The largest box is not reliable: background and blur views can extend
+    far past the screen edge.
+    """
+    for el in elements:
+        if el.kind in {"Application", "Window"} and el.area > 0:
+            return el.bounds
+    for el in elements:
+        if el.area > 0:
+            return el.bounds
+    return (0, 0, 0, 0)
 
 
 def _on_screen(el: Element, screen: tuple[int, int, int, int]) -> bool:
@@ -327,6 +342,8 @@ def is_interesting(el: Element) -> bool:
         return True
     if el.editable or el.scrollable:
         return True
+    if el.kind in {"Image", "Icon", "ImageView"} and el.in_clickable:
+        return False  # a decorative icon (chevron, arrow) inside a button
     return el.clickable and bool(el.rid)
 
 
@@ -370,7 +387,8 @@ def _repeats_parent(el: Element, prev: Element) -> bool:
     """True when ``el`` sits inside ``prev`` and adds nothing new."""
     return (
         bool(el.label) and el.label == prev.label and not el.editable
-        and not el.rid and _contains(prev.bounds, el.bounds)
+        and (not el.rid or el.rid == prev.rid)
+        and _contains(prev.bounds, el.bounds)
     )
 
 
@@ -403,7 +421,7 @@ def format_element(el: Element) -> str:
     if el.desc and el.desc != el.text:
         parts.append(f'desc="{_clip(el.desc)}"')
     if el.rid:
-        parts.append(f"id={el.rid}")
+        parts.append(f"id={_clip(el.rid, 40)}")
     cx, cy = el.center
     parts.append(f"@{cx},{cy}")
     flags: list[str] = []
@@ -443,9 +461,39 @@ def looks_incomplete(listed: list[Element]) -> str | None:
     return None
 
 
+KEYBOARD_MIN_KEYS = 10
+
+
+def render_lines(listed: list[Element]) -> list[str]:
+    """One line per element; an on-screen keyboard becomes one line.
+
+    With enough ``Key`` elements, everything from the first key onward that
+    sits inside the keyboard area (shift, emoji, space, …) is folded.
+    """
+    keys = [e for e in listed if e.kind == "Key"]
+    if len(keys) < KEYBOARD_MIN_KEYS:
+        return [format_element(e) for e in listed]
+    top = min(k.bounds[1] for k in keys)
+    first = listed.index(keys[0])
+    folded = [e for e in listed[first:] if e.center[1] >= top]
+    folded_ids = {id(e) for e in folded}
+    sample = " ".join(k.label for k in keys[:5] if k.label)
+    summary = (
+        f"[{folded[0].index}-{folded[-1].index}] keyboard: {len(keys)} keys "
+        f"({sample} …) — type text with `type`, not key taps"
+    )
+    lines: list[str] = []
+    for el in listed:
+        if id(el) not in folded_ids:
+            lines.append(format_element(el))
+        elif el is folded[0]:
+            lines.append(summary)
+    return lines
+
+
 def render(listed: list[Element]) -> str:
     """Render a numbered listing, with a hint when it looks incomplete."""
-    lines = [format_element(e) for e in listed]
+    lines = render_lines(listed)
     reason = looks_incomplete(listed)
     if reason:
         lines.append(
