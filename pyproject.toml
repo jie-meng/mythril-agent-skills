@@ -91,6 +91,7 @@ extraPaths = [
     "mythril_agent_skills/skills/user-journey/scripts",
     "mythril_agent_skills/skills/story-point-estimate/scripts",
     "mythril_agent_skills/skills/image-reference/scripts",
+    "mythril_agent_skills/skills/android-screen-reader/scripts",
     "mythril_agent_skills/skills/ios-screen-reader/scripts",
     "mythril_agent_skills/skills/repo-baseline/scripts",
 ]

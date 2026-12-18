@@ -247,14 +247,14 @@ Process and manipulate video and audio files via FFmpeg CLI. Supports transcodin
 
 **[Android Screen Reader](./mythril_agent_skills/skills/android-screen-reader/)**
 
-Read the current screen of a connected Android device via adb. Prefer the UI hierarchy for exact text, then fall back to a temporary screenshot in the unified cache directory and delete it immediately after analysis.
+Read the current screen of a connected Android device via adb. A bundled script turns the UI hierarchy into a short numbered element list; screenshots are only the fallback, downscaled to a small JPEG so they don't flood the context.
 
 - **Try:** Read what's on my Android phone right now
 - **Deps:** `adb` CLI
 
 **[iOS Screen Reader](./mythril_agent_skills/skills/ios-screen-reader/)**
 
-Read the current screen of a connected iPhone/iPad (USB or Wi-Fi paired) or a booted iOS Simulator on macOS. Screenshots via Xcode's `devicectl` / `simctl`; on simulators, the optional AXe accessibility tree gives exact text. Temp files go to the unified cache and are deleted after analysis.
+Read the current screen of a connected iPhone/iPad (USB or Wi-Fi paired) or a booted iOS Simulator on macOS. Screenshots via Xcode's `devicectl` / `simctl`, downscaled before reading; exact text comes from the optional AXe accessibility tree on simulators, or from WebDriverAgent on a device that already runs it.
 
 - **Try:** What's on my iPhone screen right now?
 - **Deps:** Xcode 15+ (`xcrun`), macOS only; optional `axe` for simulators

@@ -7,6 +7,7 @@ description: >
   controls when installed. Use when the user wants to know what is on an iOS
   device or simulator screen, extract UI text, or debug iOS app state, or
   mentions iPhone, iPad, iOS simulator, devicectl, simctl, or "看一下我 iPhone 屏幕".
+  To tap, type or run a multi-step flow, use mobile-operator.
 license: Apache-2.0
 ---
 
@@ -17,8 +18,11 @@ report what is visible accurately and concisely.
 
 | Target | Screenshot | Exact text / controls |
 |---|---|---|
-| Physical device | `xcrun devicectl` (bundled script) | Not available — read the screenshot |
+| Physical device | `xcrun devicectl` (bundled script) | WebDriverAgent, only if the user already runs it — otherwise read the screenshot |
 | Simulator | `xcrun simctl` (bundled script) | `axe describe-ui` if AXe is installed |
+
+Prefer text: a screenshot costs far more context than the same screen as a list
+of elements, and every image is resent on each later turn.
 
 macOS only — Xcode is required. If the host is Linux or Windows, stop and say so.
 
@@ -79,60 +83,53 @@ names one ("the simulator", "my iPhone 11"), pick it without asking.
 
 Record `UDID` and `KIND` (`physical` or `simulator`) from the chosen row.
 
-## Step 3 — Create a temporary run directory
+## Step 3 — Read the screen as text (when a UI tree is available)
+
+```bash
+python3 SKILL_PATH/scripts/ios_devices.py ui --udid "$UDID" --kind "$KIND"
+```
+
+- **Simulator with AXe**: prints one numbered line per element — label, value,
+  accessibility id, tap point (in points) and state.
+- **Physical device**: works only when WebDriverAgent is already running and
+  reachable. If the user mentioned one, pass its URL with
+  `--wda-url http://<ip>:8100`. Do not set WDA up from this skill.
+- **Exit code 3**: no tree source — go to Step 4.
+
+```
+[1] Button "General" @201,312 tap
+[2] Switch "Wi-Fi" value="1" @350,268 tap
+```
+
+**The listing alone is enough** for standard UIKit/SwiftUI screens (text,
+buttons, lists, alerts). Take a screenshot too when the listing ends with
+`NOTE: … take a screenshot`, or the question is about something only pixels
+show (colors, images, layout, a game, camera, map, video).
+
+## Step 4 — Screenshot
 
 ```bash
 CACHE_DIR="$HOME/Library/Caches/mythril-skills-cache/ios-screen-reader"
 mkdir -p "$CACHE_DIR"
 RUN_DIR=$(mktemp -d "$CACHE_DIR/XXXXXXXX")
-```
-
-## Step 4 — Read the screen
-
-### Simulator with AXe: accessibility tree first
-
-```bash
-axe describe-ui --udid "$UDID" > "$RUN_DIR/ui.json"
-```
-
-The JSON is a tree of elements. Use each element's label (`AXLabel`), value
-(`AXValue`), type/role, and frame. This gives exact strings — prefer it over
-reading text off the image.
-
-**The tree alone is enough** for standard UIKit/SwiftUI screens (text, buttons,
-lists, alerts). **Take a screenshot too** when the tree is empty or nearly
-empty, the screen is a game, camera, map, canvas, video or WebView, or text you
-expect is missing from the tree.
-
-### Physical device, or simulator without AXe: screenshot
-
-```bash
 python3 SKILL_PATH/scripts/ios_devices.py screenshot \
   --udid "$UDID" --kind "$KIND" --out "$RUN_DIR/screen.png"
 ```
 
-On success it prints the PNG path. Load that PNG as an image and read it
-visually. Images are full device resolution (e.g. 828x1792); that is fine to
-read directly.
+On success it prints the path of a **downscaled JPEG** (1280 px long side).
+Read that file, not the PNG. For small text, crop a region in screenshot pixels
+instead of enlarging the whole image: `--crop x,y,w,h`.
 
 If the screenshot fails on a physical device: ask the user to unlock and wake
 the device, keep it on the same network (or plug in USB), then retry once. Do
 not try other tools.
 
 Combine both sources when both were captured — tree for exact strings,
-screenshot for visual context.
+screenshot for visual context. Read each screenshot once; do not capture the
+same unchanged screen again.
 
-## Step 5 — Cleanup
-
-Delete temporary files as soon as the analysis is done. They are skill-managed
-ephemeral artifacts — delete them automatically without asking.
-
-```bash
-rm -f "$RUN_DIR/screen.png" "$RUN_DIR/ui.json"
-rmdir "$RUN_DIR" 2>/dev/null || true
-```
-
-Do not shut down a simulator you did not boot.
+Files in the run directory are skill-managed cache artifacts; leave them for
+`skills-clean-cache`. Do not shut down a simulator you did not boot.
 
 ## Output format
 
@@ -146,3 +143,6 @@ Do not shut down a simulator you did not boot.
 When the text came only from the screenshot (physical device, or no AXe), treat
 small or low-contrast strings as best-effort and say so if one matters. Keep the
 report concise.
+
+This skill only reads. To tap, type, scroll, or run a multi-step flow on the
+device, use the `mobile-operator` skill.

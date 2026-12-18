@@ -407,6 +407,29 @@ def specs() -> list[SyncSpec]:
         )
     )
 
+    # --- shared/mobile/*.py → <skill>/scripts/*.py
+    # Device discovery, compact UI trees and downscaled screenshots, shared
+    # by the read-only screen readers so every path reads a screen the
+    # same way. The modules import each other, so
+    # a consumer bundles every module its entry script reaches.
+    mobile_consumers = {
+        "ui_tree.py": ("android-screen-reader", "ios-screen-reader"),
+        "screen_image.py": ("android-screen-reader", "ios-screen-reader"),
+        "android_adb.py": ("android-screen-reader",),
+        "ios_devices.py": ("ios-screen-reader",),
+        "wda_client.py": ("ios-screen-reader",),
+    }
+    for asset, consumers in mobile_consumers.items():
+        out.append(
+            SyncSpec(
+                source=SHARED_ROOT / "mobile" / asset,
+                targets=tuple(
+                    SKILLS_ROOT / skill / "scripts" / asset for skill in consumers
+                ),
+                description=f"mobile device helper ({asset})",
+            )
+        )
+
     # --- shared/plan/review-formats.md → <skill>/references/review-formats.{en,zh}.md
     # Bilingual canonical source; each bundled file keeps one language so a
     # skill reads only the format it will write.

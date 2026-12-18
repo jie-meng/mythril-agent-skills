@@ -1,4 +1,4 @@
-"""Tests for ios-screen-reader skill scripts."""
+"""Tests for the shared iOS device helper (shared/mobile/ios_devices.py)."""
 
 from pathlib import Path
 
@@ -78,6 +78,7 @@ class TestParseDevicectlDevices:
     def test_fields(self):
         dev = self.func(DEVICECTL_JSON)[0]
         assert dev == {
+            "platform": "ios",
             "kind": "physical",
             "udid": "00008030-0006642A14D1802E",
             "name": "My iPhone",

@@ -323,6 +323,9 @@ NEVER hand-edit a bundled copy — the next sync overwrites it, and `tests/test_
 | `secret_guard.py` | `shared/secrets/secret_guard.py` | `confluence`, `figma`, `fullstack-init`, `jenkins`, `jira`, `notion`, `trello` |
 | `secret_scan.py` | `shared/secrets/secret_scan.py` | `fullstack-brief`, `fullstack-issue-create` |
 | `repo_manager.py` | `shared/git/repo_manager.py` | `git-repo-reader`, `github-code-review-pr` |
+| `ui_tree.py`, `screen_image.py` | `shared/mobile/` | `android-screen-reader`, `ios-screen-reader` |
+| `android_adb.py` | `shared/mobile/android_adb.py` | `android-screen-reader` |
+| `ios_devices.py`, `wda_client.py` | `shared/mobile/` | `ios-screen-reader` |
 | `git_preflight.py` | `shared/git/git_preflight.py` | `fullstack-apply`, `fullstack-archive`, `fullstack-express`, `fullstack-issue-archive`, `fullstack-issue-create`, `fullstack-propose` |
 | `commit-format.md` | `shared/commit/commit-format.md` | `code-review-staged`, `github-pr-create` |
 | `check-gate.md` | `shared/checks/check-gate.md` | `fullstack-apply`, `fullstack-express` |
