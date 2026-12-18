@@ -8,7 +8,8 @@ and a severity. Judging whether a README is accurate or a lint config is
 strict enough is left to the agent reading the report.
 
 Usage:
-    repo_scan.py [ROOT]                 # text report, open findings first
+    repo_scan.py [ROOT]                 # text report, open findings first,
+                                        # each with a `fix:` line
     repo_scan.py [ROOT] --json          # full machine-readable report
     repo_scan.py [ROOT] --all           # text report including OK findings
 
@@ -44,6 +45,7 @@ SKIP_DIRS = {
 }
 FIXTURE_DIRS = {"fixtures", "testdata", "__fixtures__", "test-fixtures"}
 MAX_WALK_FILES = 60000
+MAX_EVIDENCE_JSON = 100  # evidence items kept per finding
 MAX_DEPTH_MANIFEST = 4
 
 
@@ -59,6 +61,7 @@ class Finding:
     detail: str = ""
     evidence: list[str] = field(default_factory=list)
     scope: str = "."
+    fix: str = ""
 
 
 @dataclass
@@ -618,6 +621,65 @@ KIND_SEVERITY = {"lint": "must", "format": "should", "types": "should",
 TYPES_APPLY = {"python", "node", "terraform"}
 # (ecosystem, kind) pairs whose default severity differs from KIND_SEVERITY.
 SEVERITY_OVERRIDES = {("shell", "format"): "nice", ("terraform", "types"): "nice"}
+# The entry point each quality kind belongs in (SKILL.md principle 4).
+ENTRY_POINTS = {"lint": "lint", "format": "format-check",
+                "types": "typecheck", "test": "test"}
+# Default tool per (ecosystem, kind) for a repo that has none yet: the
+# short form of the TOOLCHAINS.md table, so a finding can name its fix.
+DEFAULT_TOOLS: dict[tuple[str, str], str] = {
+    ("python", "lint"): "ruff check",
+    ("python", "format"): "ruff format",
+    ("python", "types"): "mypy or pyright",
+    ("python", "test"): "pytest",
+    ("node", "lint"): "ESLint 9 flat config (or Biome)",
+    ("node", "format"): "Prettier (or Biome)",
+    ("node", "types"): "tsc --noEmit with strict",
+    ("node", "test"): "Vitest (Jest if already used)",
+    ("go", "lint"): "golangci-lint",
+    ("go", "format"): "gofmt / goimports",
+    ("go", "test"): "go test ./...",
+    ("rust", "lint"): "cargo clippy -- -D warnings",
+    ("rust", "format"): "cargo fmt --check",
+    ("rust", "test"): "cargo test",
+    ("jvm", "lint"): "detekt or ktlint (Kotlin), Checkstyle or PMD (Java)",
+    ("jvm", "format"): "ktlint or Spotless",
+    ("jvm", "test"): "JUnit 5",
+    ("swift", "lint"): "SwiftLint",
+    ("swift", "format"): "SwiftFormat or swift-format",
+    ("swift", "test"): "Swift Testing / XCTest",
+    ("dart", "lint"): "dart analyze with flutter_lints",
+    ("dart", "format"): "dart format --set-exit-if-changed",
+    ("dart", "test"): "flutter test / dart test",
+    ("ruby", "lint"): "RuboCop (or standardrb)",
+    ("ruby", "format"): "RuboCop",
+    ("ruby", "test"): "RSpec or Minitest",
+    ("php", "lint"): "PHPStan or Psalm",
+    ("php", "format"): "PHP-CS-Fixer or Pint",
+    ("php", "test"): "PHPUnit or Pest",
+    ("dotnet", "lint"): "built-in analyzers + TreatWarningsAsErrors",
+    ("dotnet", "format"): "dotnet format --verify-no-changes",
+    ("dotnet", "test"): "xUnit or NUnit",
+    ("cpp", "lint"): "clang-tidy",
+    ("cpp", "format"): "clang-format",
+    ("cpp", "test"): "CTest + GoogleTest or Catch2",
+    ("shell", "lint"): "shellcheck",
+    ("shell", "format"): "shfmt",
+    ("terraform", "lint"): "tflint",
+    ("terraform", "format"): "terraform fmt -check",
+    ("terraform", "types"): "terraform validate",
+    ("terraform", "test"): "terraform test",
+}
+
+
+def quality_fix(eco: str, kind: str) -> str:
+    """The fix line for a missing lint/format/types/test tool."""
+    tool = DEFAULT_TOOLS.get((eco, kind), "a tool from TOOLCHAINS.md")
+    if kind == "test":
+        return (f"add {tool} with one real test of an existing pure function,"
+                " run by the `test` entry point")
+    return f"add {tool}, run by the `{ENTRY_POINTS[kind]}` entry point"
+
+
 # Commands too generic to prove that a specific tool is wired in.
 GENERIC_COMMANDS = {"test", "lint", "fmt", "format", "build", "analyze",
                     "validate", "check"}
@@ -1490,9 +1552,14 @@ class Scanner:
 
     def add(self, fid: str, area: str, status: str, severity: str,
             title: str, detail: str = "", evidence: list[str] | None = None,
-            scope: str = ".") -> None:
+            scope: str = ".", fix: str = "") -> None:
+        """Record a finding: DETAIL says why, FIX the action that closes it."""
+        items = list(evidence or [])
+        if len(items) > MAX_EVIDENCE_JSON:
+            extra = len(items) - MAX_EVIDENCE_JSON
+            items = items[:MAX_EVIDENCE_JSON] + [f"… {extra} more not listed"]
         self.findings.append(Finding(fid, area, status, severity, title,
-                                     detail, list(evidence or []), scope))
+                                     detail, items, scope, fix))
 
     def run(self) -> list[Finding]:
         self.check_git()
@@ -1518,14 +1585,17 @@ class Scanner:
         if not self.facts.is_git:
             self.add("git.repo", "git", "missing", "must",
                      "Not a git repository",
-                     "Most checks (ignore rules, hooks) need git: git init")
+                     "Most checks (ignore rules, hooks) need git",
+                     fix="ask the user, then git init")
 
     # -- docs --------------------------------------------------------------
 
     def check_readme(self) -> None:
         name = self.facts.first_existing(list(README_NAMES))
         if not name:
-            self.add("docs.readme", "docs", "missing", "must", "No README")
+            self.add("docs.readme", "docs", "missing", "must", "No README",
+                     fix="write README.md: what it is, prerequisites, setup, "
+                     "run, test, development workflow")
             return
         text = self.facts.read(name)
         lines = len(text.splitlines())
@@ -1535,7 +1605,8 @@ class Scanner:
             self.add("docs.readme", "docs", "issue", "should",
                      f"{name} is thin ({lines} lines, {headings} headings)",
                      "Missing topics: " + (", ".join(missing) or "-"),
-                     [name])
+                     [name], fix="add the missing topics, with commands "
+                     "that work for this stack")
         else:
             self.add("docs.readme", "docs", "ok", "must",
                      f"{name} ({lines} lines; covers {', '.join(covered)})",
@@ -1550,24 +1621,28 @@ class Scanner:
             self.add("agents.instructions", "agents", "missing", "must",
                      "No AGENTS.md / CLAUDE.md",
                      "Agents start every session without project context",
-                     present)
+                     present, fix="write AGENTS.md from the AGENTS-MD.md "
+                     "template; CLAUDE.md = `@AGENTS.md` or a symlink")
         elif relation == "agents-only":
             self.add("agents.instructions", "agents", "issue", "should",
                      "AGENTS.md without CLAUDE.md",
-                     "Claude Code reads CLAUDE.md: link it to AGENTS.md "
-                     "(symlink or a CLAUDE.md containing @AGENTS.md)",
-                     present)
+                     "Claude Code reads CLAUDE.md, not AGENTS.md",
+                     present, fix="ln -s AGENTS.md CLAUDE.md, or a CLAUDE.md "
+                     "whose first line is @AGENTS.md")
         elif relation == "claude-only":
             self.add("agents.instructions", "agents", "issue", "should",
                      "CLAUDE.md without AGENTS.md",
                      "Other agents (Codex, Cursor, Copilot, Gemini…) read "
-                     "AGENTS.md: make AGENTS.md canonical, CLAUDE.md a link",
-                     present)
+                     "AGENTS.md", present,
+                     fix="move the shared content to AGENTS.md; CLAUDE.md "
+                     "becomes `@AGENTS.md` plus Claude-only notes, or a "
+                     "symlink")
         elif relation in ("identical", "divergent"):
             self.add("agents.instructions", "agents", "issue", "should",
                      f"AGENTS.md and CLAUDE.md are separate files ({relation})",
-                     rel["detail"] + "; keep one canonical file and link the "
-                     "other so they cannot drift", present)
+                     rel["detail"] + "; two copies drift", present,
+                     fix="merge into AGENTS.md; keep only Claude-only notes "
+                     "in CLAUDE.md under `@AGENTS.md`")
         else:
             self.add("agents.instructions", "agents", "ok", "must",
                      f"Agent instructions present ({relation})", "", present)
@@ -1579,23 +1654,26 @@ class Scanner:
             if lines < 15 and relation not in ("claude-imports-agents",):
                 self.add(f"agents.size.{name}", "agents", "issue", "should",
                          f"{name} is very short ({lines} lines)",
-                         "Should cover commands, structure, conventions",
-                         [name])
+                         "", [name], fix="add the commands, layout and "
+                         "conventions (AGENTS-MD.md template)")
             elif lines > 500:
                 self.add(f"agents.size.{name}", "agents", "review", "nice",
                          f"{name} is long ({lines} lines)",
-                         "Loaded into every session; move detail into "
-                         "linked docs", [name])
+                         "Loaded into every session", [name],
+                         fix="move detail into linked docs, and rules a "
+                         "script can verify into checks")
         if self.facts.exists(".cursorrules"):
             self.add("agents.cursorrules", "agents", "outdated", "nice",
                      ".cursorrules is the legacy Cursor format",
                      "Cursor reads AGENTS.md and .cursor/rules/",
-                     [".cursorrules"])
+                     [".cursorrules"], fix="fold it into AGENTS.md "
+                     "(Cursor-only rules into .cursor/rules/)")
         if "CLAUDE.local.md" in self.facts.tracked:
             self.add("agents.local-tracked", "agents", "issue", "should",
                      "CLAUDE.local.md is committed",
-                     "It holds personal notes; untrack and ignore it",
-                     ["CLAUDE.local.md"])
+                     "It holds personal notes", ["CLAUDE.local.md"],
+                     fix="ask first, then git rm --cached CLAUDE.local.md "
+                     "and ignore it")
 
     def check_stale_refs(self) -> None:
         docs = [self.facts.first_existing(list(README_NAMES)), "AGENTS.md",
@@ -1612,8 +1690,10 @@ class Scanner:
             if missing:
                 self.add(f"docs.stale-refs.{doc}", "docs", "review", "should",
                          f"{doc} mentions {len(missing)} thing(s) not in the "
-                         "repo", "Verify each; fix or remove stale ones",
-                         missing[:15])
+                         "repo", "Fine as they are: paths in other repos or "
+                         "workspaces the doc describes, files created at "
+                         "runtime, example names", missing,
+                         fix="check each; fix or remove only the stale ones")
 
     # -- .gitignore --------------------------------------------------------
 
@@ -1621,7 +1701,9 @@ class Scanner:
         facts = self.facts
         if not facts.exists(".gitignore"):
             self.add("gitignore.exists", "gitignore", "missing", "must",
-                     "No root .gitignore")
+                     "No root .gitignore",
+                     fix="create it from the TOOLCHAINS.md essentials for "
+                     "the detected stacks")
         if not facts.is_git:
             return
         samples: list[tuple[str, str, str, str]] = [
@@ -1644,7 +1726,8 @@ class Scanner:
             if missing[sev]:
                 self.add(f"gitignore.patterns.{sev}", "gitignore", "missing",
                          sev, f"Not ignored ({sev}): "
-                         + ", ".join(missing[sev][:12]))
+                         + ", ".join(missing[sev][:12]),
+                         fix="add these patterns to .gitignore")
         if not any(missing.values()) and facts.exists(".gitignore"):
             self.add("gitignore.patterns", "gitignore", "ok", "must",
                      "Ignore rules cover the expected patterns")
@@ -1661,15 +1744,17 @@ class Scanner:
                      "Lockfiles are ignored",
                      "Apps should commit lockfiles for reproducible installs "
                      "(libraries sometimes skip Cargo.lock/pubspec.lock)",
-                     ignored_locks[:8])
+                     ignored_locks, fix="app: stop ignoring and commit them; "
+                     "library: ask")
 
         ignored_tracked = split_z(git(facts.root, "ls-files", "-z", "-ci",
                                       "--exclude-standard"))
         if ignored_tracked:
             self.add("gitignore.tracked-ignored", "gitignore", "issue",
                      "should", f"{len(ignored_tracked)} tracked file(s) match "
-                     "ignore rules", "Untrack with git rm --cached (keeps "
-                     "the local copy)", ignored_tracked[:10])
+                     "ignore rules", "", ignored_tracked,
+                     fix="ask first, then git rm --cached <paths> (keeps "
+                     "the local copy)")
 
         junk = find_junk(facts.tracked)
         for label, paths in junk.items():
@@ -1677,23 +1762,26 @@ class Scanner:
             status = "review" if sev == "review" else "issue"
             self.add(f"gitignore.tracked-junk.{label}", "gitignore", status,
                      "should" if sev == "review" else sev,
-                     f"Tracked {label}: {len(paths)} file(s)",
-                     "Untrack, then add the pattern to .gitignore",
-                     paths[:5])
+                     f"Tracked {label}: {len(paths)} file(s)", "", paths,
+                     fix="ask first, then git rm -r --cached <paths> and "
+                     "ignore the pattern")
 
         secrets = find_secrets(facts.tracked)
         if secrets:
             self.add("gitignore.tracked-secrets", "security", "issue", "must",
                      "Credential-like files are committed",
-                     "Untrack and ignore them, rotate anything real; "
-                     "history still holds them", secrets[:10])
+                     "History still holds them", secrets,
+                     fix="ask first, then untrack and ignore them; tell the "
+                     "user to rotate anything real (mention git filter-repo, "
+                     "do not run it)")
 
         loose = find_junk(facts.untracked)
         if loose:
             examples = [f"{k}: {v[0]}" for k, v in loose.items()][:8]
             self.add("gitignore.untracked-junk", "gitignore", "missing",
                      "should", "Junk in the working tree is not ignored",
-                     "These would be committed by `git add .`", examples)
+                     "These would be committed by `git add .`", examples,
+                     fix="add ignore patterns for them")
 
         big = []
         attrs = facts.read(".gitattributes")
@@ -1707,7 +1795,7 @@ class Scanner:
         if big and "filter=lfs" not in attrs:
             self.add("gitignore.large-files", "gitignore", "review", "nice",
                      f"{len(big)} tracked file(s) over 5 MB without Git LFS",
-                     "", big[:8])
+                     "", big, fix="ask: Git LFS, an artifact store, or keep")
 
     # -- lint / format / types / tests ------------------------------------
 
@@ -1720,7 +1808,7 @@ class Scanner:
                          "should", f"{eco.id} code but no {manifest}",
                          "Without a manifest there is nowhere to declare "
                          "dev tools, scripts and the runtime version",
-                         eco.evidence[:1])
+                         eco.evidence[:1], fix=f"add a {manifest}")
         for eco in self.ecosystems:
             if eco.id not in TOOLS:
                 continue
@@ -1748,8 +1836,9 @@ class Scanner:
         else:
             self.add("quality.markup.format", "quality", "missing", "nice",
                      f"{len(markup)} Markdown/YAML files, no linter or "
-                     "formatter for them",
-                     "Optional: markdownlint-cli2, yamllint, or Prettier")
+                     "formatter for them", "Optional; worth it in doc-heavy "
+                     "repos", fix="markdownlint-cli2, yamllint or Prettier, "
+                     "run from the check entry point")
 
     def check_package_quality(self, eco: str, base: str) -> None:
         tools = detect_tools(self.facts, eco, base, self.precommit,
@@ -1774,13 +1863,15 @@ class Scanner:
             sev = SEVERITY_OVERRIDES.get((eco, kind), KIND_SEVERITY[kind])
             if not specs and not legacy:
                 self.add(fid, "quality", "missing", sev,
-                         f"{eco}: no {kind} tool configured", scope=base)
+                         f"{eco}: no {kind} tool configured", scope=base,
+                         fix=quality_fix(eco, kind))
                 continue
             if not specs and legacy:
                 names = ", ".join(s.name for s in legacy)
                 self.add(fid, "quality", "outdated", "should",
-                         f"{eco}: {kind} via legacy {names}",
-                         "Consider " + legacy[0].replaced_by, scope=base)
+                         f"{eco}: {kind} via legacy {names}", scope=base,
+                         fix=f"migrate to {legacy[0].replaced_by}, as its own "
+                         "fix item")
                 continue
             names = ", ".join(s.name for s in specs)
             wired = [s for s in specs if tool_is_wired(s, self.automation)]
@@ -1793,9 +1884,9 @@ class Scanner:
                           for s in specs)
                 self.add(fid, "quality", "review", sev,
                          f"{eco}: {kind} {'available' if builtin else 'configured'}"
-                         f" ({names}) but nothing runs it",
-                         "Add it to the repo task script that hooks and CI "
-                         "call", scope=base)
+                         f" ({names}) but nothing runs it", scope=base,
+                         fix=f"call it from the `{ENTRY_POINTS[kind]}` entry "
+                         "point that hooks and CI run")
         if eco == "node" and self.is_typescript(base):
             self.check_ts_strict(base)
 
@@ -1813,7 +1904,8 @@ class Scanner:
                      "quality", "review", "should",
                      "tsconfig.json does not set \"strict\": true"
                      + (" (check the extended config)" if extends else ""),
-                     scope=base)
+                     scope=base, fix='set "strict": true; expect type errors '
+                     "to fix or baseline")
 
     def check_tests(self, eco: str, base: str, runners: list[ToolSpec],
                     fid: str) -> None:
@@ -1834,7 +1926,7 @@ class Scanner:
             sev = "nice" if eco in ("shell", "terraform") else "must"
             self.add(fid, "tests", "missing", sev,
                      f"{eco}: no test files found ({len(sources)} source "
-                     "files)", scope=base)
+                     "files)", scope=base, fix=quality_fix(eco, "test"))
             return
         ratio = f"{len(tests)} test files / {len(sources)} source files"
         runner_names = ", ".join(r.name for r in runners) or "none detected"
@@ -1844,11 +1936,13 @@ class Scanner:
         if eco == "node" and not test_script:
             self.add(fid, "tests", "issue", "should",
                      f"{eco}: tests exist but package.json has no test script",
-                     ratio, scope=base)
+                     ratio, scope=base,
+                     fix='add a "test" script and call it from pre-push and CI')
         elif not wired:
             self.add(fid, "tests", "review", "should",
                      f"{eco}: tests exist ({runner_names}) but no hook or CI "
-                     "runs them", ratio, scope=base)
+                     "runs them", ratio, scope=base,
+                     fix="call the `test` entry point from pre-push and CI")
         else:
             via = ", ".join(r.name for r in runners) or "a repo test entry point"
             self.add(fid, "tests", "ok", "must",
@@ -1907,8 +2001,9 @@ class Scanner:
             self.add("tasks.entrypoints", "tasks", "missing", "should",
                      f"No single repo entry point for: {', '.join(gaps)}",
                      "Hooks, CI and humans should all call the same repo "
-                     "command (make lint, npm run lint, scripts/lint.sh…)",
-                     evidence)
+                     "command", evidence,
+                     fix=f"add {', '.join(gaps)} to the existing task runner, "
+                     "or as steps of scripts/check.sh (CHECK-OUTPUT.md)")
 
     # -- hooks -------------------------------------------------------------
 
@@ -1944,19 +2039,22 @@ class Scanner:
         if not all_repo_hooks and not frameworks:
             self.add("hooks.in-repo", "hooks", "missing", "must",
                      "No git hooks managed in the repo",
-                     "Keep hooks in .githooks/ and link them into .git/hooks",
-                     [f"{h.name} ({h.kind})" for h in installed])
+                     "", [f"{h.name} ({h.kind})" for h in installed],
+                     fix="commit hooks in .githooks/ from assets/githooks and "
+                     "link them with scripts/install-git-hooks.sh (HOOKS.md)")
         else:
             src = ", ".join(list(repo_hooks) + frameworks)
             self.add("hooks.in-repo", "hooks", "ok", "must",
-                     f"Hooks managed in repo: {src}", "", all_repo_hooks[:8])
+                     f"Hooks managed in repo: {src}", "", all_repo_hooks)
 
         for name, sev in (("pre-commit", "must"), ("pre-push", "should")):
             fw_has = self.framework_has_hook(frameworks, name)
             if all_repo_hooks or frameworks:
                 if name not in repo_hook_names and not fw_has:
                     self.add(f"hooks.{name}", "hooks", "missing", sev,
-                             f"No {name} hook in the repo")
+                             f"No {name} hook in the repo",
+                             fix=f"add {name} from the assets/githooks "
+                             "template, calling the repo entry points")
 
         # local install state
         hooks_path_in_repo = hooks_dir_in_repo
@@ -1972,44 +2070,48 @@ class Scanner:
             if not hooks_path_in_repo and path not in linked_targets:
                 self.add(f"hooks.not-installed.{PurePosixPath(path).name}",
                          "hooks", "issue", "must",
-                         f"{path} is not installed locally",
-                         "Run the repo's hook installer (symlink into "
-                         ".git/hooks)", [path])
+                         f"{path} is not installed locally", "", [path],
+                         fix="run the repo's hook installer")
             mode = git(facts.root, "ls-files", "-s", "--", path).split(" ")[0]
             if mode and mode != "100755":
                 self.add(f"hooks.not-executable.{PurePosixPath(path).name}",
                          "hooks", "issue", "must",
                          f"{path} is not executable in git (mode {mode})",
-                         f"git update-index --chmod=+x {path}", [path])
+                         "", [path],
+                         fix=f"git update-index --chmod=+x {path}")
             text = facts.read(path)
             body = hook_body_lines(text)
             if body > 40:
                 self.add(f"hooks.thick.{PurePosixPath(path).name}", "hooks",
                          "review", "should",
-                         f"{path} has {body} lines of logic",
-                         "Move the logic into a repo script the hook calls",
-                         [path])
+                         f"{path} has {body} lines of logic", "", [path],
+                         fix="move the logic into a repo script the hook "
+                         "calls")
             for ref in hook_script_refs(text):
                 if not facts.exists(ref):
                     self.add(f"hooks.broken-ref.{PurePosixPath(path).name}",
                              "hooks", "issue", "must",
                              f"{path} calls {ref}, which does not exist",
-                             "", [path])
+                             "", [path],
+                             fix=f"fix the path or add {ref}")
         if managed_dirs and not installers and not hooks_path_in_repo:
             self.add("hooks.installer", "hooks", "missing", "should",
                      "No hook installer script found",
-                     "Add scripts/install-git-hooks.sh (idempotent symlinks)"
-                     " and run it from setup / npm prepare")
+                     fix="add scripts/install-git-hooks.sh from assets/"
+                     "githooks and run it from setup / npm prepare")
         for hook in installed:
             if hook.kind == "dangling":
                 self.add(f"hooks.dangling.{hook.name}", "hooks", "issue",
                          "should", f"Installed {hook.name} is a broken "
-                         f"symlink → {hook.target}")
+                         f"symlink → {hook.target}",
+                         fix="rerun the hook installer")
             elif hook.kind == "local" and not hooks_path:
                 self.add(f"hooks.local.{hook.name}", "hooks", "review",
                          "nice", f"Local-only {hook.name} hook (not from the "
-                         "repo)", "Personal hook or leftover; keep it as "
-                         f"{hook.name}.local when installing repo hooks")
+                         "repo)", "Personal hook or leftover",
+                         fix="ask what it is: a team check moves into "
+                         f".githooks/; a personal one stays as {hook.name}"
+                         ".local")
 
     def framework_has_hook(self, frameworks: list[str], name: str) -> bool:
         facts = self.facts
@@ -2034,15 +2136,16 @@ class Scanner:
         files = ci_files(self.facts)
         if not files:
             self.add("ci.config", "ci", "missing", "nice", "No CI config",
-                     "Optional: some teams rely on hooks only; CI re-runs the "
-                     "same repo commands server-side")
+                     "Optional: some teams rely on hooks only",
+                     fix="a CI job that runs the `check` entry point")
             return
         text = "\n".join(self.facts.read(p) for p in files)
         runs = [k for k in ("lint", "test") if re.search(k, text, re.I)]
         self.add("ci.config", "ci", "ok" if len(runs) == 2 else "review",
                  "nice", f"CI present ({len(files)} file(s)); runs: "
                  + (", ".join(runs) or "no lint/test step found"), "",
-                 files[:6])
+                 files[:6], fix="" if len(runs) == 2 else
+                 "call the lint and test entry points from CI")
 
     # -- toolchain pins & lockfiles ---------------------------------------
 
@@ -2062,24 +2165,29 @@ class Scanner:
                     "rust-version" in facts.read(join(base, "Cargo.toml")))
                 if not pinned:
                     self.add("toolchain.rust", "toolchain", "missing", "nice",
-                             "No rust-toolchain.toml / rust-version", scope=base)
+                              "No rust-toolchain.toml / rust-version",
+                             scope=base, fix="add rust-toolchain.toml, or "
+                             "rust-version in Cargo.toml")
             elif eco.id == "jvm":
                 if not facts.first_existing(["gradlew", "mvnw"], base):
                     self.add("toolchain.jvm", "toolchain", "missing", "should",
-                             "No Gradle/Maven wrapper (gradlew / mvnw)",
-                             scope=base)
+                              "No Gradle/Maven wrapper (gradlew / mvnw)",
+                             scope=base, fix="gradle wrapper / mvn -N "
+                             "wrapper:wrapper, and commit it")
             elif eco.id == "ruby":
                 rv = facts.read(join(base, ".ruby-version")).strip()
                 m = re.match(r"(?:ruby-)?(\d+)\.(\d+)", rv)
                 if not rv:
                     self.add("toolchain.ruby", "toolchain", "missing", "nice",
-                             "No .ruby-version", scope=base)
+                              "No .ruby-version", scope=base,
+                             fix="add .ruby-version")
                 elif m and (eol := eol_status((int(m.group(1)),
                                                 int(m.group(2))), RUBY_EOL,
                                                self.today)):
                     self.add("toolchain.ruby-eol", "toolchain", "outdated",
                              "should", f"Ruby {rv} reached end of life {eol}",
-                             scope=base)
+                             scope=base, fix="raise .ruby-version, Gemfile and "
+                             "CI to a supported Ruby")
             for lf_eco, names in LOCKFILES.items():
                 if lf_eco != eco.id:
                     continue
@@ -2098,7 +2206,8 @@ class Scanner:
                             "" if d == "." else f"@{d}"), "deps", "missing",
                             "should" if eco.id != "python" else "nice",
                             f"{eco.id}: no lockfile ({', '.join(names[:3])}…)",
-                            scope=d)
+                            scope=d, fix="generate it with the project's own "
+                            "package manager and commit it")
 
     def in_node_workspace(self, d: str) -> bool:
         """A sub-package of a JS workspace shares the root lockfile."""
@@ -2117,10 +2226,11 @@ class Scanner:
         if not pin_file and "node" not in engines and "volta" not in pkg:
             self.add("toolchain.node", "toolchain", "missing", "should",
                      "Node version not pinned (.nvmrc / engines.node)",
-                     scope=base)
+                     scope=base, fix="add .nvmrc and engines.node")
         if "packageManager" not in pkg and base == ".":
             self.add("toolchain.node-pm", "toolchain", "missing", "nice",
-                     "No packageManager field (corepack pin)", scope=base)
+                     "No packageManager field (corepack pin)", scope=base,
+                     fix="corepack use <pm>@<version>")
         spec = str(engines.get("node", ""))
         if pin_file and pin_file.endswith((".nvmrc", ".node-version")):
             spec = spec or facts.read(pin_file).strip()
@@ -2128,7 +2238,8 @@ class Scanner:
         if major and (eol := eol_status(major, NODE_EOL, self.today)):
             self.add("toolchain.node-eol", "toolchain", "outdated", "should",
                      f"Node {major} allowed by '{spec}' reached end of life "
-                     f"{eol}", scope=base)
+                     f"{eol}", scope=base, fix="raise engines.node, .nvmrc "
+                     "and CI to a supported LTS")
 
     def check_python_toolchain(self, base: str) -> None:
         facts = self.facts
@@ -2139,7 +2250,9 @@ class Scanner:
         if not m and not pin:
             self.add("toolchain.python", "toolchain", "missing", "should",
                      "Python version not declared (requires-python / "
-                     ".python-version)", scope=base)
+                     ".python-version)", scope=base,
+                     fix="set requires-python in pyproject.toml (and "
+                     ".python-version)")
             return
         if m and (low := min_python(m.group(1))):
             eol = eol_status(low, PYTHON_EOL, self.today)
@@ -2147,7 +2260,8 @@ class Scanner:
                 self.add("toolchain.python-eol", "toolchain", "outdated",
                          "should", f"requires-python '{m.group(1)}' still "
                          f"allows Python {low[0]}.{low[1]} (EOL {eol})",
-                         scope=base)
+                         scope=base, fix="raise requires-python and CI to a "
+                         "supported Python")
 
     # -- legacy tooling ----------------------------------------------------
 
@@ -2163,8 +2277,8 @@ class Scanner:
                         self.add("legacy.python.setup-py", "legacy",
                                  "outdated", "should",
                                  "setup.py without pyproject.toml",
-                                 "Declare the project in pyproject.toml "
-                                 "(PEP 621)", scope=base)
+                                 scope=base, fix="declare the project in "
+                                 "pyproject.toml (PEP 621)")
                     tools = {t.name for t in detect_tools(facts, "python",
                                                           base, self.precommit)}
                     old = tools & {"black", "flake8", "isort"}
@@ -2172,26 +2286,30 @@ class Scanner:
                         self.add("legacy.python.ruff", "legacy", "outdated",
                                  "nice", f"{' + '.join(sorted(old))} can be "
                                  "replaced by ruff (one fast tool)",
-                                 scope=base)
+                                 scope=base, fix="migrate to ruff check (I, UP "
+                                 "rules) + ruff format")
                 if eco.id == "jvm":
                     gradle = dep_text(facts, "jvm", base)
                     if "jcenter()" in gradle:
                         self.add("legacy.jvm.jcenter", "legacy", "outdated",
                                  "should", "jcenter() repository is shut down",
-                                 "Use mavenCentral()", scope=base)
+                                 scope=base, fix="use mavenCentral()")
                 if eco.id == "go" and re.search(
                         r"\bgolint\b|gometalinter", self.automation):
                     self.add("legacy.go.golint", "legacy", "outdated",
                              "should", "golint/gometalinter are deprecated",
-                             "Use golangci-lint (or staticcheck)")
+                             fix="use golangci-lint (or staticcheck)")
         if facts.exists(".travis.yml"):
             self.add("legacy.travis", "legacy", "outdated", "nice",
-                     ".travis.yml present", "Check it still runs anywhere")
+                     ".travis.yml present",
+                     fix="check it still runs; if not, move to the team's CI "
+                     "or delete it (ask)")
         for path in hook_files_in_repo(facts).get(".husky", []):
             if "husky.sh" in facts.read(path):
                 self.add("legacy.husky-v8", "legacy", "outdated", "nice",
                          f"{path} sources husky.sh (husky ≤ 8 style)",
-                         "husky 9 hooks are plain scripts", [path])
+                         "husky 9 hooks are plain scripts", [path],
+                         fix="drop the husky.sh line")
                 break
 
     def check_node_legacy(self, base: str) -> None:
@@ -2208,15 +2326,17 @@ class Scanner:
                      "outdated", "should",
                      "Legacy .eslintrc config (ESLint 9+ uses "
                      "eslint.config.js flat config)", "", legacy_cfg,
-                     scope=base)
+                     scope=base,
+                     fix="npx @eslint/migrate-config <file>")
         elif eslint_ver and int(eslint_ver.group(1)) < 9:
             self.add("legacy.node.eslint-version", "legacy", "outdated",
                      "nice", f"eslint {deps['eslint']} (current major is 9+)",
-                     scope=base)
+                     scope=base, fix="upgrade to ESLint 9+ with a flat config")
         if isinstance(pkg.get("husky"), dict):
             self.add("legacy.node.husky-v4", "legacy", "outdated", "should",
-                     "package.json#husky is husky v4 config",
-                     "Move hooks into the repo hook dir", scope=base)
+                     "package.json#husky is husky v4 config", scope=base,
+                     fix="move the hooks into .husky/ (husky 9) or "
+                     ".githooks/")
 
     # -- editor / attributes ----------------------------------------------
 
@@ -2230,27 +2350,30 @@ class Scanner:
                      + ", ".join(dirs[:4]) + ("…" if len(dirs) > 4 else ""),
                      "Keep them out of format/lint scope (formatter ignore "
                      "file, tool excludes) or regeneration fails the checks",
-                     generated[:8])
+                     generated)
 
     def check_editor(self) -> None:
         facts = self.facts
         if not facts.exists(".editorconfig"):
             self.add("editor.editorconfig", "editor", "missing", "nice",
-                     "No .editorconfig (indent/EOL/charset for every editor)")
+                     "No .editorconfig (indent/EOL/charset for every editor)",
+                     fix="add .editorconfig matching the existing "
+                     "indentation")
         if "docker" in self.platforms and not facts.exists(".dockerignore"):
             self.add("editor.dockerignore", "editor", "missing", "should",
                      "Dockerfile without .dockerignore",
                      "The build context then ships .git, node_modules, "
-                     ".env… into the image build")
+                     ".env… into the image build",
+                     fix="add .dockerignore (.git, dependencies, .env, build "
+                     "output)")
         attrs = facts.read(".gitattributes")
         has_scripts = any(p.endswith((".sh", ".bash")) for p in facts.files)
         if not attrs:
             self.add("editor.gitattributes", "editor", "missing", "nice",
                      "No .gitattributes",
-                     "`* text=auto` plus `*.sh text eol=lf` keeps line "
-                     "endings stable across Windows/macOS/Linux"
-                     if has_scripts else "`* text=auto` normalises line "
-                     "endings")
+                     "Line endings drift across Windows/macOS/Linux",
+                     fix="add `* text=auto` and `*.sh text eol=lf`"
+                     if has_scripts else "add `* text=auto`")
 
     # -- security ----------------------------------------------------------
 
@@ -2263,7 +2386,8 @@ class Scanner:
         if not scanner:
             self.add("security.secret-scan", "security", "missing", "nice",
                      "No secret scanning (gitleaks / detect-secrets) in hooks "
-                     "or CI")
+                     "or CI", fix="gitleaks protect --staged in pre-commit, "
+                     "or gitleaks in CI")
         env_example = any(facts.exists(n) for n in SECRET_ALLOW)
         env_used = facts.exists(".env") or re.search(
             r"dotenv|load_dotenv|env_file", "\n".join(
@@ -2274,14 +2398,16 @@ class Scanner:
         if env_used and not env_example:
             self.add("security.env-example", "security", "missing", "should",
                      "Uses .env but has no .env.example",
-                     "Commit a template with names and dummy values")
+                     fix="commit .env.example with the names and dummy "
+                     "values")
         if not facts.first_existing([".github/dependabot.yml",
                                      ".github/dependabot.yaml", "renovate.json",
                                      "renovate.json5", ".renovaterc",
                                      ".renovaterc.json",
                                      ".github/renovate.json"]):
             self.add("deps.updates", "deps", "missing", "nice",
-                     "No dependency update bot (Dependabot / Renovate)")
+                     "No dependency update bot (Dependabot / Renovate)",
+                     fix="add .github/dependabot.yml or renovate.json")
 
     def check_community(self) -> None:
         facts = self.facts
@@ -2305,7 +2431,8 @@ class Scanner:
             self.add("docs.community", "docs", "missing", "nice",
                      "Missing: " + ", ".join(missing),
                      "Mostly for shared/open-source repos; skip for private "
-                     "solo projects", present)
+                     "solo projects", [f"present: {k}" for k in present],
+                     fix="add only what the audience needs")
 
 
 # ---------------------------------------------------------------------------
@@ -2353,6 +2480,9 @@ def build_report(scanner: Scanner) -> dict:
     }
 
 
+MAX_EVIDENCE = 8  # evidence lines per finding in the text report
+
+
 def render_text(report: dict, show_all: bool = False) -> str:
     out: list[str] = []
     eco = ", ".join(
@@ -2394,8 +2524,14 @@ def render_text(report: dict, show_all: bool = False) -> str:
         out.append(f"{sev} {tag} {f['id']}{scope}: {f['title']}")
         if f["detail"]:
             out.append(f"{'':18}{f['detail']}")
-        for ev in f["evidence"][:8]:
+        evidence = f["evidence"]
+        for ev in evidence[:MAX_EVIDENCE]:
             out.append(f"{'':18}- {ev}")
+        if len(evidence) > MAX_EVIDENCE:
+            out.append(f"{'':18}- … {len(evidence) - MAX_EVIDENCE} more "
+                       "(see --json)")
+        if f["fix"]:
+            out.append(f"{'':18}fix: {f['fix']}")
     if ok_ids:
         out.append("")
         out.append("OK:")

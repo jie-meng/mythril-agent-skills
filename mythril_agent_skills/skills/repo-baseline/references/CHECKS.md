@@ -4,6 +4,10 @@ Every finding id the scanner emits, what it means, and what to do about it.
 `@dir` suffixes and the `scope` field name a package dir in monorepos.
 Severity is the scanner's default: adjust it to the context when you report.
 
+Each open finding already carries its action in `fix` (the `fix:` line of
+the text report). Read this catalog when that is not enough: to learn what
+a check looks at, why it may be a false positive, or how to judge it.
+
 ## Docs
 
 | Id | Checks | Good looks like | Your judgment |

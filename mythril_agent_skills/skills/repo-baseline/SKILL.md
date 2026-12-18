@@ -76,15 +76,18 @@ python3 SKILL_PATH/scripts/repo_scan.py <repo-root> --json   # full detail
 
 The text report lists the detected ecosystems (with package dirs for
 monorepos), platforms, hook state, and every open finding as
-`severity [STATUS] id: title`:
+`severity [STATUS] id: title`, followed by why (when it is not obvious), up
+to 8 evidence lines (the rest are counted; `--json` lists up to 100), and a
+`fix:` line with the action that closes it:
 
 - **severity**: `must` (blocks a sane baseline), `should` (expected in a
   maintained repo), `nice` (situational).
 - **status**: `missing`, `issue` (present but wrong), `outdated` (legacy tool,
   EOL runtime), `review` (needs your judgment), `ok`, `info`.
 
-Finding ids and what each one checks are in
-[references/CHECKS.md](references/CHECKS.md).
+The `fix:` line is usually enough to plan the fix item. Look an id up in
+[references/CHECKS.md](references/CHECKS.md) only when you need what it
+checks or how to judge it.
 
 ### Step 2 — Read and judge
 

@@ -684,3 +684,123 @@ class TestListed:
         assert facts.listed("Makefile")
         assert not facts.listed("makefile")
         assert not facts.listed("src")
+
+
+class TestQualityFix:
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from repo_scan import quality_fix
+        self.func = quality_fix
+
+    def test_names_tool_and_entry_point(self):
+        fix = self.func("python", "format")
+        assert "ruff format" in fix
+        assert "`format-check`" in fix
+
+    def test_missing_tests_ask_for_a_real_test(self):
+        assert "one real test" in self.func("node", "test")
+
+    def test_unknown_ecosystem_points_at_toolchains(self):
+        assert "TOOLCHAINS.md" in self.func("cobol", "lint")
+
+    def test_every_checked_kind_has_a_default_tool(self):
+        from repo_scan import (DEFAULT_TOOLS, MANIFESTS, SUFFIX_ECOSYSTEMS,
+                               TYPES_APPLY)
+        for eco in [*MANIFESTS, *SUFFIX_ECOSYSTEMS]:
+            kinds = ["lint", "format"]
+            if eco != "shell":
+                kinds.append("test")
+            if eco in TYPES_APPLY:
+                kinds.append("types")
+            for kind in kinds:
+                assert (eco, kind) in DEFAULT_TOOLS, (eco, kind)
+
+
+class TestFixLines:
+    """Every open finding tells the agent what to do, without CHECKS.md."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from repo_scan import Scanner, build_report, render_text
+        self.scanner = Scanner
+        self.build = build_report
+        self.render = render_text
+
+    def _open(self, root: Path) -> list:
+        scanner = self.scanner(_facts(root), today=dt.date(2026, 12, 1))
+        return [f for f in scanner.run() if f.status not in ("ok", "info")]
+
+    def test_open_findings_have_a_fix(self, tmp_path):
+        bare = tmp_path / "bare"
+        _write(bare, "pyproject.toml",
+               '[project]\nname="x"\nrequires-python=">=3.9"\n')
+        _write(bare, "src/x/app.py", "print(1)\n")
+        _write(bare, "run.sh", "echo hi\n")
+        _write(bare, "Dockerfile", "FROM python:3.12\n")
+        _write(bare, ".env", "A=1\n")
+        _write(bare, ".cursorrules", "x\n")
+        _write(bare, "AGENTS.md", "# short\n")
+        legacy = tmp_path / "legacy"
+        _write(legacy, "package.json",
+               '{"devDependencies": {"eslint": "^8.0.0", "tslint": "^6"},'
+               ' "husky": {"hooks": {}}, "engines": {"node": ">=18"}}')
+        _write(legacy, ".eslintrc.json", "{}")
+        _write(legacy, "tsconfig.json", '{"compilerOptions": {}}')
+        _write(legacy, "src/a.ts")
+        _write(legacy, "src/a.test.ts")
+        _write(legacy, ".travis.yml")
+        _write(legacy, "README.md", "# x\nsee `docs/gone.md`\n")
+        findings = self._open(bare) + self._open(legacy)
+        assert len(findings) > 20
+        missing = [f.id for f in findings if not f.fix]
+        assert missing == []
+
+    def test_every_open_add_call_passes_a_fix(self):
+        """Static guard for the checks the tmp_path runs cannot reach (git)."""
+        import ast
+
+        import repo_scan
+        tree = ast.parse(Path(repo_scan.__file__).read_text(encoding="utf-8"))
+        missing = []
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "add"
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "self"):
+                continue
+            status = node.args[2]
+            if isinstance(status, ast.Constant) and status.value in (
+                    "ok", "info"):
+                continue
+            if not any(k.arg == "fix" for k in node.keywords):
+                missing.append(node.lineno)
+        assert missing == []
+
+    def test_render_prints_fix_and_counts_cut_evidence(self, tmp_path):
+        scanner = self.scanner(_facts(tmp_path), today=dt.date(2026, 12, 1))
+        scanner.add("x.many", "x", "missing", "must", "Many things",
+                    evidence=[f"item{i}" for i in range(12)],
+                    fix="do the thing")
+        text = self.render(self.build(scanner))
+        assert "item7" in text and "item8" not in text
+        assert "… 4 more (see --json)" in text
+        assert "fix: do the thing" in text
+
+    def test_json_evidence_capped_with_a_count(self, tmp_path):
+        from repo_scan import MAX_EVIDENCE_JSON
+        scanner = self.scanner(_facts(tmp_path))
+        scanner.add("x.huge", "x", "issue", "should", "Huge",
+                    evidence=[str(i) for i in range(MAX_EVIDENCE_JSON + 50)])
+        evidence = scanner.findings[0].evidence
+        assert len(evidence) == MAX_EVIDENCE_JSON + 1
+        assert evidence[-1] == "… 50 more not listed"
+
+    def test_stale_refs_keep_every_candidate(self, tmp_path):
+        refs = "\n".join(f"- `docs/gone{i}.md`" for i in range(20))
+        _write(tmp_path, "README.md", "# x\n" + refs + "\n")
+        scanner = self.scanner(_facts(tmp_path))
+        scanner.check_stale_refs()
+        (finding,) = scanner.findings
+        assert len(finding.evidence) == 20
+        assert finding.fix
