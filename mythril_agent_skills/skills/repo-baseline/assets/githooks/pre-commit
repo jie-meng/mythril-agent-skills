@@ -14,5 +14,5 @@ if [ -x "$LOCAL_HOOK" ]; then
 fi
 
 # --- repo commands: replace with this repo's lint / format-check entry ---
-# Examples: make lint | npm run lint | ./scripts/lint.sh --staged
+# Examples: make lint | npm run -s lint | ./scripts/check.sh lint format
 {{PRE_COMMIT_COMMANDS}}

@@ -15,5 +15,5 @@ if [ -x "$LOCAL_HOOK" ]; then
 fi
 
 # --- repo commands: replace with this repo's test entry ---
-# Examples: make test | npm test | ./scripts/test.sh
+# Examples: make test | npm test | ./scripts/check.sh typecheck test
 {{PRE_PUSH_COMMANDS}}

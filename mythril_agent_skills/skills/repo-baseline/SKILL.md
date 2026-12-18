@@ -36,18 +36,26 @@ AI agent) can clone, set up, check and ship without asking anyone"**.
    tool only when it is deprecated or broken, or when the user picks the
    replacement.
 4. **One command per check.** Lint, format check, type check and tests each get
-   one repo entry point (`make lint`, `npm run lint`, `scripts/lint.sh`, …).
-   Hooks, CI, README and AGENTS.md all call that entry point and never embed
-   their own copy of the commands.
+   one repo entry point (`make lint`, `npm run lint`, `scripts/lint.sh`, …),
+   and `check` runs them all. Hooks, CI, README and AGENTS.md all call that
+   entry point and never embed their own copy of the commands. `format`
+   rewrites files; hooks and `check` run `format-check`, which only reports.
 5. **Hooks live in the repo.** Hook scripts are committed in `.githooks/` and
    stay thin: they only call the repo entry points. Each clone links them into
    `.git/hooks` with a committed installer, `scripts/install-git-hooks.sh`.
    Read [references/HOOKS.md](references/HOOKS.md) before touching hooks.
-6. **Never destroy.** Show a diff before changing an existing file. Untrack
+6. **Checks talk to agents.** Agents run the checks over and over, and every
+   line they print costs context. Entry points and hooks print one line per
+   passing step, and for a failure `path:line: message` plus the fix, capped
+   and without colour codes. A rule a script can verify becomes a check whose
+   message explains the fix, not a paragraph in AGENTS.md that every session
+   loads. Read [references/CHECK-OUTPUT.md](references/CHECK-OUTPUT.md)
+   before writing an entry point.
+7. **Never destroy.** Show a diff before changing an existing file. Untrack
    files with `git rm --cached`, and only after the user agrees. Never rewrite
    history, never delete a local hook (it becomes `<name>.local`), and never
    commit or push unless asked.
-7. **Ask once, recommended first.** Collect every decision into one choice
+8. **Ask once, recommended first.** Collect every decision into one choice
    prompt, with the recommended option first.
 
 ## Workflow
@@ -88,6 +96,7 @@ work proportional to the repo:
 | README | Do its setup, run and test commands work for this stack and match the manifests and task scripts? Is anything stale (renamed scripts, removed features)? Does a newcomer learn what the project is? Check each `docs.stale-refs` candidate. |
 | AGENTS.md / CLAUDE.md | Does the structure map match the tree? Do the listed commands exist? Are the conventions the ones the code follows? Is anything missing that an agent would get wrong, such as generated files, the commit format or the test layout? See [references/AGENTS-MD.md](references/AGENTS-MD.md). |
 | Lint, format and type configs | Are rules enabled or mostly off? Is everything excluded? Is TS `strict` on? Is mypy or pyright checking anything? Is the config format legacy? |
+| Entry point output | How many lines does each entry point print when it passes, and does a failure name `path:line` and the fix? Watch for colour codes, progress bars, npm banners, make echoing every command, passed-test lists. See CHECK-OUTPUT.md for the quiet flags. |
 | Tests | Do the test files test real behaviour? Is the ratio believable? Can the runner be found from the README? |
 | Hooks | Are they thin? Do pre-commit hooks stay fast (staged files, no full test suite)? Are tests in pre-push? Do they call the repo entry points? |
 | CI | Does it run the same entry points as the hooks? Is a lint or test step missing? |
@@ -95,8 +104,12 @@ work proportional to the repo:
 
 If the lint and test entry points are local and quick, run each once (no
 deploys, no network services, nothing that writes outside the repo) and note
-whether it passes. A linter that fails on the current code changes the plan:
-see "Adopting a linter on existing code" below.
+whether it passes and how many lines it prints. Send each run's output to a
+file and read its exit code, its line count (`wc -l`) and its last 40 lines,
+so a noisy entry point does not flood your own context. An entry point that
+prints hundreds of lines when it passes is a `should` finding of its own. A
+linter that fails on the current code changes the plan: see "Adopting a
+linter on existing code" below.
 
 ### Step 3 — Report
 
@@ -183,10 +196,17 @@ starts:
 5. **Tests**: when there are none, add the runner, its config, and one real
    test of an existing pure function as the pattern to follow. Do not write
    placeholder tests.
-6. **Repo entry points**: add `lint`, `format`, `typecheck`, `test` and a
-   combined `check` to the repo's existing task runner (Makefile targets,
-   `package.json` scripts, `justfile`, or `scripts/*.sh` when there is none).
-   Hooks and CI call these.
+6. **Repo entry points**: add `lint`, `format` (rewrites), `format-check`,
+   `typecheck`, `test` and a combined `check` to the repo's existing task
+   runner (Makefile targets, `package.json` scripts, `justfile`). Hooks and
+   CI call these. Give every tool its quiet, one-line-per-problem flags from
+   CHECK-OUTPUT.md. When the repo has no task runner, or its tools stay
+   noisy, copy `SKILL_PATH/assets/check.sh` to `scripts/check.sh` and fill
+   `{{CHECK_STEPS}}` with one `step` per check, each with its fix command.
+   The task runner targets then call `scripts/check.sh <step>`. It keeps
+   logs in `.git/check-logs/`, so nothing needs ignoring. For every rule
+   the repo states in prose that a script can verify, offer a check with a
+   fix message (CHECK-OUTPUT.md → "Turn rules into checks").
 7. **Hooks**: copy the templates from `SKILL_PATH/assets/githooks/` into
    `.githooks/`, fill each `{{…_COMMANDS}}` placeholder with the entry
    points, and copy `install-git-hooks.sh` into `scripts/`. Mark both
@@ -195,7 +215,8 @@ starts:
    existing frameworks, `core.hooksPath`, Windows, and keeping personal hooks.
 8. **AGENTS.md / CLAUDE.md**: write or fix them from what you now know about
    the repo (AGENTS-MD.md has the template). Make AGENTS.md canonical and
-   CLAUDE.md a symlink or an `@AGENTS.md` import.
+   CLAUDE.md a symlink or an `@AGENTS.md` import. Leave out every rule a
+   check now enforces: its failure message teaches it when it matters.
 9. **README**: update it last, so it documents the final setup, entry points
    and hook install step.
 10. **CI and the rest**: CI calls the same entry points as the hooks. Then
@@ -211,7 +232,8 @@ with the next item that does not depend on it.
 1. Re-run `repo_scan.py` and compare the results with Step 1. Every chosen
    item should now be `ok`, or explained.
 2. Run every new entry point once (`lint`, `test`, …) and the hook installer.
-   Show which pass and which fail.
+   Show which pass and which fail, and that a passing run prints one line
+   per step.
 3. Prove the hooks work: `ls -l "$(git rev-parse --git-common-dir)/hooks"`
    shows the links, and running `.githooks/pre-commit` directly runs the
    checks. A real test commit is the user's call: offer one, do not make it.

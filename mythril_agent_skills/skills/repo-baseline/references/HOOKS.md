@@ -33,8 +33,8 @@ Why:
 
 | File | Copy to | Fill in |
 |---|---|---|
-| `pre-commit` | `.githooks/pre-commit` | `{{PRE_COMMIT_COMMANDS}}` → fast checks: `make lint`, `npm run lint`, `./scripts/lint.sh` |
-| `pre-push` | `.githooks/pre-push` | `{{PRE_PUSH_COMMANDS}}` → `make test`, `npm test`, the type check |
+| `pre-commit` | `.githooks/pre-commit` | `{{PRE_COMMIT_COMMANDS}}` → fast checks: `make lint`, `npm run -s lint`, `./scripts/check.sh lint format` |
+| `pre-push` | `.githooks/pre-push` | `{{PRE_PUSH_COMMANDS}}` → `make test`, `npm test`, `./scripts/check.sh typecheck test` |
 | `commit-msg` | `.githooks/commit-msg` (optional) | `{{COMMIT_MSG_COMMANDS}}` → `./scripts/check-commit-msg.sh "$1"` |
 | `install-git-hooks.sh` | `scripts/install-git-hooks.sh` | nothing (change `HOOKS_SRC_NAME` only if the dir is not `.githooks`) |
 
@@ -57,6 +57,12 @@ leave a `{{…}}` placeholder behind. Drop the hook entirely if it is empty.
 | pre-commit | a few seconds | lint and format check (staged files when the tool supports it), secret scan (`gitleaks protect --staged`), checks for generated files or shared-asset drift | full test suites, builds, network calls |
 | pre-push | under a minute or two | unit tests, type check, quick build | e2e suites, deploys |
 | commit-msg | instant | message format (Conventional Commits, ticket id) | anything that reads the diff |
+
+A hook's output is what an agent reads after every `git commit` it makes,
+so it follows the same contract as the entry points (CHECK-OUTPUT.md): one
+line per passing check, `path:line: message` plus the fix for a failure.
+A hook that calls `scripts/check.sh` gets this for free; set
+`CHECK_FAIL_FAST=1` in a hook that should stop at the first failure.
 
 Checking only staged files: let the entry point accept `--staged`, or use
 `git diff --cached --name-only --diff-filter=ACMR` inside the repo script, not

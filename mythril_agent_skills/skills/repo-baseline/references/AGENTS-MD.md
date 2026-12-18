@@ -33,6 +33,13 @@ Short, true, and verifiable. Everything in it is loaded into every session,
 so leave out what the linter already enforces and what a quick `ls` already
 shows.
 
+A rule a script can verify belongs in a check, not here: the check's
+failure message teaches the rule at the moment it is broken, and costs
+nothing in the sessions where it is not. Keep here what no check can say
+in advance: which command to run, the layout, where new code goes, design
+intent, and what needs a human's yes. See CHECK-OUTPUT.md → "Turn rules
+into checks".
+
 ```markdown
 # AGENTS.md
 
@@ -87,6 +94,9 @@ Check each claim against the repo:
   detail into `docs/` and link to it.
 - **Duplication**: lint rules copied into prose, or a README repeated. Cut
   them and link instead.
+- **Checkable rules**: "never edit X", "always add Y", "A must not import
+  B". When a script could tell, offer it as a fix item: write the check
+  with a fix message, then cut the paragraph.
 
 When updating it, preserve the team's own wording and sections, and fix only
 what is stale or missing.

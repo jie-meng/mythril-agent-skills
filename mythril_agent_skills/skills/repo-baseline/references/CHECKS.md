@@ -90,7 +90,7 @@ are real and whether the ratio is believable for the codebase.
 
 | Id | Checks | Good |
 |---|---|---|
-| `tasks.entrypoints` | named lint / test entry points in package.json scripts, Makefile, justfile, Taskfile, `scripts/` | `lint`, `format`, `typecheck`, `test`, `check` (all of them), each calling the real tools. The name match is a heuristic (`skills-check` counts as "check"), so verify |
+| `tasks.entrypoints` | named lint / test entry points in package.json scripts, Makefile, justfile, Taskfile, `scripts/` | `lint`, `format`, `format-check`, `typecheck`, `test`, `check` (all of them), each calling the real tools with quiet flags (CHECK-OUTPUT.md). The name match is a heuristic (`skills-check` counts as "check"), so verify |
 
 ## Hooks
 
@@ -152,6 +152,10 @@ The scanner does not attempt these. Cover them in Step 2 when they apply:
   are always skipped.
 - **Hook speed**: a pre-commit that runs the full test suite (move it to
   pre-push).
+- **Check output**: entry points or hooks that print hundreds of lines when
+  they pass, colour codes, or failures without `path:line` and a fix (see
+  CHECK-OUTPUT.md). Run them to find out.
+- **Rules that could be checks**: AGENTS.md prose a script could enforce.
 - **CI ↔ hook parity**: CI runs different commands from the hooks.
 - **Generated code**: committed and hand-edited, or missing a drift check.
 - **Setup reproducibility**: can a fresh clone go from zero to green tests
