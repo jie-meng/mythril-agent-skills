@@ -259,6 +259,13 @@ Read the current screen of a connected iPhone/iPad (USB or Wi-Fi paired) or a bo
 - **Try:** What's on my iPhone screen right now?
 - **Deps:** Xcode 15+ (`xcrun`), macOS only; optional `axe` for simulators
 
+**[Mobile Operator](./mythril_agent_skills/skills/mobile-operator/)**
+
+Operate a connected Android or iOS phone, tablet, emulator, or simulator: tap, type, scroll, launch apps, and walk through multi-step flows. It lists devices and asks which to use (unless you named one), then drives the device through adb (Android), AXe (iOS simulator), or WebDriverAgent (iOS device). Every action finds its target in a fresh text UI tree, verifies the result, and prints only what changed — so long sessions stay reliable without piling screenshots into the context. Missing iOS tools are offered as a one-time setup; decline and it falls back to screenshots.
+
+- **Try:** 在手机上打开设置，把 Wi-Fi 关掉 / Fill in the sign-up form on the iOS simulator
+- **Deps:** `adb` for Android; Xcode 15+ for iOS, plus `axe` (simulator) or WebDriverAgent (device) to operate
+
 </details>
 
 <details>
@@ -543,6 +550,7 @@ You can use `/plugin discover` to interactively find and install plugins:
 | `ffmpeg` | Video and audio processing via FFmpeg CLI |
 | `android-screen-reader` | Read the current screen of a connected Android device via adb |
 | `ios-screen-reader` | Read the current screen of a connected iOS device or booted simulator via Xcode tools |
+| `mobile-operator` | Operate an Android/iOS phone, tablet, emulator or simulator from a compact text UI tree |
 | `image-reference` | Reference a specific image in a Markdown document — `<doc-stem>.assets/` + content-based slug names |
 | `user-journey` | Draft user journey maps and lo-fi wireframes via natural language — HTML/CSS workspace with map/stage/presenter views |
 | `story-point-estimate` | Estimate effort using Fibonacci story points — any input, CFR coverage, buffer strategy, XLSX output |
@@ -845,6 +853,7 @@ mythril-agent-skills/
 │       ├── ffmpeg/              # Video & audio processing via FFmpeg CLI
 │       ├── android-screen-reader/ # Read Android device screen via adb
 │       ├── ios-screen-reader/   # Read iOS device / simulator screen via Xcode tools
+│       ├── mobile-operator/     # Operate Android / iOS devices via adb, AXe, WebDriverAgent
 │       ├── image-reference/     # Reference images in docs via <stem>.assets/
 │       ├── story-point-estimate/ # Fibonacci story point estimation
 │       ├── user-journey/        # User journey maps & lo-fi wireframes via natural language

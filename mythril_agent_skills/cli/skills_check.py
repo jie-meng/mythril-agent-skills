@@ -99,6 +99,9 @@ SKILL_MD_TO_PDF = "md-to-pdf"
 SKILL_QRCODE = "qrcode"
 SKILL_STORY_POINT_ESTIMATE = "story-point-estimate"
 SKILL_WEB_TESTER = "web-tester"
+SKILL_ANDROID_SCREEN_READER = "android-screen-reader"
+SKILL_IOS_SCREEN_READER = "ios-screen-reader"
+SKILL_MOBILE_OPERATOR = "mobile-operator"
 
 CHECKABLE_SKILLS = [
     SKILL_GIT_REPO_READER,
@@ -124,6 +127,9 @@ CHECKABLE_SKILLS = [
     SKILL_IMAGEMAGICK,
     SKILL_FFMPEG,
     SKILL_WEB_TESTER,
+    SKILL_ANDROID_SCREEN_READER,
+    SKILL_IOS_SCREEN_READER,
+    SKILL_MOBILE_OPERATOR,
 ]
 
 
@@ -264,6 +270,16 @@ _FFMPEG_INSTALL_HINTS: dict[str, list[str]] = {
     "Windows (scoop)": ["scoop install ffmpeg"],
     "Windows (choco)": ["choco install ffmpeg"],
     "Windows (winget)": ["winget install --id Gyan.FFmpeg"],
+}
+
+
+_ADB_INSTALL_HINTS: dict[str, list[str]] = {
+    "macOS": ["brew install android-platform-tools"],
+    "Linux (Debian/Ubuntu)": ["sudo apt-get install adb"],
+    "Linux (Fedora/RHEL)": ["sudo dnf install android-tools"],
+    "Windows (scoop)": ["scoop install adb"],
+    "Windows (choco)": ["choco install adb"],
+    "Windows (winget)": ["winget install --id Google.PlatformTools"],
 }
 
 
@@ -1153,6 +1169,90 @@ def check_ffmpeg(config_path: Path) -> bool:
     return True
 
 
+# --- Mobile devices (Android / iOS) ---
+
+
+def _check_adb() -> bool:
+    """Check adb; offer a Homebrew install on macOS."""
+    if not shutil.which("adb"):
+        print(f"  adb:      {RED}NOT INSTALLED{NC}")
+        if IS_MACOS and shutil.which("brew") and _confirm(
+            "Install Android platform-tools (adb) via Homebrew?"
+        ):
+            result = subprocess.run(
+                ["brew", "install", "android-platform-tools"], capture_output=False
+            )
+            if result.returncode == 0 and shutil.which("adb"):
+                print(f"    {GREEN}adb installed.{NC}")
+                return True
+        _print_install_hints(
+            _ADB_INSTALL_HINTS,
+            "https://developer.android.com/tools/releases/platform-tools",
+        )
+        return False
+    version = _run_command(["adb", "version"])
+    first = version.stdout.strip().splitlines()[0] if version.stdout.strip() else ""
+    print(f"  adb:      {GREEN}installed{NC} {DIM}{first}{NC}")
+    return True
+
+
+def _check_xcode_tools() -> bool:
+    """Check Xcode's devicectl/simctl (macOS only)."""
+    if not IS_MACOS:
+        print(f"  Xcode:    {YELLOW}iOS devices need macOS with Xcode{NC}")
+        return False
+    devicectl = _run_command(["xcrun", "devicectl", "--version"])
+    if devicectl.returncode != 0:
+        print(f"  Xcode:    {RED}devicectl not found{NC} — install Xcode 15+ and "
+              "run `xcode-select --install`")
+        return False
+    print(f"  Xcode:    {GREEN}devicectl / simctl available{NC}")
+    return True
+
+
+def _check_axe() -> None:
+    """AXe is optional: it adds the UI tree and taps on iOS simulators."""
+    if shutil.which("axe"):
+        print(f"  AXe:      {GREEN}installed{NC} (iOS simulator UI tree and control)")
+        return
+    print(f"  AXe:      {YELLOW}not installed{NC} (optional: iOS simulator UI "
+          "tree and control)")
+    if shutil.which("brew") and _confirm("Install AXe via Homebrew?", default=False):
+        subprocess.run(["brew", "install", "cameroncooke/axe/axe"],
+                       capture_output=False)
+
+
+def _check_image_tool() -> None:
+    """Screenshots are downscaled with ImageMagick or macOS sips."""
+    if shutil.which("magick") or shutil.which("convert"):
+        print(f"  Images:   {GREEN}ImageMagick{NC} (screenshot downscaling and crop)")
+    elif IS_MACOS:
+        print(f"  Images:   {GREEN}sips{NC} (downscaling; install ImageMagick to "
+              "crop screenshots)")
+    else:
+        print(f"  Images:   {YELLOW}no image tool{NC} — screenshots stay full "
+              "size; install ImageMagick")
+
+
+def check_mobile_devices(skills: list[str]) -> bool:
+    """Check the device tools needed by the selected mobile skills."""
+    print(f"\n{BOLD}Mobile devices ({', '.join(skills)}):{NC}")
+    wants_android = bool(
+        {SKILL_ANDROID_SCREEN_READER, SKILL_MOBILE_OPERATOR} & set(skills)
+    )
+    wants_ios = bool({SKILL_IOS_SCREEN_READER, SKILL_MOBILE_OPERATOR} & set(skills))
+    ok = True
+    if wants_android:
+        ok = _check_adb() and ok
+    if wants_ios:
+        if _check_xcode_tools():
+            _check_axe()
+        elif SKILL_MOBILE_OPERATOR not in skills:
+            ok = False
+    _check_image_tool()
+    return ok
+
+
 # --- Git ---
 
 
@@ -1488,6 +1588,19 @@ def main() -> None:
 
     if SKILL_WEB_TESTER in skills:
         if not check_web_tester(config_path):
+            all_configured = False
+
+    mobile_skills = [
+        name
+        for name in (
+            SKILL_ANDROID_SCREEN_READER,
+            SKILL_IOS_SCREEN_READER,
+            SKILL_MOBILE_OPERATOR,
+        )
+        if name in skills
+    ]
+    if mobile_skills:
+        if not check_mobile_devices(mobile_skills):
             all_configured = False
 
     print()

@@ -409,15 +409,19 @@ def specs() -> list[SyncSpec]:
 
     # --- shared/mobile/*.py → <skill>/scripts/*.py
     # Device discovery, compact UI trees and downscaled screenshots, shared
-    # by the read-only screen readers so every path reads a screen the
-    # same way. The modules import each other, so
+    # by the two read-only screen readers and mobile-operator so every
+    # path reads a screen the same way. The modules import each other, so
     # a consumer bundles every module its entry script reaches.
     mobile_consumers = {
-        "ui_tree.py": ("android-screen-reader", "ios-screen-reader"),
-        "screen_image.py": ("android-screen-reader", "ios-screen-reader"),
-        "android_adb.py": ("android-screen-reader",),
-        "ios_devices.py": ("ios-screen-reader",),
-        "wda_client.py": ("ios-screen-reader",),
+        "ui_tree.py": (
+            "android-screen-reader", "ios-screen-reader", "mobile-operator",
+        ),
+        "screen_image.py": (
+            "android-screen-reader", "ios-screen-reader", "mobile-operator",
+        ),
+        "android_adb.py": ("android-screen-reader", "mobile-operator"),
+        "ios_devices.py": ("ios-screen-reader", "mobile-operator"),
+        "wda_client.py": ("ios-screen-reader", "mobile-operator"),
     }
     for asset, consumers in mobile_consumers.items():
         out.append(

@@ -497,6 +497,24 @@
       "strict": false
     },
     {
+      "name": "mobile-operator",
+      "source": "./plugins/mobile-operator",
+      "description": "Operate a connected Android or iOS phone, tablet, emulator or simulator from a compact text UI tree: tap, type, scroll, launch apps",
+      "version": "0.3.5",
+      "author": {
+        "name": "Jie Meng"
+      },
+      "license": "Apache-2.0",
+      "category": "development",
+      "tags": [
+        "android",
+        "ios",
+        "automation",
+        "mobile"
+      ],
+      "strict": false
+    },
+    {
       "name": "image-reference",
       "source": "./plugins/image-reference",
       "description": "Reference a specific image in a Markdown document — copies it into a <doc-stem>.assets/ directory next to the doc and inserts the link, mirroring the nvim paste-image workflow with content-based slug filenames",
