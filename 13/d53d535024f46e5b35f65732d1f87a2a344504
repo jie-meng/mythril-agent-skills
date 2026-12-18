@@ -1,0 +1,73 @@
+mythril_agent_skills/skills/ios-screen-reader/SKILL.md
+  s_3cf5595c5a77d9::t_be586d4b865c75 10,21,24-26,86,89,92-97,99-101,104-107,109,112-114,119-121,128-129,131-132,146-148
+tests/test_mobile_ui_tree.py
+  s_3cf5595c5a77d9::t_de252189071eb4 1-405
+  s_3cf5595c5a77d9::t_3d628584f221a7 406-436
+  s_3cf5595c5a77d9::t_6de5d84aaf8786 437-447
+tests/test_mobile_android_adb.py
+  s_3cf5595c5a77d9::t_7d078280973f8d 1-12,14-30,32-35,38-167
+  s_3cf5595c5a77d9::t_9fa03c61c58c39 13,31,36-37
+tests/test_mobile_ios_devices.py
+  s_3cf5595c5a77d9::t_634a2f4e307a91 1-242
+pyproject.toml
+  s_3cf5595c5a77d9::t_4a84cf99c790f9 94
+mythril_agent_skills/skills/android-screen-reader/SKILL.md
+  s_3cf5595c5a77d9::t_d0cb7c28504cee 8-9,16-17,35,38-41,43-45,54,56-58,60,62,65,68-70,73-75,78-79,81-82,84,86,88-93,95,97-106,109-110,112-116,118-119,121-123,125-126,141-143
+AGENTS.md
+  s_3cf5595c5a77d9::t_bdf6357546863d 326-328
+README.md
+  s_3cf5595c5a77d9::t_5b6201abc3ee80 250,257
+mythril_agent_skills/skills/android-screen-reader/scripts/ui_tree.py
+  s_3cf5595c5a77d9::t_3d628584f221a7 1-30,36-383,389-391,393-549
+  s_3cf5595c5a77d9::t_6de5d84aaf8786 31-35,384-388,392
+mythril_agent_skills/shared/mobile/ui_tree.py
+  s_3cf5595c5a77d9::t_77714a0adfab58 1-30,36-337,340-353,356-360,389-391,393-549
+  s_3cf5595c5a77d9::t_6de5d84aaf8786 31-35,384-388,392
+  s_3cf5595c5a77d9::t_3d628584f221a7 338-339,354-355,361-383
+mythril_agent_skills/skills/android-screen-reader/scripts/android_adb.py
+  s_3cf5595c5a77d9::t_4ea95d3ef49f40 1-440
+mythril_agent_skills/shared/mobile/wda_client.py
+  s_3cf5595c5a77d9::t_612bbc5abfd242 1-272
+tests/test_mobile_wda_client.py
+  s_3cf5595c5a77d9::t_981d1c54c24698 1-82
+mythril_agent_skills/shared/mobile/android_adb.py
+  s_3cf5595c5a77d9::t_f777cfc90dca67 127-128
+  s_3cf5595c5a77d9::t_5167d0317f25eb 1-126,129-248,252,257,260-261,271-387,389-440
+  s_3cf5595c5a77d9::t_4ea95d3ef49f40 249-251,253-256,258-259,262-270,388
+mythril_agent_skills/shared/mobile/ios_devices.py
+  s_3cf5595c5a77d9::t_35ab6fd9e5c1f7 1-362
+tests/test_mobile_screen_image.py
+  s_3cf5595c5a77d9::t_03a30e1469950d 1-131
+mythril_agent_skills/shared/mobile/screen_image.py
+  s_3cf5595c5a77d9::t_85a9da3fb8e0c6 1-211
+mythril_agent_skills/skills/ios-screen-reader/scripts/ui_tree.py
+  s_3cf5595c5a77d9::t_3d628584f221a7 1-30,36-383,389-391,393-549
+  s_3cf5595c5a77d9::t_6de5d84aaf8786 31-35,384-388,392
+scripts/sync-shared-assets.py
+  s_3cf5595c5a77d9::t_bdf6357546863d 412-413,416-420
+  s_3cf5595c5a77d9::t_4a2984dd355d06 410-411,414-415,421-432
+mythril_agent_skills/skills/android-screen-reader/scripts/screen_image.py
+  s_3cf5595c5a77d9::t_87fd5cac114315 1-211
+mythril_agent_skills/skills/ios-screen-reader/scripts/ios_devices.py
+  s_3cf5595c5a77d9::t_882b1b3e537b38 2,6-9,14-16,32-35,38-42,64,88,218,238-239,243-292,317-326,341-358
+mythril_agent_skills/skills/ios-screen-reader/scripts/screen_image.py
+  s_3cf5595c5a77d9::t_690659d5c2ff20 1-211
+mythril_agent_skills/skills/ios-screen-reader/scripts/wda_client.py
+  s_3cf5595c5a77d9::t_67179921b003ed 1-272
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "13d53d535024f46e5b35f65732d1f87a2a344504",
+  "prompts": {},
+  "sessions": {
+    "s_3cf5595c5a77d9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "689e6f2b-c47d-49d7-9446-e99a354c5998",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
