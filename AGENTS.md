@@ -210,14 +210,15 @@ Skills appear in multiple listings: the README "Available Skills" table, the `sk
 | 2 | **Code Review** | Code review workflows (local and remote) | code-review-staged, branch-diff-review, github-code-review-pr |
 | 3 | **Testing** | Black-box GUI testing of web apps in a real browser | web-tester |
 | 4 | **Git & GitHub** | Git operations and GitHub platform integration | git-repo-reader, gh-operations, github-pr-create |
-| 5 | **API Integrations** | Third-party API clients requiring credentials | jira, confluence, notion, trello, jenkins, figma, glean |
-| 6 | **Data Processing** | Python-based file processing tools | excel, pdf, word, md-to-pdf, qrcode |
-| 7 | **Media Processing** | Standalone CLI tools for media files | imagemagick, ffmpeg |
-| 8 | **Device Automation** | Reading connected phone, tablet, or simulator screens | android-screen-reader, ios-screen-reader |
-| 9 | **Content** | Content creation tools | image-reference |
-| 10 | **Project Planning** | Estimation, scoping, and planning tools | story-point-estimate |
-| 11 | **Product / UX** | Journey maps and wireframes for product work | user-journey |
-| 12 | **Fullstack Workspace** | Multi-repo workspace scaffolding, lifecycle, and cross-repo implementation | fullstack-init, fullstack-explore, fullstack-brief, fullstack-issue-create, fullstack-issue-archive, fullstack-propose, fullstack-apply, fullstack-express, fullstack-archive, fullstack-docs-migration |
+| 5 | **Repo Setup** | Auditing and setting up a repository's engineering baseline | repo-baseline |
+| 6 | **API Integrations** | Third-party API clients requiring credentials | jira, confluence, notion, trello, jenkins, figma, glean |
+| 7 | **Data Processing** | Python-based file processing tools | excel, pdf, word, md-to-pdf, qrcode |
+| 8 | **Media Processing** | Standalone CLI tools for media files | imagemagick, ffmpeg |
+| 9 | **Device Automation** | Reading connected phone, tablet, or simulator screens | android-screen-reader, ios-screen-reader |
+| 10 | **Content** | Content creation tools | image-reference |
+| 11 | **Project Planning** | Estimation, scoping, and planning tools | story-point-estimate |
+| 12 | **Product / UX** | Journey maps and wireframes for product work | user-journey |
+| 13 | **Fullstack Workspace** | Multi-repo workspace scaffolding, lifecycle, and cross-repo implementation | fullstack-init, fullstack-explore, fullstack-brief, fullstack-issue-create, fullstack-issue-archive, fullstack-propose, fullstack-apply, fullstack-express, fullstack-archive, fullstack-docs-migration |
 
 **Within each category**, order by dependency complexity — no deps first, then CLI deps, then API credential deps:
 - No external dependencies → CLI tool dependency (`git`) → Platform CLI dependency (`gh`) → API token dependency

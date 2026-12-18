@@ -1,0 +1,16 @@
+#!/bin/sh
+# commit-msg — optional. Committed in .githooks/, linked into .git/hooks by
+# scripts/install-git-hooks.sh. Delegates the message check to a repo script
+# so the rule lives in one place (and CI can run the same check on PR
+# titles). $1 is the path of the commit message file.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+LOCAL_HOOK="$(git rev-parse --git-path hooks)/commit-msg.local"
+if [ -x "$LOCAL_HOOK" ]; then
+  "$LOCAL_HOOK" "$@"
+fi
+
+# --- repo command: replace with this repo's message check ---
+# Example: ./scripts/check-commit-msg.sh "$1"
+{{COMMIT_MSG_COMMANDS}}

@@ -1,0 +1,19 @@
+#!/bin/sh
+# pre-push — committed in .githooks/, linked into .git/hooks by
+# scripts/install-git-hooks.sh. Keep it thin: it only calls the repo's own
+# task commands, the same ones CI and humans run. This is where the slower
+# checks go (unit tests, type check, build). Skip once with
+# `git push --no-verify`.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+LOCAL_HOOK="$(git rev-parse --git-path hooks)/pre-push.local"
+if [ -x "$LOCAL_HOOK" ]; then
+  # pre-push receives the ref list on stdin; pass it through untouched.
+  REFS=$(cat)
+  printf '%s\n' "$REFS" | "$LOCAL_HOOK" "$@"
+fi
+
+# --- repo commands: replace with this repo's test entry ---
+# Examples: make test | npm test | ./scripts/test.sh
+{{PRE_PUSH_COMMANDS}}

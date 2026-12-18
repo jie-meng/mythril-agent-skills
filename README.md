@@ -113,6 +113,19 @@ Create GitHub Pull Requests via `gh` CLI. Auto-detects PR templates, fills conte
 </details>
 
 <details>
+<summary><b>Repo Setup</b></summary>
+<br>
+
+**[Repo Baseline](./mythril_agent_skills/skills/repo-baseline/)**
+
+Audit a repository's engineering baseline and set up what is missing. A bundled scanner detects the languages and platforms, then checks README, `.gitignore` fit (plus tracked junk and secrets), AGENTS.md / CLAUDE.md, lint / format / type check / unit tests and whether anything runs them, one repo command per check, git hooks committed in `.githooks/` and symlinked into `.git/hooks`, CI, toolchain pins, lockfiles, EOL runtimes and legacy tooling. The agent judges what the scanner cannot (README and AGENTS.md accuracy, lint strength, test quality), reports must / should / nice gaps, lets you pick fixes from a list with recommended defaults, applies them, and re-scans to verify.
+
+- **Try:** Audit this repo's setup / 帮我给这个仓库做个体检
+- **Deps:** `git` CLI
+
+</details>
+
+<details>
 <summary><b>API Integrations</b></summary>
 <br>
 
@@ -505,7 +518,7 @@ You can use `/plugin discover` to interactively find and install plugins:
 
 | Plugin | Description |
 |---|---|
-| `all-skills` | All-in-one bundle (all 36 skills) |
+| `all-skills` | All-in-one bundle (all 38 skills) |
 | `skill-creator` | Create and improve skills/prompts for any AI platform |
 | `code-review-staged` | Code review for git staged changes |
 | `branch-diff-review` | Code review for local branch differences |
@@ -514,6 +527,7 @@ You can use `/plugin discover` to interactively find and install plugins:
 | `git-repo-reader` | Clone, cache, and read any git repository |
 | `gh-operations` | GitHub CLI operations for issues and PRs |
 | `github-pr-create` | Create GitHub PRs via `gh` — template-aware, content filled from code changes |
+| `repo-baseline` | Audit a repo's engineering baseline and set up what is missing — gitignore, AGENTS.md, lint, tests, git hooks, CI |
 | `jira` | Jira REST API integration |
 | `confluence` | Confluence REST API integration |
 | `notion` | Notion REST API integration — pages, data sources, ticket items |
@@ -815,6 +829,7 @@ mythril-agent-skills/
 │       ├── git-repo-reader/     # Clone and read any git repo
 │       ├── gh-operations/       # GitHub CLI issue/PR/commit workflows
 │       ├── github-pr-create/    # Create GitHub PRs via gh CLI
+│       ├── repo-baseline/       # Audit and set up a repo's engineering baseline
 │       ├── jira/                # Jira REST API issue/sprint/board workflows
 │       ├── confluence/          # Confluence REST API page workflows
 │       ├── notion/              # Notion REST API pages & data sources

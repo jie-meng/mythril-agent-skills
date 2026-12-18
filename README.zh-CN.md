@@ -113,6 +113,19 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 </details>
 
 <details>
+<summary><b>仓库基建</b></summary>
+<br>
+
+**[Repo Baseline](./mythril_agent_skills/skills/repo-baseline/)**
+
+检查代码库的工程化基础设施并补齐缺失项。内置扫描脚本先识别语言与平台，再检查 README、`.gitignore` 是否匹配技术栈（以及误提交的垃圾文件和密钥）、AGENTS.md / CLAUDE.md、lint / 格式化 / 类型检查 / 单元测试及其是否真的被执行、每项检查是否有统一的仓库命令、git hooks 是否提交在 `.githooks/` 并软链接到 `.git/hooks`、CI、工具链版本锁定、lockfile、已停止维护的运行时和过时工具。扫描做不到的判断（README 与 AGENTS.md 是否准确、lint 规则强度、测试质量）由 agent 阅读代码完成；按 must / should / nice 输出缺口，以带推荐项的交互式选择让你挑选要修的内容，执行后重新扫描验证。
+
+- **试试：** 帮我给这个仓库做个体检
+- **依赖：** `git` CLI
+
+</details>
+
+<details>
 <summary><b>API 集成</b></summary>
 <br>
 
@@ -505,7 +518,7 @@ skills-secrets --prune       # 删除所有没有工作区引用的存储（先�
 
 | 插件 | 描述 |
 |---|---|
-| `all-skills` | 全部技能包（共 36 个） |
+| `all-skills` | 全部技能包（共 38 个） |
 | `skill-creator` | 为任意 AI 平台创建/改进技能和提示词 |
 | `code-review-staged` | 暂存区代码审查 |
 | `branch-diff-review` | 本地分支差异代码审查 |
@@ -514,6 +527,7 @@ skills-secrets --prune       # 删除所有没有工作区引用的存储（先�
 | `git-repo-reader` | 克隆、缓存并阅读任意 git 仓库 |
 | `gh-operations` | GitHub CLI 操作（issue 和 PR） |
 | `github-pr-create` | 通过 `gh` 创建 GitHub PR——识别 PR 模板，根据代码变更填写内容 |
+| `repo-baseline` | 检查代码库工程化基建并补齐——gitignore、AGENTS.md、lint、单测、git hooks、CI |
 | `jira` | Jira REST API 集成 |
 | `confluence` | Confluence REST API 集成 |
 | `notion` | Notion REST API 集成 — 页面、data source、ticket 条目 |
@@ -782,6 +796,7 @@ mythril-agent-skills/
 │       ├── git-repo-reader/     # 克隆并阅读任意 git 仓库
 │       ├── gh-operations/       # GitHub CLI issue/PR/commit 工作流
 │       ├── github-pr-create/    # 通过 gh CLI 创建 GitHub PR
+│       ├── repo-baseline/       # 检查并补齐代码库工程化基建
 │       ├── jira/                # Jira REST API issue/sprint/board 工作流
 │       ├── confluence/          # Confluence REST API 页面工作流
 │       ├── notion/              # Notion REST API 页面与 data source

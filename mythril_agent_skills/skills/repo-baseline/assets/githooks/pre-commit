@@ -1,0 +1,18 @@
+#!/bin/sh
+# pre-commit — committed in .githooks/, linked into .git/hooks by
+# scripts/install-git-hooks.sh. Keep it thin: it only calls the repo's own
+# task commands, the same ones CI and humans run. Logic belongs in those
+# scripts, not here. Fast checks only (lint, format check); tests go in
+# pre-push. Skip once with `git commit --no-verify`.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+# A personal hook that was installed before the repo's hooks keeps working.
+LOCAL_HOOK="$(git rev-parse --git-path hooks)/pre-commit.local"
+if [ -x "$LOCAL_HOOK" ]; then
+  "$LOCAL_HOOK" "$@"
+fi
+
+# --- repo commands: replace with this repo's lint / format-check entry ---
+# Examples: make lint | npm run lint | ./scripts/lint.sh --staged
+{{PRE_COMMIT_COMMANDS}}

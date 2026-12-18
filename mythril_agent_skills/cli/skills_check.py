@@ -79,6 +79,7 @@ NC = "\033[0m"
 SKILL_GH_OPERATIONS = "gh-operations"
 SKILL_CODE_REVIEW_STAGED = "code-review-staged"
 SKILL_BRANCH_DIFF_REVIEW = "branch-diff-review"
+SKILL_REPO_BASELINE = "repo-baseline"
 SKILL_CODE_REVIEW_PR = "github-code-review-pr"
 SKILL_PR_CREATE = "github-pr-create"
 SKILL_JIRA = "jira"
@@ -103,6 +104,7 @@ CHECKABLE_SKILLS = [
     SKILL_GIT_REPO_READER,
     SKILL_CODE_REVIEW_STAGED,
     SKILL_BRANCH_DIFF_REVIEW,
+    SKILL_REPO_BASELINE,
     SKILL_GH_OPERATIONS,
     SKILL_CODE_REVIEW_PR,
     SKILL_PR_CREATE,
@@ -1413,6 +1415,7 @@ def main() -> None:
         SKILL_GIT_REPO_READER in skills
         or SKILL_CODE_REVIEW_STAGED in skills
         or SKILL_BRANCH_DIFF_REVIEW in skills
+        or SKILL_REPO_BASELINE in skills
         or SKILL_GH_OPERATIONS in skills
         or SKILL_CODE_REVIEW_PR in skills
         or SKILL_PR_CREATE in skills
