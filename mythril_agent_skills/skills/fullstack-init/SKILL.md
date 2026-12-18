@@ -105,7 +105,7 @@ shares it:
 |---|---|---|
 | Local | `.agents/skills/<name>/` (a real directory) | Native skill; never touched |
 | Team (cross-repo) | `<docs-dir>/.agents/skills/<name>/` (or `.claude/skills/`) | Native skill: mounted as `.agents/skills/<name> -> ../../<docs-dir>/.agents/skills/<name>` |
-| Repo | `<repo>/.agents/skills/<name>/` | Listed in the *Repo Skills* bullet of `AGENTS.md`, read on demand; mounted like a team skill only when `fullstack.json` lists `"<repo>/<name>"` under `expose_repo_skills` (chosen with `python3 workspace.py skills`) |
+| Repo | `<repo>/.agents/skills/<name>/` (or `.claude/skills/`) | Listed in the *Repo Skills* bullet of `AGENTS.md`, read on demand; mounted like a team skill only when `fullstack.json` lists `"<repo>/<name>"` under `expose_repo_skills` (chosen with `python3 workspace.py skills`) |
 
 The script also links `.claude/skills -> ../.agents/skills` (skipped with a
 note when `.claude/skills` is a real directory). Repo skills are not
@@ -117,7 +117,8 @@ skills in the workspace it lists names only, because every session loads it.
 
 To choose them, the user runs `python3 workspace.py skills` in a terminal
 (an interactive picker — do not run it yourself): first a repo with skills
-in `.agents/skills/`, then its skills. It updates `expose_repo_skills`, the
+in `.agents/skills/` or `.claude/skills/`, then its skills; the docs repo's
+team skills are listed first, read-only, as always mounted. It updates `expose_repo_skills`, the
 links, and the marks in `AGENTS.md` without an init run. Asked to mount one
 yourself, edit `expose_repo_skills` and re-run init. After a first run, tell
 the user in one line that the tool exists.

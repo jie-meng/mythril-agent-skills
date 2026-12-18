@@ -2587,10 +2587,37 @@ class TestWorkspaceCli:
             c for c in self.cli.list_skill_choices(self.root, repo) if c.name == name
         )
 
-    def test_only_repos_with_agents_skills_are_listed(self):
-        _make_skill(self.root / "web/.claude/skills", "claude-only")
+    def test_only_repos_with_skills_are_listed(self):
+        _make_repo(self.root, "empty")
         choices = self.cli.list_repo_choices(self.root)
         assert [(c.name, c.skills, c.selected) for c in choices] == [("api", 2, 0)]
+
+    def test_claude_skills_repo_is_listed_and_mountable(self):
+        _make_skill(self.root / "web/.claude/skills", "claude-only")
+        choices = self.cli.list_repo_choices(self.root)
+        assert [(c.name, c.skills) for c in choices] == [("api", 2), ("web", 1)]
+        assert self._choice("claude-only", "web").blocked == ""
+        self.cli.apply_selection(self.root, "web", {"claude-only"})
+        assert self._choice("claude-only", "web").blocked == ""
+        assert (self.root / ".agents/skills/claude-only/SKILL.md").is_file()
+
+    def test_docs_repo_is_listed_first_as_team(self):
+        _make_skill(self.root / "central-docs/.agents/skills", "deploy", "Ship it.")
+        choices = self.cli.list_repo_choices(self.root)
+        assert [(c.name, c.skills, c.team) for c in choices] == [
+            ("central-docs", 1, True),
+            ("api", 2, False),
+        ]
+        team = self.cli.list_team_skill_choices(self.root)
+        assert [(c.name, c.description, c.selected) for c in team] == [
+            ("deploy", "Ship it.", True)
+        ]
+        assert team[0].blocked
+
+    def test_docs_repo_without_skills_is_not_listed(self):
+        assert "central-docs" not in [
+            c.name for c in self.cli.list_repo_choices(self.root)
+        ]
 
     def test_selecting_updates_config_link_and_agents_md(self):
         self.cli.apply_selection(self.root, "api", {"db-migrate"})
