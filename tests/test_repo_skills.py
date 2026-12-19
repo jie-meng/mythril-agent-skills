@@ -1,7 +1,7 @@
 """Tests for the repo-private skill index (repo_skills.py).
 
 Covers frontmatter parsing (plain and block scalars), skill discovery
-under both roots with symlink dedupe, repo-name resolution across the
+under both roots with name dedupe (`.agents/` wins), repo-name resolution across the
 current and sibling workspaces (including the ambiguous case), the
 machine-readable index output, and the CLI contract the fullstack skills
 rely on.
@@ -83,6 +83,21 @@ class TestDiscoverRepoSkills:
         )
         found = discover_repo_skills(tmp_path)
         assert [name for name, _, _ in found] == ["alpha"]
+
+    def test_claude_only_skill_is_found(self, tmp_path: Path):
+        path = tmp_path / ".claude" / "skills" / "gamma" / "SKILL.md"
+        path.parent.mkdir(parents=True)
+        path.write_text("---\nname: gamma\ndescription: G\n---\n", "utf-8")
+        found = discover_repo_skills(tmp_path)
+        assert found == [("gamma", path.resolve(), "G")]
+
+    def test_agents_copy_wins_a_name_clash(self, tmp_path: Path):
+        agents = _skill(tmp_path, "alpha", "---\ndescription: from agents\n---\n")
+        claude = tmp_path / ".claude" / "skills" / "alpha" / "SKILL.md"
+        claude.parent.mkdir(parents=True)
+        claude.write_text("---\ndescription: from claude\n---\n", "utf-8")
+        found = discover_repo_skills(tmp_path)
+        assert found == [("alpha", agents.resolve(), "from agents")]
 
     def test_repo_without_skills(self, tmp_path: Path):
         assert discover_repo_skills(tmp_path) == []

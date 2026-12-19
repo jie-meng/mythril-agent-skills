@@ -560,6 +560,7 @@ This is a multi-repo fullstack workspace. Every subdirectory — including
   When working inside a specific repo that has its own `.agents/agents/`,
   prefer using the repo-level agents for that repo's code.
 - **Repo Skills**: a repo's private skills live in `<repo>/.agents/skills/`
+  or `<repo>/.claude/skills/` (on a name clash the `.agents/` one wins)
   and are invisible to the agent's skill tool from the workspace root.
   Before starting work in a repo (editing code or answering a domain
   question), run the index command below and read the `SKILL.md` of each
@@ -1429,7 +1430,7 @@ Skills live in three places, by who shares them:
 |---|---|---|
 | `.agents/skills/<name>/` (a real directory) | Only this machine | Native skill |
 | `{docs_dir}/.agents/skills/<name>/` | The team, through the docs repo | Native skill — `fullstack-init` mounts it into `.agents/skills/` as a symlink |
-| `<repo>/.agents/skills/<name>/` | The repo's team | Listed in `AGENTS.md` (*Repo Skills*) and read on demand; mounted natively only when you choose it with `python3 workspace.py skills` |
+| `<repo>/.agents/skills/<name>/` or `<repo>/.claude/skills/<name>/` (`.agents/` wins on a name clash) | The repo's team | Listed in `AGENTS.md` (*Repo Skills*) and read on demand; mounted natively only when you choose it with `python3 workspace.py skills` |
 
 `.claude/skills` is linked to `.agents/skills`, so Claude Code sees the
 same set. Write a skill that spans repos into `{docs_dir}/.agents/skills/`
@@ -1711,7 +1712,7 @@ schema——不需要先出方案，用 `fullstack-express`：
 |---|---|---|
 | `.agents/skills/<name>/`（真实目录） | 只在本机 | 原生技能 |
 | `{docs_dir}/.agents/skills/<name>/` | 团队，随文档仓库共享 | 原生技能——`fullstack-init` 以 symlink 挂载到 `.agents/skills/` |
-| `<repo>/.agents/skills/<name>/` | 该仓库的团队 | 列在 `AGENTS.md`（*Repo Skills*）里按需读取；只有用 `python3 workspace.py skills` 选中的才挂载为原生技能 |
+| `<repo>/.agents/skills/<name>/` 或 `<repo>/.claude/skills/<name>/`（同名时以 `.agents/` 为准） | 该仓库的团队 | 列在 `AGENTS.md`（*Repo Skills*）里按需读取；只有用 `python3 workspace.py skills` 选中的才挂载为原生技能 |
 
 `.claude/skills` 链接到 `.agents/skills`，Claude Code 看到的是同一套技能。
 跨多个仓库的技能写到 `{docs_dir}/.agents/skills/`，然后重新运行 `fullstack-init`

@@ -48,8 +48,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# `.claude` is often a symlink to `.agents`; the realpath dedupe below
-# keeps those from listing every skill twice.
+# Earlier roots win: a skill name present under both is listed once, from
+# `.agents/skills/`. `.claude` is often a symlink to `.agents`, which the
+# same name dedupe also covers.
 SKILL_ROOTS = (".agents/skills", ".claude/skills")
 # Descriptions carry the trigger phrases the loader matches against, and
 # they sit at the end of the block as often as at the start — truncating
@@ -214,8 +215,13 @@ def resolve_repo(argument: str, cwd: Path | None = None) -> Resolution:
 
 
 def discover_repo_skills(repo: Path) -> list[tuple[str, Path, str]]:
-    """Return `(skill_name, skill_md_path, description)` for one repo."""
-    seen: set[Path] = set()
+    """Return `(skill_name, skill_md_path, description)` for one repo.
+
+    A skill name found under more than one root is listed once, from the
+    first root in `SKILL_ROOTS` — `.agents/skills/` wins over
+    `.claude/skills/`.
+    """
+    seen: set[str] = set()
     found: list[tuple[str, Path, str]] = []
     for relative in SKILL_ROOTS:
         base = repo / relative
@@ -224,10 +230,9 @@ def discover_repo_skills(repo: Path) -> list[tuple[str, Path, str]]:
         for skill_md in sorted(base.glob("*/SKILL.md")):
             if not skill_md.is_file():
                 continue
-            real = skill_md.resolve()
-            if real in seen:
+            if skill_md.parent.name in seen:
                 continue
-            seen.add(real)
+            seen.add(skill_md.parent.name)
             try:
                 text = skill_md.read_text(encoding="utf-8")
             except OSError:
@@ -272,7 +277,8 @@ def main(argv: list[str] | None = None) -> int:
     """CLI entry point. Returns the process exit code."""
     parser = argparse.ArgumentParser(
         description="List the skills a repository ships under "
-        ".agents/skills/ (falling back to .claude/skills/). A repository "
+        ".agents/skills/ and .claude/skills/ (on a name clash the "
+        ".agents/skills/ copy wins). A repository "
         "is named by path or by directory name.",
     )
     parser.add_argument(

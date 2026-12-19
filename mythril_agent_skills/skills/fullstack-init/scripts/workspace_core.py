@@ -132,10 +132,11 @@ def list_skill_dirs(
     """Return the skill directories under `base`'s skill roots, by name.
 
     Reads `.agents/skills/` then `.claude/skills/` (the same roots as
-    `repo_skills.py`); a skill reachable from both — `.claude` symlinked to
-    `.agents` — is listed once, from the first root.
+    `repo_skills.py`); a skill name found under both — a same-named copy, or
+    `.claude` symlinked to `.agents` — is listed once, from the first root,
+    so `.agents/skills/` wins.
     """
-    seen: set[Path] = set()
+    seen: set[str] = set()
     found: list[Path] = []
     for relative in roots:
         skills_root = base / relative
@@ -145,10 +146,9 @@ def list_skill_dirs(
             skill_dir = skill_md.parent
             if skill_dir.name.startswith(".") or not skill_md.is_file():
                 continue
-            real = skill_dir.resolve()
-            if real in seen:
+            if skill_dir.name in seen:
                 continue
-            seen.add(real)
+            seen.add(skill_dir.name)
             found.append(skill_dir)
     return found
 

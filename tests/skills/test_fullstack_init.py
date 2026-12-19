@@ -2462,6 +2462,12 @@ class TestBuildRepoSkillIndex:
         index = self.func(tmp_path, ["api"], set())
         assert index.endswith("Seed data. (`api/.claude/skills/seed/SKILL.md`)")
 
+    def test_agents_copy_wins_a_name_clash(self, tmp_path: Path):
+        _make_skill(tmp_path / "api/.agents/skills", "lint", "From agents.")
+        _make_skill(tmp_path / "api/.claude/skills", "lint", "From claude.")
+        index = self.func(tmp_path, ["api"], set())
+        assert index == "  - `api/lint` — From agents."
+
     def test_many_skills_are_listed_by_name(self, tmp_path: Path):
         from workspace_init import INDEX_MAX_DESCRIBED_SKILLS as limit
         for number in range(limit):

@@ -105,7 +105,7 @@ shares it:
 |---|---|---|
 | Local | `.agents/skills/<name>/` (a real directory) | Native skill; never touched |
 | Team (cross-repo) | `<docs-dir>/.agents/skills/<name>/` (or `.claude/skills/`) | Native skill: mounted as `.agents/skills/<name> -> ../../<docs-dir>/.agents/skills/<name>` |
-| Repo | `<repo>/.agents/skills/<name>/` (or `.claude/skills/`) | Listed in the *Repo Skills* bullet of `AGENTS.md`, read on demand; mounted like a team skill only when `fullstack.json` lists `"<repo>/<name>"` under `expose_repo_skills` (chosen with `python3 workspace.py skills`) |
+| Repo | `<repo>/.agents/skills/<name>/` (or `.claude/skills/`; on a name clash `.agents/` wins) | Listed in the *Repo Skills* bullet of `AGENTS.md`, read on demand; mounted like a team skill only when `fullstack.json` lists `"<repo>/<name>"` under `expose_repo_skills` (chosen with `python3 workspace.py skills`) |
 
 The script also links `.claude/skills -> ../.agents/skills` (skipped with a
 note when `.claude/skills` is a real directory). Repo skills are not
