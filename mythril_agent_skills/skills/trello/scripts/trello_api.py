@@ -30,6 +30,14 @@ from urllib.parse import unquote, urlencode, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from secret_guard import guard_args, install as install_secret_guard  # noqa: E402
+from env_loader import ensure_env, lookup_note  # noqa: E402
+
+
+def _print_lookup_note() -> None:
+    """Say where the shell-config lookup already looked, if it ran."""
+    note = lookup_note()
+    if note:
+        print(note, file=sys.stderr)
 
 BASE_URL = "https://api.trello.com/1"
 KEY_ENV = "TRELLO_API_KEY"
@@ -76,6 +84,7 @@ def _create_ssl_context() -> ssl.SSLContext | None:
 
 def get_credentials() -> tuple[str, str]:
     """Return (TRELLO_API_KEY, TRELLO_API_TOKEN); never print either value."""
+    ensure_env((KEY_ENV, TOKEN_ENV))
     api_key = os.environ.get(KEY_ENV, "").strip()
     api_token = os.environ.get(TOKEN_ENV, "").strip()
     missing = [name for name, value in ((KEY_ENV, api_key), (TOKEN_ENV, api_token)) if not value]
@@ -83,6 +92,7 @@ def get_credentials() -> tuple[str, str]:
         print(f"ERROR: {' and '.join(missing)} not set.", file=sys.stderr)
         print("", file=sys.stderr)
         print(CRED_HELP, file=sys.stderr)
+        _print_lookup_note()
         sys.exit(1)
     install_secret_guard((KEY_ENV, TOKEN_ENV))
     return api_key, api_token

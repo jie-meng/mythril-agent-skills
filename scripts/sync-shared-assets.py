@@ -243,6 +243,29 @@ def specs() -> list[SyncSpec]:
         )
     )
 
+    # --- shared/secrets/env_loader.py → <skill>/scripts/env_loader.py
+    # Credential skills load a token the agent's shell did not inherit
+    # from the user's shell config (or Windows user env) themselves, so
+    # the agent never has to source or read an rc file.
+    env_loader_consumers = (
+        "confluence",
+        "figma",
+        "jenkins",
+        "jira",
+        "notion",
+        "trello",
+    )
+    out.append(
+        SyncSpec(
+            source=SHARED_ROOT / "secrets" / "env_loader.py",
+            targets=tuple(
+                SKILLS_ROOT / skill / "scripts" / "env_loader.py"
+                for skill in env_loader_consumers
+            ),
+            description="shell-config credential loader",
+        )
+    )
+
     # --- shared/secrets/secret_scan.py → <skill>/scripts/secret_scan.py
     # Blocking gate for files that leave the machine: the brief pasted into
     # a web AI, and issue evidence committed to the shared docs repo.

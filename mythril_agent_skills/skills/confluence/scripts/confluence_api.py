@@ -21,6 +21,22 @@ from urllib.parse import urlencode, urlparse, quote, parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from secret_guard import guard_args, install as install_secret_guard  # noqa: E402
+from env_loader import ensure_env, lookup_note  # noqa: E402
+
+
+def _load_env() -> None:
+    """Load Atlassian settings from the user's shell config when missing."""
+    ensure_env(
+        ("ATLASSIAN_API_TOKEN",),
+        ("ATLASSIAN_USER_EMAIL", "CONFLUENCE_BASE_URL", "ATLASSIAN_BASE_URL"),
+    )
+
+
+def _print_lookup_note() -> None:
+    """Say where the shell-config lookup already looked, if it ran."""
+    note = lookup_note()
+    if note:
+        print(note, file=sys.stderr)
 
 
 def _create_ssl_context() -> ssl.SSLContext | None:
@@ -48,6 +64,7 @@ def _create_ssl_context() -> ssl.SSLContext | None:
 
 def get_token() -> str:
     """Return ATLASSIAN_API_TOKEN from environment."""
+    _load_env()
     token = os.environ.get("ATLASSIAN_API_TOKEN", "").strip()
     if not token:
         print("ERROR: ATLASSIAN_API_TOKEN not set.", file=sys.stderr)
@@ -57,6 +74,7 @@ def get_token() -> str:
         print('  export ATLASSIAN_USER_EMAIL="you@example.com"', file=sys.stderr)
         print("", file=sys.stderr)
         print("Get token: https://id.atlassian.com/manage-profile/security/api-tokens", file=sys.stderr)
+        _print_lookup_note()
         sys.exit(1)
     install_secret_guard(("ATLASSIAN_API_TOKEN",), ("ATLASSIAN_USER_EMAIL",))
     return token
@@ -64,6 +82,7 @@ def get_token() -> str:
 
 def configured_base_url() -> str | None:
     """Return the configured base URL (CONFLUENCE_BASE_URL > ATLASSIAN_BASE_URL)."""
+    _load_env()
     base_url = (
         os.environ.get("CONFLUENCE_BASE_URL")
         or os.environ.get("ATLASSIAN_BASE_URL")

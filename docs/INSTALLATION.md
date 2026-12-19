@@ -28,6 +28,10 @@ echo "$SHELL"
 | `/bin/bash` or `/usr/bin/bash` | `~/.bashrc` (or `~/.bash_profile` on macOS if `~/.bashrc` is not sourced) |
 | `/bin/fish` | `~/.config/fish/config.fish` |
 
+On Windows, set credentials as user environment variables (`setx NAME value`, or System Properties → Environment Variables); `skills-check` writes them there.
+
+Credential skill scripts load a variable that is missing from the agent's environment from these files themselves (Windows: user/system environment, then the PowerShell profile), so an agent never needs to `source` them.
+
 ---
 
 ### GitHub CLI (`gh`)

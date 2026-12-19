@@ -16,6 +16,14 @@ from urllib.parse import urlencode, quote, unquote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from secret_guard import guard_args, install as install_secret_guard  # noqa: E402
+from env_loader import ensure_env, lookup_note  # noqa: E402
+
+
+def _print_lookup_note() -> None:
+    """Say where the shell-config lookup already looked, if it ran."""
+    note = lookup_note()
+    if note:
+        print(note, file=sys.stderr)
 
 
 TOKEN_URL = "https://www.jenkins.io/doc/book/managing/security/#api-tokens"
@@ -97,6 +105,7 @@ def _create_ssl_context() -> ssl.SSLContext | None:
 
 def get_env() -> tuple[str, str, str]:
     """Return (base_url, user, token) from the environment. Exits if any is missing."""
+    ensure_env(("JENKINS_URL", "JENKINS_USER", "JENKINS_API_TOKEN"))
     missing = [
         name
         for name, val in (
@@ -110,6 +119,7 @@ def get_env() -> tuple[str, str, str]:
         print(f"ERROR: Missing required environment variable(s): {', '.join(missing)}", file=sys.stderr)
         print("", file=sys.stderr)
         print(TOKEN_HELP, file=sys.stderr)
+        _print_lookup_note()
         sys.exit(1)
     install_secret_guard(("JENKINS_API_TOKEN",), ("JENKINS_USER",))
     return (

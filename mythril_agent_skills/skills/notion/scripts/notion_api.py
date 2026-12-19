@@ -23,6 +23,14 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from secret_guard import guard_args, install as install_secret_guard  # noqa: E402
+from env_loader import ensure_env, lookup_note  # noqa: E402
+
+
+def _print_lookup_note() -> None:
+    """Say where the shell-config lookup already looked, if it ran."""
+    note = lookup_note()
+    if note:
+        print(note, file=sys.stderr)
 
 BASE_URL = "https://api.notion.com/v1"
 API_VERSION = "2026-03-11"
@@ -86,11 +94,13 @@ def _create_ssl_context() -> ssl.SSLContext | None:
 
 def get_token() -> str:
     """Return NOTION_API_KEY from the environment; never print its value."""
+    ensure_env((TOKEN_ENV,))
     token = os.environ.get(TOKEN_ENV, "").strip()
     if not token:
         print(f"ERROR: {TOKEN_ENV} not set.", file=sys.stderr)
         print("", file=sys.stderr)
         print(TOKEN_HELP, file=sys.stderr)
+        _print_lookup_note()
         sys.exit(1)
     install_secret_guard((TOKEN_ENV,))
     return token

@@ -71,7 +71,7 @@ source ~/.zshrc
 
 Notes for zsh:
 - `read -p` is a **bash** option; in zsh it means "read from coprocess" and will fail. Use `echo -n "prompt: "; read -rs VAR` if you want a hidden prompt.
-- A non-interactive shell does not source `.zshrc` automatically. Run `source ~/.zshrc` in the same command that uses the credentials.
+- A non-interactive shell (as most AI agents use) does not source `.zshrc`. You do not need to work around that: when the variables are missing, the script loads them from your shell config itself, without printing them.
 
 ### Step 6 — Verify
 

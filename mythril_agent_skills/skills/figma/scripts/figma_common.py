@@ -22,6 +22,14 @@ from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from secret_guard import guard_args, install as install_secret_guard  # noqa: E402
+from env_loader import ensure_env, lookup_note  # noqa: E402
+
+
+def _print_lookup_note() -> None:
+    """Say where the shell-config lookup already looked, if it ran."""
+    note = lookup_note()
+    if note:
+        print(note, file=sys.stderr)
 
 API_BASE = "https://api.figma.com"
 
@@ -53,15 +61,21 @@ class FigmaRef:
 
 def get_token() -> str:
     """Read FIGMA_ACCESS_TOKEN and install the output redaction guard."""
+    ensure_env(("FIGMA_ACCESS_TOKEN",))
     token = os.environ.get("FIGMA_ACCESS_TOKEN", "").strip()
     if not token:
         print("ERROR: FIGMA_ACCESS_TOKEN not set.", file=sys.stderr)
-        print("Add to ~/.zshrc:  export FIGMA_ACCESS_TOKEN=your_token", file=sys.stderr)
+        print(
+            "Add to your shell config (~/.zshrc, ~/.bashrc, etc.):  "
+            "export FIGMA_ACCESS_TOKEN=your_token",
+            file=sys.stderr,
+        )
         print(
             "Get token: https://www.figma.com/settings → Security → "
             "Personal access tokens",
             file=sys.stderr,
         )
+        _print_lookup_note()
         sys.exit(1)
     install_secret_guard(("FIGMA_ACCESS_TOKEN",))
     return token

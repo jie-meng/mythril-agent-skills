@@ -40,3 +40,13 @@ def _isolated_secrets_store(
     monkeypatch.setenv(
         "MYTHRIL_SECRETS_HOME", str(tmp_path_factory.mktemp("secrets-home"))
     )
+
+
+@pytest.fixture(autouse=True)
+def _no_shell_config_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep credential skills from loading real tokens out of the user's rc files.
+
+    `env_loader.ensure_env` would otherwise run the developer's own shell
+    config whenever a test clears a token, and find the real one.
+    """
+    monkeypatch.setenv("MYTHRIL_SKILLS_NO_SHELL_ENV", "1")

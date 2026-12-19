@@ -55,6 +55,7 @@ export TRELLO_API_TOKEN="your-user-token"
    - Any command that outputs a password, token, or secret value from any credential store
 6. **NEVER use extracted credential values in commands.** Trello sends both credentials as query parameters (`?key=...&token=...`). Do NOT manually construct authenticated requests using raw values. The bundled script handles all authentication internally and never prints the full request URL.
 7. **Use only the documented CLI subcommands.** Do NOT `import` the bundled script or call its internal functions (`get_credentials()`, `trello_request()`, etc.) via `python3 -c` or ad-hoc code — a misordered argument can put a credential into a URL or error message. If a needed subcommand is missing, tell the user instead of scripting around it. Script output redacts both credentials as `[REDACTED]`; if either value ever appears in any output anyway, do NOT repeat it — tell the user to rotate it.
+8. **NEVER read or `source` shell config files** (`~/.zshrc`, `~/.bashrc`, `~/.bash_profile`, `~/.profile`, `config.fish`, a PowerShell profile) to find a credential, and do not ask the user to restart or re-launch the agent first. When a variable is missing from the agent's environment, the script loads it itself from the user's shell config (or Windows user environment variables) without printing it — just run the script. If it still reports the variable as not set, it is not configured there either: tell the user to set it up (e.g. `skills-check trello`).
 
 ## Runtime requirements
 

@@ -191,10 +191,13 @@ Skills that require API tokens, passwords, or other credentials (e.g. `ATLASSIAN
    - Any other command or file read that outputs a password, token, or secret value
 6. **NEVER use extracted credential values in commands.** Even if a credential value is somehow visible (e.g. from a previous session's output), do NOT copy and use it in `curl -H "Authorization: token <value>"`, API calls, or any other command. Tools like `gh` and bundled scripts handle authentication internally — the AI agent must never manually construct authenticated requests using raw credential values.
 7. **Use only the documented CLI subcommands.** Do NOT `import` a bundled script and call its internal functions (`get_token()`, `*_request()`, etc.) — a misordered argument can put the credential into a URL or error message. If a needed subcommand is missing, report it instead of scripting around it.
+8. **NEVER read or `source` shell config files** (`~/.zshrc`, `~/.bashrc`, PowerShell profile) to find a credential. When a variable is missing from the agent's environment, the script loads it itself (see `env_loader.py` below); if it still reports the variable as not set, tell the user to configure it.
 
 These rules prevent accidental credential exposure in terminal output, chat logs, and conversation transcripts.
 
 **For skill scripts that read a credential from the environment**: the getter (`get_token()` or equivalent) MUST call `install_secret_guard(...)` from the bundled `secret_guard.py` (canonical: `shared/secrets/secret_guard.py`), which redacts the credential — including URL-encoded and Basic-auth base64 forms — from all stdout/stderr output and tracebacks. Every HTTP request function MUST call `guard_args(...)` on its non-credential arguments (method, path, base_url, url) so a misordered call is refused before the credential reaches a URL or error message. A new credential skill must be added to the `secret_guard` consumers in `scripts/sync-shared-assets.py` and to `CONSUMERS` in `tests/test_secret_guard.py`.
+
+**Agents often lack the user's shell config** (non-interactive shells skip `~/.zshrc`; Debian's `~/.bashrc` returns early; GUI-launched agents inherit no rc at all; Windows agents miss variables set after they started). So each credential getter MUST first call `ensure_env(required, optional)` from the bundled `env_loader.py` (canonical: `shared/secrets/env_loader.py`): when a required variable is missing it runs the user's shell as an interactive login shell in a detached child (Windows: registry user/system environment, then the PowerShell profile), reads only the named variables through a pipe, and sets the missing ones in `os.environ` — nothing is printed. Error paths print `lookup_note()` so the agent knows the config was already checked. A new credential skill must be added to the `env_loader` consumers in `scripts/sync-shared-assets.py`. Tests disable the lookup with `MYTHRIL_SKILLS_NO_SHELL_ENV=1` (autouse fixture in `tests/conftest.py`).
 
 **For `skills_check.py`**: Token values MUST be masked (show only last 4 chars). Email addresses MUST be partially masked (e.g. `j***@example.com`). Base URLs may be shown in full.
 
@@ -321,6 +324,7 @@ NEVER hand-edit a bundled copy — the next sync overwrites it, and `tests/test_
 | `graphify_check.py` | `shared/graphify/graphify_check.py` | `fullstack-init`, `fullstack-explore`, `fullstack-propose`, `fullstack-apply`, `fullstack-express`, `fullstack-brief` |
 | `compute_waves.py` | `shared/waves/compute_waves.py` | `fullstack-propose`, `fullstack-apply` |
 | `secret_guard.py` | `shared/secrets/secret_guard.py` | `confluence`, `figma`, `fullstack-init`, `jenkins`, `jira`, `notion`, `trello` |
+| `env_loader.py` | `shared/secrets/env_loader.py` | `confluence`, `figma`, `jenkins`, `jira`, `notion`, `trello` |
 | `secret_scan.py` | `shared/secrets/secret_scan.py` | `fullstack-brief`, `fullstack-issue-create` |
 | `repo_manager.py` | `shared/git/repo_manager.py` | `git-repo-reader`, `github-code-review-pr` |
 | `ui_tree.py`, `screen_image.py` | `shared/mobile/` | `android-screen-reader`, `ios-screen-reader`, `mobile-operator` |
