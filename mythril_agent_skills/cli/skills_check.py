@@ -133,11 +133,21 @@ CHECKABLE_SKILLS = [
 ]
 
 
+WINDOWS_USER_ENV = Path("HKCU") / "Environment"
+
+
 def _detect_shell_config() -> Path:
-    """Detect the user's shell config file."""
+    """Detect where the user's environment variables are kept.
+
+    On Windows that is the user environment in the registry (what ``setx``
+    and the Environment Variables dialog write), which every new process —
+    PowerShell, cmd, Git Bash, IDEs, agents — inherits. An ``export`` line
+    in a PowerShell profile would be a syntax error there.
+    """
+    if IS_WINDOWS:
+        return WINDOWS_USER_ENV
     shell = os.environ.get("SHELL", "")
     home = Path.home()
-
     if "zsh" in shell:
         return home / ".zshrc"
     elif "fish" in shell:
@@ -148,16 +158,6 @@ def _detect_shell_config() -> Path:
         if IS_MACOS and bash_profile.exists() and not bashrc.exists():
             return bash_profile
         return bashrc
-
-    if IS_WINDOWS:
-        ps_profile = (
-            Path(os.environ.get("USERPROFILE", ""))
-            / "Documents"
-            / "PowerShell"
-            / "Microsoft.PowerShell_profile.ps1"
-        )
-        if ps_profile.exists():
-            return ps_profile
 
     zshrc = home / ".zshrc"
     if zshrc.exists():
@@ -179,8 +179,47 @@ def _env_var_exists_in_config(config_path: Path, var_name: str) -> bool:
     return bool(re.search(pattern, content, re.MULTILINE))
 
 
+def _broadcast_windows_env_change() -> None:
+    """Tell running Windows apps (Explorer, terminals) the environment changed."""
+    import ctypes
+
+    hwnd_broadcast, wm_settingchange, smto_abortifhung = 0xFFFF, 0x001A, 0x0002
+    result = ctypes.c_ulong()
+    ctypes.windll.user32.SendMessageTimeoutW(  # type: ignore[attr-defined]
+        hwnd_broadcast,
+        wm_settingchange,
+        0,
+        "Environment",
+        smto_abortifhung,
+        5000,
+        ctypes.byref(result),
+    )
+
+
+def _set_windows_user_env(var_name: str, value: str) -> None:
+    """Store a variable in the Windows user environment (HKCU\\Environment)."""
+    import winreg  # type: ignore[import-not-found]
+
+    with winreg.OpenKey(
+        winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE
+    ) as key:
+        winreg.SetValueEx(key, var_name, 0, winreg.REG_SZ, value)
+    try:
+        _broadcast_windows_env_change()
+    except (AttributeError, OSError):
+        pass
+    print(f"    {GREEN}Saved{NC} {var_name} to your Windows user environment")
+    os.environ[var_name] = value
+
+
 def _append_env_var(config_path: Path, var_name: str, value: str) -> None:
-    """Append an export statement to the shell config file."""
+    """Append an export statement to the shell config file.
+
+    On Windows the variable goes to the user environment instead.
+    """
+    if config_path == WINDOWS_USER_ENV:
+        _set_windows_user_env(var_name, value)
+        return
     content = _read_config_file(config_path)
 
     if _env_var_exists_in_config(config_path, var_name):
@@ -1513,7 +1552,10 @@ def main() -> None:
 
     config_path = _detect_shell_config()
     print(f"\n{BOLD}=== Skills Dependency Check ==={NC}")
-    print(f"  Shell config: {DIM}{config_path}{NC}")
+    if config_path == WINDOWS_USER_ENV:
+        print(f"  Credentials saved to: {DIM}Windows user environment{NC}")
+    else:
+        print(f"  Shell config: {DIM}{config_path}{NC}")
 
     all_configured = True
 
@@ -1611,9 +1653,14 @@ def main() -> None:
 
     print()
     if all_configured:
+        if config_path == WINDOWS_USER_ENV:
+            apply_hint = "Open a new terminal to apply changes."
+        else:
+            apply_hint = f"Run {BOLD}source {config_path}{NC} to apply changes."
+        print(f"{GREEN}All dependencies configured.{NC} {apply_hint}")
         print(
-            f"{GREEN}All dependencies configured.{NC} "
-            f"Run {BOLD}source {config_path}{NC} to apply changes."
+            f"  {DIM}Skill scripts load credentials from your shell config "
+            f"themselves when an agent's shell lacks them.{NC}"
         )
     else:
         print(

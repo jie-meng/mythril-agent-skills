@@ -485,7 +485,7 @@ A store is *in use* while a workspace's `fullstack.json` names it, and *not refe
 The checker will:
 - Launch an interactive UI to select skills (when run without arguments)
 - Detect missing CLI tools (e.g. `gh`) and offer to install them automatically
-- Prompt for missing API keys/tokens and save them to your shell config file
+- Prompt for missing API keys/tokens and save them to your shell config file (on Windows, to your user environment variables)
 - Verify authentication status (e.g. `gh auth status`)
 
 Agents often run commands in a non-interactive shell that never reads `~/.zshrc` / `~/.bashrc`, or were started before a token was added. The credential skills (Jira, Confluence, Notion, Trello, Jenkins, Figma) handle that themselves: when a variable is missing, the script loads it from your login shell's config (on Windows, from your user environment variables and PowerShell profile) without printing it, so you never have to tell an agent to `source` anything. Set `MYTHRIL_SKILLS_NO_SHELL_ENV=1` to turn this off.
