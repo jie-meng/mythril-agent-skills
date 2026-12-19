@@ -208,7 +208,7 @@ Skills appear in multiple listings: the README "Available Skills" table, the `sk
 |---|---|---|---|
 | 1 | **Meta** | Tools for creating/managing skills themselves | skill-creator |
 | 2 | **Code Review** | Code review workflows (local and remote) | code-review-staged, branch-diff-review, github-code-review-pr |
-| 3 | **Testing** | Black-box GUI testing of web apps in a real browser | web-tester |
+| 3 | **Browser Automation** | Operating and testing web pages in a real browser | browser-operator |
 | 4 | **Git & GitHub** | Git operations and GitHub platform integration | git-repo-reader, gh-operations, github-pr-create |
 | 5 | **Repo Setup** | Auditing and setting up a repository's engineering baseline | repo-baseline |
 | 6 | **API Integrations** | Third-party API clients requiring credentials | jira, confluence, notion, trello, jenkins, figma, glean |

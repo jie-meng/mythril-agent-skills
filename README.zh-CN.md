@@ -73,15 +73,15 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 </details>
 
 <details>
-<summary><b>测试</b></summary>
+<summary><b>浏览器自动化</b></summary>
 <br>
 
-**[Web Tester](./mythril_agent_skills/skills/web-tester/)**
+**[Browser Operator](./mythril_agent_skills/skills/browser-operator/)**
 
-在真实浏览器中对 web 应用做黑盒 GUI 测试——点击/轻触/输入/滚动/滑动页面，截图，收集 console 与页面错误，输出有证据支撑的测试报告。支持桌面、移动端 web（设备模拟、touch 手势、横竖屏）和 canvas 游戏三种模式。优先使用当前会话自带的浏览器工具，其次 `@playwright/mcp`，最后使用内置 Playwright 工具箱。
+在命令行里一步一步操作网页浏览器。内置的 Playwright CLI 保持一个常驻会话，把页面读成精简文本（元素带稳定的 ref，每次操作后只输出变化），长时间操作也省 token；只有需要看像素时才截图。可以连接你已经打开的 Chrome（或 Edge、Brave）——先在 `chrome://inspect/#remote-debugging` 打开远程调试并点击"允许"——直接读取或操作你正在看的页面；也可以自己启动 Chrome、Edge、Chromium、Firefox 或 WebKit，并支持移动设备模拟。同时支持黑盒 GUI 测试（桌面、移动端 touch、canvas 游戏），输出有证据支撑的测试报告。
 
-- **示例：** 帮我在移动端测试一下 http://localhost:3000
-- **依赖：** `node` >= 18、`npm`（用于内置 Playwright 工具箱）
+- **示例：** 总结一下我在 Chrome 里打开的这个页面 / 帮我在 http://localhost:3000 填一下这个表单 / 帮我在移动端测试一下这个页面
+- **依赖：** `node` >= 18、`npm`（通过 `browser.mjs setup` 把 Playwright 装进 skill 缓存）；连接已打开的浏览器需要 Chrome 144+
 
 </details>
 
@@ -523,7 +523,7 @@ skills-secrets --prune       # 删除所有没有工作区引用的存储（先�
 | `code-review-staged` | 暂存区代码审查 |
 | `branch-diff-review` | 本地分支差异代码审查 |
 | `github-code-review-pr` | 通过 GitHub CLI 审查 PR |
-| `web-tester` | 真实浏览器中的 web 应用黑盒 GUI 测试 — 桌面、移动端（touch 手势）、canvas 游戏 |
+| `browser-operator` | 操作网页浏览器 — 连接你已打开的 Chrome 或自行启动；读取、点击、输入、测试 |
 | `git-repo-reader` | 克隆、缓存并阅读任意 git 仓库 |
 | `gh-operations` | GitHub CLI 操作（issue 和 PR） |
 | `github-pr-create` | 通过 `gh` 创建 GitHub PR——识别 PR 模板，根据代码变更填写内容 |
@@ -792,7 +792,7 @@ mythril-agent-skills/
 │       ├── code-review-staged/  # 暂存区代码审查
 │       ├── branch-diff-review/  # 本地分支差异代码审查
 │       ├── github-code-review-pr/ # 通过 gh CLI 审查 PR
-│       ├── web-tester/          # 真实浏览器中的 web 黑盒 GUI 测试
+│       ├── browser-operator/    # 在真实浏览器中操作和测试网页
 │       ├── git-repo-reader/     # 克隆并阅读任意 git 仓库
 │       ├── gh-operations/       # GitHub CLI issue/PR/commit 工作流
 │       ├── github-pr-create/    # 通过 gh CLI 创建 GitHub PR

@@ -98,7 +98,7 @@ SKILL_WORD = "word"
 SKILL_MD_TO_PDF = "md-to-pdf"
 SKILL_QRCODE = "qrcode"
 SKILL_STORY_POINT_ESTIMATE = "story-point-estimate"
-SKILL_WEB_TESTER = "web-tester"
+SKILL_BROWSER_OPERATOR = "browser-operator"
 SKILL_ANDROID_SCREEN_READER = "android-screen-reader"
 SKILL_IOS_SCREEN_READER = "ios-screen-reader"
 SKILL_MOBILE_OPERATOR = "mobile-operator"
@@ -126,7 +126,7 @@ CHECKABLE_SKILLS = [
     SKILL_STORY_POINT_ESTIMATE,
     SKILL_IMAGEMAGICK,
     SKILL_FFMPEG,
-    SKILL_WEB_TESTER,
+    SKILL_BROWSER_OPERATOR,
     SKILL_ANDROID_SCREEN_READER,
     SKILL_IOS_SCREEN_READER,
     SKILL_MOBILE_OPERATOR,
@@ -1290,7 +1290,7 @@ def check_git(config_path: Path) -> bool:
     return True
 
 
-# --- web-tester ---
+# --- browser-operator ---
 
 
 _NODE_INSTALL_HINTS: dict[str, list[str]] = {
@@ -1301,13 +1301,15 @@ _NODE_INSTALL_HINTS: dict[str, list[str]] = {
 }
 
 
-def check_web_tester(config_path: Path) -> bool:
-    """Check Node.js >= 18 and npm for the web-tester Playwright toolbox.
+def check_browser_operator(config_path: Path) -> bool:
+    """Check Node.js >= 18 and npm for the browser-operator Playwright CLI.
 
-    Playwright and Chromium are installed into the skill cache by the
-    skill's setup.sh, so nothing to configure here beyond the JS runtime.
+    Playwright is installed into the skill cache by the skill's own
+    `browser.mjs setup` on first use, and attaching to the user's Chrome
+    needs no browser download, so nothing to configure here beyond the JS
+    runtime.
     """
-    print(f"\n{BOLD}web-tester (node >= 18 / npm):{NC}")
+    print(f"\n{BOLD}browser-operator (node >= 18 / npm):{NC}")
 
     if not shutil.which("node"):
         print(f"  Status:   {RED}NOT INSTALLED{NC}")
@@ -1335,6 +1337,10 @@ def check_web_tester(config_path: Path) -> bool:
     print(f"  Status:   {GREEN}installed{NC}")
     if node_version:
         print(f"  Version:  {DIM}node {node_version}{NC}")
+    print(
+        f"  {DIM}Playwright installs on first use (browser.mjs setup); attaching to "
+        f"an open Chrome needs it on at chrome://inspect/#remote-debugging{NC}"
+    )
 
     return True
 
@@ -1586,8 +1592,8 @@ def main() -> None:
         if not check_ffmpeg(config_path):
             all_configured = False
 
-    if SKILL_WEB_TESTER in skills:
-        if not check_web_tester(config_path):
+    if SKILL_BROWSER_OPERATOR in skills:
+        if not check_browser_operator(config_path):
             all_configured = False
 
     mobile_skills = [

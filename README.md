@@ -73,15 +73,15 @@ Context-aware code review for Pull Requests via `gh` CLI. Supports github.com an
 </details>
 
 <details>
-<summary><b>Testing</b></summary>
+<summary><b>Browser Automation</b></summary>
 <br>
 
-**[Web Tester](./mythril_agent_skills/skills/web-tester/)**
+**[Browser Operator](./mythril_agent_skills/skills/browser-operator/)**
 
-Black-box GUI testing of web apps in a real browser — click/tap/type/scroll/swipe through the page, capture screenshots, collect console and page errors, and produce an evidence-backed test report. Profiles for desktop, mobile web (device emulation, touch gestures, portrait/landscape), and canvas games. Uses the session's native browser tooling when available, then `@playwright/mcp`, then the bundled Playwright toolbox.
+Operate a web browser from the shell, one command at a time. A bundled Playwright CLI keeps one live session and reads each page as compact text (elements with stable refs, a diff after every action), so long sessions stay cheap; screenshots only when pixels matter. Attach to the Chrome (or Edge, Brave) you already have open — after you enable `chrome://inspect/#remote-debugging` and click Allow — to read or act on the page you are looking at, or launch Chrome, Edge, Chromium, Firefox or WebKit with an optional mobile device emulation. Also runs black-box GUI tests (desktop, mobile touch, canvas games) with an evidence-backed report.
 
-- **Try:** Test this page on mobile: http://localhost:3000
-- **Deps:** `node` >= 18, `npm` (for the bundled Playwright toolbox)
+- **Try:** Summarize the page I have open in Chrome / Fill in this form on http://localhost:3000 / Test this page on mobile
+- **Deps:** `node` >= 18, `npm` (Playwright installs into the skill cache via `browser.mjs setup`); Chrome 144+ to attach
 
 </details>
 
@@ -530,7 +530,7 @@ You can use `/plugin discover` to interactively find and install plugins:
 | `code-review-staged` | Code review for git staged changes |
 | `branch-diff-review` | Code review for local branch differences |
 | `github-code-review-pr` | PR code review via GitHub CLI |
-| `web-tester` | Black-box GUI testing of web apps in a real browser — desktop, mobile (touch), canvas games |
+| `browser-operator` | Operate a web browser — attach to your open Chrome or launch one; read, click, type, test |
 | `git-repo-reader` | Clone, cache, and read any git repository |
 | `gh-operations` | GitHub CLI operations for issues and PRs |
 | `github-pr-create` | Create GitHub PRs via `gh` — template-aware, content filled from code changes |
@@ -833,7 +833,7 @@ mythril-agent-skills/
 │       ├── code-review-staged/  # Code review for staged changes
 │       ├── branch-diff-review/  # Code review for local branch diffs
 │       ├── github-code-review-pr/ # PR code review via gh CLI
-│       ├── web-tester/          # Black-box web GUI testing in a real browser
+│       ├── browser-operator/    # Operate and test web pages in a real browser
 │       ├── git-repo-reader/     # Clone and read any git repo
 │       ├── gh-operations/       # GitHub CLI issue/PR/commit workflows
 │       ├── github-pr-create/    # Create GitHub PRs via gh CLI
