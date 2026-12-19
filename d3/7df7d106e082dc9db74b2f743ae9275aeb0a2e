@@ -1,0 +1,68 @@
+.claude-plugin/marketplace.json
+  s_70a55b05ff7816::t_d47cb4d84e2ec4 13,46,120-122,130-131,133-134
+mythril_agent_skills/skills/browser-operator/scripts/daemon.mjs
+  s_70a55b05ff7816::t_017b34759b9b90 82,398,1243-1244,1247-1250
+  s_70a55b05ff7816::t_5d2e8474abc7c2 95,1469-1473,1678,1681-1684
+  s_70a55b05ff7816::t_27247e1829edc2 56,710-712,731-732,760-763,767-768,777-780,784-786,829,849,852,855,858,986-989,1019,1024,1031
+  s_70a55b05ff7816::t_fb2e163779df35 96,249,1463-1466,1468,1474,1686,1690-1697,1704
+  s_70a55b05ff7816::t_6384260695b417 224-230,237-238
+  s_70a55b05ff7816::t_86988a29fa853d 17,1139-1140
+  s_70a55b05ff7816::t_33c1010e0a81fc 850-851,854,857,859,862-867,1240,1242
+  s_70a55b05ff7816::t_c5fd02c35fdec5 1702
+  s_70a55b05ff7816::t_101a3fc179c95f 1-16,18-55,57-81,83-94,97-223,231-236,239-248,250-397,399-709,713-730,733-759,764-766,769-776,781-783,787-828,830-848,853,856,860-861,868-985,990-1018,1020-1023,1025-1030,1032-1138,1141-1239,1241,1245-1246,1251-1462,1467,1475-1677,1679-1680,1685,1687-1689,1698-1701,1703,1705-1752
+mythril_agent_skills/cli/skills_check.py
+  s_70a55b05ff7816::t_09adbb59eeeb04 1307-1310,1340-1343
+  s_70a55b05ff7816::t_23928dbf819459 101,129,1293,1304-1305,1312,1595-1596
+mythril_agent_skills/skills/browser-operator/SKILL.md
+  s_70a55b05ff7816::t_4e1daf05de2bef 2-54,57-104,110-265
+  s_70a55b05ff7816::t_c5fd02c35fdec5 55-56,105-109
+  s_70a55b05ff7816::t_0c37389b9f4f53 1
+mythril_agent_skills/skills/browser-operator/examples/mobile-tap.mjs
+  s_70a55b05ff7816::t_4051ae94ff0664 1-21
+mythril_agent_skills/skills/browser-operator/references/testing.md
+  s_70a55b05ff7816::t_19dae8824d73a9 1-161
+.workbuddy-plugin/marketplace.json
+  s_70a55b05ff7816::t_09adbb59eeeb04 12,45,119-121,129-130,132-133
+README.md
+  s_70a55b05ff7816::t_d47cb4d84e2ec4 76,79,81,83-84,533,836
+mythril_agent_skills/skills/browser-operator/scripts/lib.mjs
+  s_70a55b05ff7816::t_fb2e163779df35 1176-1200
+  s_70a55b05ff7816::t_27247e1829edc2 845-846,863-864,987
+  s_70a55b05ff7816::t_02f5c81297a956 859
+  s_70a55b05ff7816::t_fdfb1b7bf1a23f 979-980
+  s_70a55b05ff7816::t_02a6a95e97a7e6 1-843,847-858,860-862,865-978,981-986,988-1175,1201-1264
+mythril_agent_skills/skills/browser-operator/scripts/lib.test.mjs
+  s_70a55b05ff7816::t_fb2e163779df35 465-481
+  s_70a55b05ff7816::t_eaf6cbcd557105 1-291,293-464,482-525
+  s_70a55b05ff7816::t_d80a66a4941d1f 292
+AGENTS.md
+  s_70a55b05ff7816::t_310ca8998b6833 211
+README.zh-CN.md
+  s_70a55b05ff7816::t_310ca8998b6833 76,79,81,83-84,526,795
+mythril_agent_skills/skills/browser-operator/examples/canvas-swipe.mjs
+  s_70a55b05ff7816::t_339cf9fd7ee665 1-38
+mythril_agent_skills/skills/browser-operator/scripts/browser.mjs
+  s_70a55b05ff7816::t_4fa4a90e68dd09 199-204
+  s_70a55b05ff7816::t_7a0c62fdf14389 1-198,205-421
+tests/skills/test_browser_operator.py
+  s_70a55b05ff7816::t_255b6162bba569 1-10,19-71,73-142
+  s_70a55b05ff7816::t_8119bd3cabecfb 11,72
+plugins/browser-operator/skills/browser-operator
+  s_70a55b05ff7816::t_f61d099f4a0a79 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d37df7d106e082dc9db74b2f743ae9275aeb0a2e",
+  "prompts": {},
+  "sessions": {
+    "s_70a55b05ff7816": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f42ab5e4-4dc3-4e19-823d-e14336f21628",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
