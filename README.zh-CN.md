@@ -432,7 +432,7 @@ pip install -U mythril-agent-skills
 | 命令 | 描述 |
 |---|---|
 | `skills-setup` | 交互式安装器 — 选择 AI 工具和要安装的技能 |
-| `skills-cleanup` | 交互式卸载器 — 选择已安装的技能进行移除 |
+| `skills-cleanup` | 交互式卸载器 — 按技能从所有工具中一次删除，或先选工具再选技能 |
 | `skills-check` | 依赖检查器 — 验证并配置所需的 CLI 工具和 API 密钥 |
 | `skills-clean-cache` | 缓存清理器 — 删除技能运行时产生的临时文件 |
 | `skills-secrets` | 凭证清理器 — 查看并删除 fullstack 工作区的凭证存储 |
@@ -737,30 +737,32 @@ skills-setup
 ### 卸载已安装的技能
 
 ```bash
-skills-cleanup
+skills-cleanup              # 先询问选择方式（默认按技能）
+skills-cleanup --by-skill   # 跨所有工具选择技能
+skills-cleanup --by-tool    # 先选工具，再选其中的技能
 ```
 
-卸载命令同样引导你完成两个界面：
+第一个界面询问选择方式：
 
-1. **选择 AI 工具** — 选择要扫描哪些工具目录（默认扫描所有已检测到的）
-2. **选择要移除的技能** — 树形视图展示每个工具及其已安装的技能（默认不选中）
+- **按技能**（默认）— 汇总所有支持的工具用户目录下已安装的技能，去重后按字母顺序列出（内置技能在前，其他在后），并标出每个技能装在哪些工具里。选中的技能会从这些工具中一次性全部删除，适合清理改名或废弃的旧技能。
+- **按工具** — 先选择工具目录，再选择每个工具下的技能。
 
 ```
-Select skills to remove:
-Up/Down move | Space toggle | a all/none | Enter confirm | q quit
+Select skills to remove from every tool that has them:
+Up/Down move | Space toggle | a all/none | gg/G top/bottom | Enter confirm | q quit
 
   [ ]  Select All / Deselect All
   ------------------------------------
-  Copilot CLI  ~/.copilot/skills/  (0/3)
-      [ ]  code-review-staged
-      [ ]  figma
-      [ ]  skill-creator
-  Cursor  ~/.cursor/skills/  (0/2)
-      [ ]  gh-operations
-      [ ]  jira
+  Builtin Skills (2)
+    [ ]  figma        Claude Code, Cursor
+    [ ]  jira         Claude Code
+  Other Skills (1)
+    [x]  web-tester   Claude Code, Cursor, Codex
 
-  0/5 selected for removal
+  1/3 skills selected — 3 directories will be removed
 ```
+
+以符号链接方式安装的技能只删除链接本身，不会删除它指向的目录。
 
 ### 项目级安装
 

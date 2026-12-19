@@ -60,7 +60,7 @@ Installed via `pip install mythril-agent-skills` (or `pip install -e .` for deve
 | Command | Entry point | What it does |
 |---|---|---|
 | `skills-setup [.tool]` | `mythril_agent_skills.cli.skills_setup:main` | Copy selected skills into each tool's skills dir. Also offers **local skills** (subdirectories of the cwd with a `SKILL.md`); a local skill with a builtin's name is installed last, so it wins. Runs `skills-check` for builtin skills only |
-| `skills-cleanup` | `mythril_agent_skills.cli.skills_cleanup:main` | Remove installed skills per tool |
+| `skills-cleanup [--by-skill\|--by-tool]` | `mythril_agent_skills.cli.skills_cleanup:main` | Remove installed skills: by skill across every tool that has it (default), or per tool |
 | `skills-check <skill>...` | `mythril_agent_skills.cli.skills_check:main` | Install missing CLIs, prompt for missing tokens, verify auth |
 | `skills-clean-cache [--force\|--repos]` | `mythril_agent_skills.cli.skills_clean_cache:main` | Clean the skill cache: ephemeral temp files and/or long-lived repo clones |
 | `skills-secrets [--list\|--prune [--yes]]` | `mythril_agent_skills.cli.skills_secrets:main` | List fullstack workspace secrets stores (in use / not referenced, counts only) and delete the chosen ones, with the values `env-file` copied into workspace files. Reuses `fullstack-init/scripts/secret_store.py` |

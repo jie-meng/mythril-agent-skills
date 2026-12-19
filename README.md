@@ -439,7 +439,7 @@ This gives you five commands:
 | Command | Description |
 |---|---|
 | `skills-setup` | Interactive installer — select AI tools and skills to install |
-| `skills-cleanup` | Interactive remover — select installed skills to remove |
+| `skills-cleanup` | Interactive remover — pick skills to remove from every tool, or tools then skills |
 | `skills-check` | Dependency checker — verify and configure required CLI tools and API keys |
 | `skills-clean-cache` | Cache cleaner — remove temp files created by skills at runtime |
 | `skills-secrets` | Secrets cleaner — review and delete the credentials stores of fullstack workspaces |
@@ -778,30 +778,32 @@ All config directories are relative to the user home directory (`~` on macOS/Lin
 ### Cleanup installed skills
 
 ```bash
-skills-cleanup
+skills-cleanup              # asks how to choose (default: by skill)
+skills-cleanup --by-skill   # select skills across all tools
+skills-cleanup --by-tool    # select tools first, then their skills
 ```
 
-The cleanup command guides you through two screens:
+The first screen asks how you want to choose:
 
-1. **Select AI tools** — choose which tool directories to scan (defaults to all detected)
-2. **Select skills to remove** — a tree view showing each tool and its installed skills (defaults to none selected)
+- **By skill** (default) — every skill installed in any supported tool's user directory, listed once in alphabetical order (bundled skills first, then others) with the tools that have it. A selected skill is removed from all of those tools at once — handy for clearing out a renamed or retired skill everywhere.
+- **By tool** — pick the tool directories first, then the skills inside each tool.
 
 ```
-Select skills to remove:
-Up/Down move | Space toggle | a all/none | Enter confirm | q quit
+Select skills to remove from every tool that has them:
+Up/Down move | Space toggle | a all/none | gg/G top/bottom | Enter confirm | q quit
 
   [ ]  Select All / Deselect All
   ------------------------------------
-  Copilot CLI  ~/.copilot/skills/  (0/3)
-      [ ]  code-review-staged
-      [ ]  figma
-      [ ]  skill-creator
-  Cursor  ~/.cursor/skills/  (0/2)
-      [ ]  gh-operations
-      [ ]  jira
+  Builtin Skills (2)
+    [ ]  figma        Claude Code, Cursor
+    [ ]  jira         Claude Code
+  Other Skills (1)
+    [x]  web-tester   Claude Code, Cursor, Codex
 
-  0/5 selected for removal
+  1/3 skills selected — 3 directories will be removed
 ```
+
+A skill installed as a symlink loses only the link; the directory it points to is kept.
 
 ### Project-specific setup
 
