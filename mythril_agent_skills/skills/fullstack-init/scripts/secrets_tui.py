@@ -93,6 +93,15 @@ def delete_store(store_root: Path, store_id: str) -> list[str]:
     return purge_store(store_root, store_id)
 
 
+def sorted_keys(values: dict[str, str]) -> list[str]:
+    """Order a group's keys alphabetically, case-insensitively.
+
+    The file keeps keys in the order they were added; the screen sorts them
+    so a key is easy to find however long the group grows.
+    """
+    return sorted(values, key=lambda k: (k.lower(), k))
+
+
 def clipboard_command() -> list[str] | None:
     """Return the platform's copy-to-clipboard command, if there is one."""
     if sys.platform == "darwin":
@@ -111,7 +120,9 @@ def clipboard_command() -> list[str] | None:
 # ---------------------------------------------------------------------------
 
 INPUT_PAIR = 1  # curses color pair of a line that waits for typed text
+EMPTY_PAIR = 2  # curses color pair of a key that has no value yet
 _input_attr_value: int | None = None
+_empty_attr_value: int = 0
 
 
 def _init_colors() -> None:
@@ -123,8 +134,9 @@ def _init_colors() -> None:
     """
     import curses
 
-    global _input_attr_value
+    global _input_attr_value, _empty_attr_value
     _input_attr_value = curses.A_BOLD
+    _empty_attr_value = curses.A_BOLD
     try:
         if not curses.has_colors():
             return
@@ -135,6 +147,8 @@ def _init_colors() -> None:
             background = curses.COLOR_BLACK
         curses.init_pair(INPUT_PAIR, curses.COLOR_YELLOW, background)
         _input_attr_value = curses.color_pair(INPUT_PAIR) | curses.A_BOLD
+        curses.init_pair(EMPTY_PAIR, curses.COLOR_YELLOW, background)
+        _empty_attr_value = curses.color_pair(EMPTY_PAIR) | curses.A_BOLD
     except curses.error:
         pass
 
@@ -142,8 +156,8 @@ def _init_colors() -> None:
 def _input_attr() -> int:
     """Return the attribute of a typing prompt: bold yellow where colors work.
 
-    Choosing an option keeps the plain bold line, so yellow always means
-    "type something now".
+    Choosing an option keeps the plain bold line, so a yellow status line
+    always means "type something now" (yellow list rows are empty keys).
     """
     if _input_attr_value is None:
         _init_colors()
@@ -240,6 +254,7 @@ def _change(binding: Binding, edit) -> str:
 
 def _keys_screen(stdscr, binding: Binding, group: str) -> None:
     cursor, status = 0, ""
+    focus: str | None = None  # a key just added: put the cursor on it
     hint = ("↑/↓ move · Enter set value · a add key · d delete · v show 5s · "
             "c copy · b back · q quit")
     while True:
@@ -252,14 +267,18 @@ def _keys_screen(stdscr, binding: Binding, group: str) -> None:
         if group not in groups:
             return
         values = groups[group]
-        keys = list(values)
+        keys = sorted_keys(values)
+        if focus in keys:
+            cursor, focus = keys.index(focus), None
         width = max((len(k) for k in keys), default=0)
         rows = [f"  {k:<{width}}  {describe(values[k])}" for k in keys] or [
             "  (no keys — press a to add one)"
         ]
+        # Empty keys stand out in yellow, like a warning (bold alone without colors).
+        attrs = [0 if values[k] else _empty_attr_value for k in keys]
         parents = [p for p in parent_chain(group)[:-1] if p in groups]
         title = f"[{group}]" + (f"  inherits {', '.join(parents)}" if parents else "")
-        draw(stdscr, title, hint, rows, cursor, status)
+        draw(stdscr, title, hint, rows, cursor, status, attrs)
         key, status = read_key(stdscr), ""
         selected = keys[cursor] if keys else None
         if key == QUIT_KEY:
@@ -281,6 +300,7 @@ def _keys_screen(stdscr, binding: Binding, group: str) -> None:
                 status = _change(
                     binding, lambda t: set_value(t, group, name, value or "")
                 ) or f"Added {name}."
+                focus = name
         elif key == ord("d") and selected:
             if confirm(stdscr, f"Delete {selected} from [{group}]?"):
                 status = _change(

@@ -27,8 +27,20 @@ def fit(text: str, width: int) -> str:
     return text + "…" if width > 0 else ""
 
 
-def draw(stdscr, title: str, hint: str, rows: list[str], cursor: int, status: str):
-    """Draw one screen, scrolled so the cursor row is visible."""
+def draw(
+    stdscr,
+    title: str,
+    hint: str,
+    rows: list[str],
+    cursor: int,
+    status: str,
+    attrs: list[int] | None = None,
+):
+    """Draw one screen, scrolled so the cursor row is visible.
+
+    `attrs`, when given, holds one extra curses attribute per row (e.g. a
+    color pair); the cursor row adds reverse video on top of it.
+    """
     import curses
 
     def put(y: int, text: str, attr: int = 0) -> None:
@@ -45,7 +57,8 @@ def draw(stdscr, title: str, hint: str, rows: list[str], cursor: int, status: st
     put(1, hint, curses.A_DIM)
     for offset, row in enumerate(rows[top:top + visible]):
         index = top + offset
-        put(3 + offset, row, curses.A_REVERSE if index == cursor else 0)
+        attr = attrs[index] if attrs and index < len(attrs) else 0
+        put(3 + offset, row, attr | (curses.A_REVERSE if index == cursor else 0))
     if status:
         put(height - 1, status, curses.A_BOLD)
     stdscr.refresh()

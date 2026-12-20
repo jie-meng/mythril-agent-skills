@@ -3461,6 +3461,10 @@ class TestSecretsTui:
         import secrets_tui
         self.tui = secrets_tui
 
+    def test_keys_sorted_alphabetically_ignoring_case(self):
+        values = {"ZETA": "x", "alpha": "", "Beta": "y", "API_KEY": ""}
+        assert self.tui.sorted_keys(values) == ["alpha", "API_KEY", "Beta", "ZETA"]
+
     def test_rows_current_first_then_gone(self, tmp_path: Path):
         import secret_store
         current = _secrets_workspace(tmp_path, STORE_TEXT)
