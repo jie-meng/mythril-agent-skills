@@ -148,7 +148,7 @@ def _init_colors() -> None:
         curses.init_pair(INPUT_PAIR, curses.COLOR_YELLOW, background)
         _input_attr_value = curses.color_pair(INPUT_PAIR) | curses.A_BOLD
         curses.init_pair(EMPTY_PAIR, curses.COLOR_YELLOW, background)
-        _empty_attr_value = curses.color_pair(EMPTY_PAIR) | curses.A_BOLD
+        _empty_attr_value = curses.color_pair(EMPTY_PAIR)
     except curses.error:
         pass
 
@@ -274,7 +274,8 @@ def _keys_screen(stdscr, binding: Binding, group: str) -> None:
         rows = [f"  {k:<{width}}  {describe(values[k])}" for k in keys] or [
             "  (no keys — press a to add one)"
         ]
-        # Empty keys stand out in yellow, like a warning (bold alone without colors).
+        # Empty keys: plain yellow, like a warning — not the bold yellow of a
+        # typing prompt (bold alone without colors).
         attrs = [0 if values[k] else _empty_attr_value for k in keys]
         parents = [p for p in parent_chain(group)[:-1] if p in groups]
         title = f"[{group}]" + (f"  inherits {', '.join(parents)}" if parents else "")
