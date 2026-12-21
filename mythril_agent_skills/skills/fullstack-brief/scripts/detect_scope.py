@@ -61,7 +61,8 @@ def read_workspace_config(root: Path) -> tuple[str, str]:
     except (json.JSONDecodeError, OSError):
         return "", "false"
     docs_dir = str(config.get("docs_dir", ""))
-    github_repos = "true" if config.get("github_repos", False) else "false"
+    # Only a JSON boolean true counts: the string "false" is truthy.
+    github_repos = "true" if config.get("github_repos") is True else "false"
     return docs_dir, github_repos
 
 

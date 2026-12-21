@@ -119,6 +119,19 @@ class TestResolveGithubRepos:
         self.save(tmp_path, {"docs_dir": "docs", "github_repos": False})
         assert self.func(tmp_path, None) is False
 
+    @pytest.mark.parametrize("value", ["false", "yes", 0, 1])
+    def test_non_boolean_saved_value_is_refused(self, tmp_path: Path, value):
+        """`bool("false")` is True: coercing would turn PRs on silently."""
+        from workspace_init import WorkspaceConfigError
+
+        self.save(tmp_path, {"docs_dir": "docs", "github_repos": value})
+        with pytest.raises(WorkspaceConfigError, match="github_repos"):
+            self.func(tmp_path, None)
+
+    def test_cli_flag_overrides_an_invalid_saved_value(self, tmp_path: Path):
+        self.save(tmp_path, {"docs_dir": "docs", "github_repos": "false"})
+        assert self.func(tmp_path, False) is False
+
 
 # ---------------------------------------------------------------------------
 # resolve_express_commit_target

@@ -91,6 +91,13 @@ class TestReadWorkspaceConfig:
         assert docs_dir == "docs"
         assert github_repos == "true"
 
+    def test_string_false_is_not_true(self, tmp_path):
+        """`"false"` is truthy; only a JSON boolean true counts."""
+        (tmp_path / "fullstack.json").write_text(
+            '{"docs_dir": "docs", "github_repos": "false"}'
+        )
+        assert self.func(tmp_path)[1] == "false"
+
     def test_missing_file_returns_defaults(self, tmp_path):
         docs_dir, github_repos = self.func(tmp_path)
         assert docs_dir == ""

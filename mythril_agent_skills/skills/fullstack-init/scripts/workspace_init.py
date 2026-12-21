@@ -155,11 +155,23 @@ def resolve_docs_dir(root: Path, cli_docs_dir: str | None) -> str:
 
 
 def resolve_github_repos(root: Path, cli_github: bool | None) -> bool:
-    """Determine if repos use GitHub: CLI arg > saved config > False."""
+    """Determine if repos use GitHub: CLI arg > saved config > False.
+
+    A saved value must be a JSON boolean. Anything else (a hand-edited
+    `"false"` string is truthy) is refused rather than coerced, so a typo
+    never silently turns on PRs through `gh`.
+    """
     if cli_github is not None:
         return cli_github
-    config = load_config(root)
-    return bool(config.get("github_repos", False))
+    saved = load_config(root).get("github_repos")
+    if saved is None:
+        return False
+    if not isinstance(saved, bool):
+        raise WorkspaceConfigError(
+            f"github_repos {saved!r} in {CONFIG_FILENAME} is invalid: use "
+            "true or false without quotes (or pass --github / --no-github)."
+        )
+    return saved
 
 
 def resolve_express_commit_target(

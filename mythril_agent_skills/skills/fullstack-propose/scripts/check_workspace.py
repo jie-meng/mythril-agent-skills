@@ -78,7 +78,16 @@ def check_workspace(root: Path) -> dict[str, str]:
         try:
             config = json.loads(config_path.read_text(encoding="utf-8"))
             docs_dir = str(config.get("docs_dir", ""))
-            github_repos = "true" if config.get("github_repos", False) else "false"
+            github_value = config.get("github_repos")
+            if isinstance(github_value, bool):
+                github_repos = "true" if github_value else "false"
+            elif github_value is not None:
+                # A hand-edited "false" string is truthy: refuse, never guess
+                # whether apply should open PRs.
+                missing.append(
+                    f"github_repos={github_value!r} in fullstack.json "
+                    "(must be true or false without quotes)"
+                )
             if config.get(COMMIT_TARGET_KEY) is not None:
                 commit_target = str(config[COMMIT_TARGET_KEY])
             layout = config.get(LAYOUT_VERSION_KEY, 0)

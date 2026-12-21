@@ -274,6 +274,9 @@ python3 SKILL_PATH/scripts/workspace_init.py --json                  # JSON outp
 The setting is saved to `fullstack.json` as `"github_repos": true|false` and
 persists across re-runs. Changing it requires passing `--github` or
 `--no-github` explicitly on a future run.
+A saved value that is not a JSON boolean (a quoted `"false"` is the usual
+slip) stops the run with an error: show it to the user and fix the value,
+or ask which they meant and pass `--github` / `--no-github`.
 
 ### Choosing express's commit target
 

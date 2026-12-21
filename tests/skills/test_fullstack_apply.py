@@ -217,18 +217,15 @@ class TestCheckWorkspaceGithubRepos:
         result = self.func(tmp_path)
         assert result["CONFIG_PATH"] == str(config)
 
-    def test_github_repos_truthy_string_is_false(self, tmp_path: Path):
-        """Only bool True counts, not truthy strings."""
+    @pytest.mark.parametrize("value", ["yes", "false", "true", 0, 1])
+    def test_non_boolean_github_repos_is_invalid(self, tmp_path: Path, value):
+        """Only a JSON boolean counts: "false" is truthy and would open PRs."""
         config = tmp_path / "fullstack.json"
-        config.write_text(json.dumps({"github_repos": "yes"}))
-        result = self.func(tmp_path)
-        assert result["GITHUB_REPOS"] == "true"
-
-    def test_github_repos_zero_is_false(self, tmp_path: Path):
-        config = tmp_path / "fullstack.json"
-        config.write_text(json.dumps({"github_repos": 0}))
+        config.write_text(json.dumps({"github_repos": value}))
         result = self.func(tmp_path)
         assert result["GITHUB_REPOS"] == "false"
+        assert result["WORKSPACE_VALID"] == "false"
+        assert "github_repos=" in result["MISSING"]
 
     def test_github_repos_none_is_false(self, tmp_path: Path):
         config = tmp_path / "fullstack.json"
