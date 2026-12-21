@@ -2,7 +2,6 @@
 
 Covers pure/deterministic functions from:
 - check_workspace.py — workspace validation gate (3 markers + config)
-- check_github_repos.py — fullstack.json config reading (legacy wrapper)
 - mermaid_lint.py — Mermaid 10.2.3 compatibility lint (canonical
   source at mythril_agent_skills/shared/mermaid/mermaid_lint.py;
   byte-identical bundled copy at fullstack-apply/scripts/mermaid_lint.py)
@@ -171,13 +170,13 @@ class TestCheckWorkspace:
 
 
 
-class TestCheckGithubRepos:
-    """Tests for check_github_repos.check_github_repos (legacy wrapper)."""
+class TestCheckWorkspaceGithubRepos:
+    """How check_workspace reads the github_repos flag."""
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from check_github_repos import check_github_repos
-        self.func = check_github_repos
+        from check_workspace import check_workspace
+        self.func = check_workspace
 
     def test_github_true(self, tmp_path: Path):
         config = tmp_path / "fullstack.json"
