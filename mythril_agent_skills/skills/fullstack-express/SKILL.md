@@ -393,11 +393,11 @@ Once per repo, in the Repositories table's order:
    cause with its evidence anchor), how it was verified, the record's path,
    and the other repos this change spans. In a traceless fix this body is
    the only record — never trim it to a subject line. Secrets gate:
-   `python3 workspace.py secrets scan --staged <repo>` (from the workspace
-   root) must print `STATUS=PASS` first; skip it only when `workspace.py`
+   `python3 fullstack.py secrets scan --staged <repo>` (from the workspace
+   root) must print `STATUS=PASS` first; skip it only when `fullstack.py`
    has no `secrets` command. A `FINDING=` is a stored credential in a
    staged line: look at the file only through
-   `python3 workspace.py secrets cat <file>` (never `git diff` or a plain
+   `python3 fullstack.py secrets cat <file>` (never `git diff` or a plain
    read), replace the value with an environment lookup, and restage. A
    commit hook still fails → `check-gate.md` section 5: a mechanical fix
    is restaged and committed without a new review; never `--no-verify`.

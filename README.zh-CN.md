@@ -316,10 +316,10 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 | `github_repos` | `false` / `true` | `fullstack-apply` 和 `fullstack-express` 是否用 `gh` 创建 PR |
 | `readme_lang` | `en` / `zh` | 生成的工作区 `README.md` 用哪种语言 |
 | `express_commit_target` | 未设置 / `branch` / `trunk` | `fullstack-express` 提交到哪里。`branch`：开功能分支并提 PR；`trunk`：直接提交到各仓库的默认分支，不提 PR（适合 trunk-based 团队）。设置后只展示、直接采用，未设置时每次都问。`fullstack-apply` 总是开功能分支 |
-| `expose_repo_skills` | `[]` / `["api/db-migrate"]` | 要挂载为工作区原生技能的仓库技能；用 `./workspace.py skills` 选择（见下方“工作区技能”） |
+| `expose_repo_skills` | `[]` / `["api/db-migrate"]` | 要挂载为工作区原生技能的仓库技能；用 `./fullstack.py skills` 选择（见下方“工作区技能”） |
 | `secrets_id` | 自动生成 | 本工作区对应哪个凭证存储（见下方“工作区凭证”）；移动工作区后保持不变 |
 
-*工作区凭证。* agent 需要使用、但不能看到的凭证（API key、密码、token）存放在工作区**之外**的用户级存储里，每个工作区一个：`<数据目录>/mythril-skills/secrets/<secrets_id>/credentials.ini`（macOS 为 `~/Library/Application Support`，Linux 为 `~/.local/share`，Windows 为 `%APPDATA%`）。格式是 INI：每个服务或环境一个 `[group]`，`KEY = value` 中的 KEY 就是环境变量名，带点的组会继承（`[db.dev]` 以 `[db]` 为基础）。你在终端里填写：`./workspace.py secrets edit` 用 nvim 或 vim 打开，不留 swap、undo、viminfo 副本；`set <group> <KEY>` 隐藏输入一个值；`manage` 是管理所有工作区存储的 curses 界面（新增、修改、删除、复制、临时查看 5 秒）。agent 能用的命令从不输出值：`list` / `check` 只显示名字、是否已填和长度；`require` 加上空 key 等你填；`run <group> -- <命令>` 以环境变量传值并对输出脱敏；`env-file` 给读取 dotenv 文件的应用写一个被 git 忽略的文件；`cat`、`check-file`、`scan --staged <repo>` 在不显示值的前提下读文件、检查提交。init 还会在工作区的 `.claude/settings.json` 里禁止 Claude Code 读取存储和 `env-file` 写出的文件，任何权限模式下都生效；`AGENTS.md` 的 *Workspace Secrets* 一节把规则告诉每个 agent。这些措施防的是意外，防不住存心要读文件的 agent。项目结束后用 `skills-secrets` 删除它的存储（见“CLI 命令”）。
+*工作区凭证。* agent 需要使用、但不能看到的凭证（API key、密码、token）存放在工作区**之外**的用户级存储里，每个工作区一个：`<数据目录>/mythril-skills/secrets/<secrets_id>/credentials.ini`（macOS 为 `~/Library/Application Support`，Linux 为 `~/.local/share`，Windows 为 `%APPDATA%`）。格式是 INI：每个服务或环境一个 `[group]`，`KEY = value` 中的 KEY 就是环境变量名，带点的组会继承（`[db.dev]` 以 `[db]` 为基础）。你在终端里填写：`./fullstack.py secrets edit` 用 nvim 或 vim 打开，不留 swap、undo、viminfo 副本；`set <group> <KEY>` 隐藏输入一个值；`manage` 是管理所有工作区存储的 curses 界面（新增、修改、删除、复制、临时查看 5 秒）。agent 能用的命令从不输出值：`list` / `check` 只显示名字、是否已填和长度；`require` 加上空 key 等你填；`run <group> -- <命令>` 以环境变量传值并对输出脱敏；`env-file` 给读取 dotenv 文件的应用写一个被 git 忽略的文件；`cat`、`check-file`、`scan --staged <repo>` 在不显示值的前提下读文件、检查提交。init 还会在工作区的 `.claude/settings.json` 里禁止 Claude Code 读取存储和 `env-file` 写出的文件，任何权限模式下都生效；`AGENTS.md` 的 *Workspace Secrets* 一节把规则告诉每个 agent。这些措施防的是意外，防不住存心要读文件的 agent。项目结束后用 `skills-secrets` 删除它的存储（见“CLI 命令”）。
 
 要改设置，可以直接编辑 `fullstack.json`，也可以带参数重跑 init。例如“重新运行 fullstack init，让 express 直接提交到主干”会传入 `--express-commit-target trunk`；`--github` / `--no-github` 和 `--lang` 同理。
 
@@ -329,11 +329,11 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 |---|---|---|
 | `.agents/skills/<name>/`（真实目录） | 只在本机 | 原生技能 |
 | `<docs-dir>/.agents/skills/<name>/` | 团队，随文档仓库共享 | 原生技能：init 以相对 symlink 挂载到 `.agents/skills/` |
-| `<repo>/.agents/skills/<name>/` | 该仓库的团队 | 索引写进工作区 `AGENTS.md`，按需读取；只有用 `./workspace.py skills` 选中的才挂载为原生技能 |
+| `<repo>/.agents/skills/<name>/` | 该仓库的团队 | 索引写进工作区 `AGENTS.md`，按需读取；只有用 `./fullstack.py skills` 选中的才挂载为原生技能 |
 
 init 还会建立 `.claude/skills` → `.agents/skills` 链接。它只管理自己建的链接：本地目录和团队技能同名时本地优先，init 只报告不覆盖。拉取到新的团队技能后，重新运行 init 即可挂载。
 
-*工作区命令行工具。* init 会在工作区根目录放一个可执行的 `workspace.py`（每次 init 都会更新，不要手工修改）。`./workspace.py skills` 先列出在 `.agents/skills/` 里有技能的仓库，选一个后用空格勾选技能、回车保存；配置、链接和 `AGENTS.md` 里的标记会一起更新，新开 agent 会话后生效。源技能被删除后，下次运行这个命令或 init 时会清掉失效的链接。Windows 上用 `python workspace.py skills`，需要先安装 `windows-curses`；没有创建 symlink 的权限时会改用目录联接（junction）。
+*工作区命令行工具。* init 会在工作区根目录放一个可执行的 `fullstack.py`（每次 init 都会更新，不要手工修改）。`./fullstack.py skills` 先列出在 `.agents/skills/` 里有技能的仓库，选一个后用空格勾选技能、回车保存；配置、链接和 `AGENTS.md` 里的标记会一起更新，新开 agent 会话后生效。源技能被删除后，下次运行这个命令或 init 时会清掉失效的链接。Windows 上用 `python fullstack.py skills`，需要先安装 `windows-curses`；没有创建 symlink 的权限时会改用目录联接（junction）。
 
 *git 预检。* 任何 fullstack 技能在开分支或提交之前，都会先检查要改动的每个仓库：从远端（`origin/HEAD`）读取真实的默认分支，不靠猜 `main` / `master`。不在默认分支上，或代码仓库有未提交的改动时，会告诉你并询问怎么处理，绝不擅自 stash、丢弃或切换分支。默认分支干净时只用 fast-forward 拉取；本地和远端已经分叉时会停下，不会自动合并。文档仓库做同样的检查，但有未提交的文件不会中断：先拉取，提交时只加入技能自己写的文件。
 

@@ -2,9 +2,9 @@
 """Workspace config, repo discovery, and skill mounting.
 
 The one implementation behind both `workspace_init.py` and the workspace
-command-line tool (`workspace_cli.py`), so a skill mounted from either obeys
+command-line tool (`fullstack_cli.py`), so a skill mounted from either obeys
 the same rules. `fullstack-init` copies this file to
-`<workspace>/.agents/workspace-cli/`; it must therefore import nothing but
+`<workspace>/.agents/fullstack-cli/`; it must therefore import nothing but
 the standard library and `repo_skills.py`, which is copied with it.
 """
 

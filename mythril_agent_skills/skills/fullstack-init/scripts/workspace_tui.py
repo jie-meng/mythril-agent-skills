@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Curses helpers shared by the interactive screens of `workspace.py`.
+"""Curses helpers shared by the interactive screens of `fullstack.py`.
 
-`fullstack-init` copies this file to `<workspace>/.agents/workspace-cli/`
+`fullstack-init` copies this file to `<workspace>/.agents/fullstack-cli/`
 beside the other modules of the workspace tool; it imports nothing but the
 standard library. `curses` is imported inside each function, so importing
 this module never fails on a Python without curses.

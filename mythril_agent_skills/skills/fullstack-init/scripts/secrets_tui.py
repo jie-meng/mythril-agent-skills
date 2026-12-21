@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`workspace.py secrets manage`: the curses screens for the secrets store.
+"""`fullstack.py secrets manage`: the curses screens for the secrets store.
 
 Three screens: every workspace's store (by path), the groups of one store,
 and the keys of one group. Values are hidden everywhere; `v` shows one for
@@ -7,7 +7,7 @@ five seconds or until the next key. Every change goes through the
 format-preserving edits in `secret_store.py`, so comments and layout in the
 file survive.
 
-Copied by `fullstack-init` to `<workspace>/.agents/workspace-cli/`.
+Copied by `fullstack-init` to `<workspace>/.agents/fullstack-cli/`.
 """
 
 from __future__ import annotations

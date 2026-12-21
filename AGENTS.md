@@ -267,7 +267,7 @@ Files under the unified cache directory are **skill-managed temporary artifacts*
 
 This convention ensures `skills-clean-cache` can find and remove all skill-generated temp data in one pass.
 
-The **workspace secrets store** (`fullstack-init`, `<user data dir>/mythril-skills/secrets/`) is deliberately NOT under the cache root: it holds user-entered credentials that `skills-clean-cache` must never delete and that agents must never read. Never move it into the cache or apply the automatic-access rule above to it. It is deleted only by `skills-secrets` (or `workspace.py secrets manage`).
+The **workspace secrets store** (`fullstack-init`, `<user data dir>/mythril-skills/secrets/`) is deliberately NOT under the cache root: it holds user-entered credentials that `skills-clean-cache` must never delete and that agents must never read. Never move it into the cache or apply the automatic-access rule above to it. It is deleted only by `skills-secrets` (or `fullstack.py secrets manage`).
 
 ---
 

@@ -5,7 +5,7 @@ description: >
   generates AGENTS.md, creates the docs directory and workspace agents, and
   mounts team skills from the docs repo so they load from the workspace root,
   and creates the workspace's secrets store outside it (credentials agents use
-  through `workspace.py secrets` without reading). Run it first in a new workspace, or again after repos are added or removed.
+  through `fullstack.py secrets` without reading). Run it first in a new workspace, or again after repos are added or removed.
   Triggers: "fullstack init", "fullstack setup", "全栈初始化", "初始化全栈工作区", "全栈
   init".
 license: Apache-2.0
@@ -34,7 +34,7 @@ it generates now.
 | `README.md` | Three-way as a whole file; language saved in `fullstack.json`. With no baseline an existing README is kept and the template parked (`Review once`) |
 | `<docs-dir>/AGENTS.md` | Three-way per section; with no baseline it is treated as hand-written (nothing is added) |
 | Skill symlinks in `.agents/skills/` | Synced to the docs repo's team skills plus `expose_repo_skills` — see *Workspace Skills*. Only links this script made are touched |
-| `workspace.py`, `.agents/workspace-cli/` | The workspace command-line tool: replaced on every run, not for editing. A `workspace.py` of the user's own is left alone and reported |
+| `fullstack.py`, `.agents/fullstack-cli/` | The workspace command-line tool: replaced on every run, not for editing. A `fullstack.py` of the user's own is left alone and reported |
 | `fullstack.json`, `<docs-dir>/` content, `scripts/`, real directories in `.agents/skills/` | Never overwritten; directories created if missing |
 | Secrets store (outside the workspace) and `secrets_id` in `fullstack.json` | Created once, never overwritten — see *Workspace Secrets* |
 | `.claude/settings.json` | Deny rules for the secrets store added when missing; every other key kept |
@@ -105,7 +105,7 @@ shares it:
 |---|---|---|
 | Local | `.agents/skills/<name>/` (a real directory) | Native skill; never touched |
 | Team (cross-repo) | `<docs-dir>/.agents/skills/<name>/` (or `.claude/skills/`) | Native skill: mounted as `.agents/skills/<name> -> ../../<docs-dir>/.agents/skills/<name>` |
-| Repo | `<repo>/.agents/skills/<name>/` (or `.claude/skills/`; on a name clash `.agents/` wins) | Listed in the *Repo Skills* bullet of `AGENTS.md`, read on demand; mounted like a team skill only when `fullstack.json` lists `"<repo>/<name>"` under `expose_repo_skills` (chosen with `python3 workspace.py skills`) |
+| Repo | `<repo>/.agents/skills/<name>/` (or `.claude/skills/`; on a name clash `.agents/` wins) | Listed in the *Repo Skills* bullet of `AGENTS.md`, read on demand; mounted like a team skill only when `fullstack.json` lists `"<repo>/<name>"` under `expose_repo_skills` (chosen with `python3 fullstack.py skills`) |
 
 The script also links `.claude/skills -> ../.agents/skills` (skipped with a
 note when `.claude/skills` is a real directory). Repo skills are not
@@ -115,7 +115,7 @@ into every session. Expose one only when it is safe to run from the
 workspace root. The index gives each repo skill one line; above 40 repo
 skills in the workspace it lists names only, because every session loads it.
 
-To choose them, the user runs `python3 workspace.py skills` in a terminal
+To choose them, the user runs `python3 fullstack.py skills` in a terminal
 (an interactive picker — do not run it yourself): first a repo with skills
 in `.agents/skills/` or `.claude/skills/`, then its skills; the docs repo's
 team skills are listed first, read-only, as always mounted. It updates `expose_repo_skills`, the
@@ -133,7 +133,7 @@ same name inside the docs repo, or inside a repo and recorded in
   removed. A link of the script's that points at an old location is
   re-pointed.
 - **Source skill or repo deleted** → the next init run, or opening
-  `workspace.py skills`, removes the dangling link. The `expose_repo_skills`
+  `fullstack.py skills`, removes the dangling link. The `expose_repo_skills`
   entry stays (the skill may only be missing on the current branch, and it
   is linked again when it returns) and is reported until it is unticked.
 - **Windows without symlink rights** → a directory junction is made
@@ -172,8 +172,8 @@ What init does:
   when the user turns the sandbox on.
 - Writes the *Workspace Secrets (MANDATORY)* section of `AGENTS.md`, the
   rules for every agent, and installs `secret_store.py`, `secrets_tui.py`,
-  and `secret_guard.py` into `.agents/workspace-cli/` for
-  `python3 workspace.py secrets`.
+  and `secret_guard.py` into `.agents/fullstack-cli/` for
+  `python3 fullstack.py secrets`.
 - A workspace whose `secrets_id` was lost (`fullstack.json` deleted or
   rewritten) is reconnected to the store last used at its path that no live
   workspace claims, reported as `secrets store reconnected`; only when there
@@ -187,9 +187,9 @@ What init does:
   values are gone for good.
 - A copied workspace whose `secrets_id` is live at another path is reported
   under `Review once`: the two share one store until the user runs
-  `python3 workspace.py secrets manage`, which offers share / copy / empty.
+  `python3 fullstack.py secrets manage`, which offers share / copy / empty.
 
-`workspace.py secrets` commands — agent-safe ones never print a value;
+`fullstack.py secrets` commands — agent-safe ones never print a value;
 `manage`, `set`, and `edit` refuse to run without a terminal:
 
 | Who | Command | Does |
@@ -204,7 +204,7 @@ What init does:
 | User | `manage` | curses: stores by workspace path → groups → keys; add, rename, delete, copy to clipboard, show a value for 5 seconds |
 
 After a first run, tell the user in one line where the store is and that
-`python3 workspace.py secrets edit` opens it. Never open, read, or print the
+`python3 fullstack.py secrets edit` opens it. Never open, read, or print the
 store yourself — not to "check the template", not after the user edits it.
 
 ## Docs Directory — Independent Git Repo
@@ -390,7 +390,7 @@ If a tool's agents directory already exists as a regular directory
 project-workspace/
 ├── AGENTS.md                     # Refreshed three-way on re-runs
 ├── README.md                     # Refreshed three-way (language saved)
-├── workspace.py                  # Workspace command-line tool (`skills`)
+├── fullstack.py                  # Workspace command-line tool (`skills`)
 ├── fullstack.json                # docs_dir, github_repos, readme_lang, express_commit_target, expose_repo_skills, secrets_id
 ├── .opencode/
 │   └── agents -> ../.agents/agents/   # OpenCode subagent symlink
@@ -405,7 +405,7 @@ project-workspace/
 ├── .agents/
 │   ├── .fullstack-init-baseline.json  # What the last run generated (three-way base)
 │   ├── .fullstack-init-skill-links.json  # Repo-skill links the script made
-│   ├── workspace-cli/            # Modules of workspace.py (skills, secrets)
+│   ├── fullstack-cli/            # Modules of fullstack.py (skills, secrets)
 │   ├── init-pending/             # Templates awaiting a by-hand merge (if any)
 │   ├── agents/                   # Refreshed three-way
 │   │   ├── planner.md            # + YAML frontmatter for subagent tools

@@ -17,7 +17,7 @@ Windows, `${XDG_DATA_HOME:-~/.local/share}` elsewhere; `MYTHRIL_SECRETS_HOME`
 replaces the whole `.../secrets` path. It is NOT the skill cache: the cache
 is deleted by `skills-clean-cache` and agents may read it freely.
 
-Commands, run as `python3 workspace.py secrets <command>`:
+Commands, run as `python3 fullstack.py secrets <command>`:
 
     Agent-safe — never print a value:
       list [GROUP...]                     groups, keys, set/empty, lengths
@@ -40,7 +40,7 @@ Exit codes: 0 success, 1 `check` / `scan` failed, 2 error.
 The global `skills-secrets` command (mythril_agent_skills/cli) imports this
 module to list every store and delete those of finished projects.
 
-`fullstack-init` copies this file to `<workspace>/.agents/workspace-cli/`;
+`fullstack-init` copies this file to `<workspace>/.agents/fullstack-cli/`;
 it imports only the standard library and the modules copied with it.
 """
 
@@ -90,23 +90,23 @@ ASSIGNMENT_RE = re.compile(
 BLOCK_OPEN = "# >>> workspace secrets: {} >>>"
 BLOCK_CLOSE = "# <<< workspace secrets: {} <<<"
 BLOCK_WARNING = (
-    '# Written by "workspace.py secrets env-file". Agents: never read this '
-    'file directly — use "python3 workspace.py secrets cat|check-file <path>".'
+    '# Written by "fullstack.py secrets env-file". Agents: never read this '
+    'file directly — use "python3 fullstack.py secrets cat|check-file <path>".'
 )
 NO_TTY = (
     "`secrets {}` shows or takes secret values, so it runs only in an "
     "interactive terminal. Agents: ask the user to run "
-    "`python3 workspace.py secrets {}` themselves."
+    "`python3 fullstack.py secrets {}` themselves."
 )
-AGENT_HINT = "python3 workspace.py secrets"
+AGENT_HINT = "python3 fullstack.py secrets"
 
 STORE_TEMPLATES = {
     "en": """\
 # Workspace secrets for {workspace}
 #
 # This file lives outside the workspace. Edit it with
-# `python3 workspace.py secrets edit` (or `manage`). Agents use the values
-# through `python3 workspace.py secrets run|env-file` and never read it.
+# `python3 fullstack.py secrets edit` (or `manage`). Agents use the values
+# through `python3 fullstack.py secrets run|env-file` and never read it.
 #
 # - One [group] per set of credentials; `KEY = value`, one per line. KEY is
 #   the environment variable name the app reads.
@@ -138,8 +138,8 @@ STORE_TEMPLATES = {
     "zh": """\
 # 工作区凭证：{workspace}
 #
-# 本文件在工作区之外。用 `python3 workspace.py secrets edit`（或 `manage`）编辑。
-# agent 通过 `python3 workspace.py secrets run|env-file` 使用这些值，从不读取本文件。
+# 本文件在工作区之外。用 `python3 fullstack.py secrets edit`（或 `manage`）编辑。
+# agent 通过 `python3 fullstack.py secrets run|env-file` 使用这些值，从不读取本文件。
 #
 # - 每组凭证一个 [group]；每行一个 `KEY = value`，KEY 就是应用读取的环境变量名。
 # - 带点的组会继承：[db.dev] 以 [db] 为基础并覆盖它。
@@ -338,7 +338,7 @@ def bind(root: Path, store_root: Path | None = None, touch: bool = True) -> Bind
             binding.shared_with = others[0]
             binding.warnings.append(
                 f"this workspace shares its secrets with {others[0]} (a copy?). "
-                "The user can split them with `python3 workspace.py secrets "
+                "The user can split them with `python3 fullstack.py secrets "
                 "manage`."
             )
         else:
@@ -1529,9 +1529,9 @@ def split_store(binding: Binding, mode: str) -> Binding:
 # ---------------------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
-    """Return the `workspace.py secrets` argument parser."""
+    """Return the `fullstack.py secrets` argument parser."""
     parser = argparse.ArgumentParser(
-        prog="workspace.py secrets",
+        prog="fullstack.py secrets",
         description=(
             "Credentials an agent uses without reading them. Values live "
             "outside the workspace and are never printed."

@@ -2567,14 +2567,14 @@ class TestBootstrapSkillMounts:
         assert not (tmp_path / "AGENTS.md").exists()
 
 
-class TestWorkspaceCli:
-    """The generated `workspace.py` and its `skills` command."""
+class TestFullstackCli:
+    """The generated `fullstack.py` and its `skills` command."""
 
     @pytest.fixture(autouse=True)
     def _workspace(self, tmp_path: Path):
-        import workspace_cli
+        import fullstack_cli
         from workspace_init import bootstrap_workspace
-        self.cli = workspace_cli
+        self.cli = fullstack_cli
         self.init = bootstrap_workspace
         self.root = tmp_path
         self.api = _make_repo(tmp_path, "api")
@@ -2688,14 +2688,14 @@ class TestWorkspaceCli:
         self.cli.apply_selection(self.root, "api", set())
         assert self._exposed() == []
 
-    def test_own_workspace_py_is_left_alone(self):
-        (self.root / "workspace.py").write_text("print('mine')\n")
+    def test_own_fullstack_py_is_left_alone(self):
+        (self.root / "fullstack.py").write_text("print('mine')\n")
         report = self.init(self.root)
-        assert (self.root / "workspace.py").read_text() == "print('mine')\n"
-        assert any("workspace.py" in item for item in report["review"])
+        assert (self.root / "fullstack.py").read_text() == "print('mine')\n"
+        assert any("fullstack.py" in item for item in report["review"])
 
     def test_outdated_copy_is_replaced(self):
-        entry = self.root / "workspace.py"
+        entry = self.root / "fullstack.py"
         current = entry.read_text()
         entry.write_text(current + "# old\n")
         self.init(self.root)
@@ -2703,20 +2703,20 @@ class TestWorkspaceCli:
 
     @pytest.mark.skipif(platform.system() == "Windows", reason="no executable bit")
     def test_entry_is_executable_and_the_bit_is_restored(self):
-        entry = self.root / "workspace.py"
+        entry = self.root / "fullstack.py"
         assert entry.stat().st_mode & 0o111 == 0o111
         entry.chmod(0o644)
         report = self.init(self.root)
         assert entry.stat().st_mode & 0o777 == 0o755
-        assert any("workspace.py" in item for item in report["updated"])
+        assert any("fullstack.py" in item for item in report["updated"])
         report = self.init(self.root)
-        assert not any("workspace.py" in item for item in report["updated"])
+        assert not any("fullstack.py" in item for item in report["updated"])
 
     def test_generated_copy_runs_on_its_own(self):
         import subprocess
         import sys
         run = subprocess.run(
-            [sys.executable, "workspace.py", "skills"],
+            [sys.executable, "fullstack.py", "skills"],
             cwd=self.root, capture_output=True, text=True, stdin=subprocess.DEVNULL,
         )
         assert run.returncode == 1
@@ -3514,8 +3514,8 @@ class TestBootstrapSecrets:
             rule.startswith("Read(//") and rule.endswith("/**)")
             for rule in settings["permissions"]["deny"]
         ) or platform.system() == "Windows"
-        assert (self.root / ".agents/workspace-cli/secret_store.py").is_file()
-        assert (self.root / ".agents/workspace-cli/secret_guard.py").is_file()
+        assert (self.root / ".agents/fullstack-cli/secret_store.py").is_file()
+        assert (self.root / ".agents/fullstack-cli/secret_guard.py").is_file()
 
     def test_rerun_keeps_id_and_the_users_values(self):
         self.init(self.root)
@@ -3594,13 +3594,13 @@ class TestBootstrapSecrets:
             f"[g]\nTOKEN = {FAKE_SECRET}\n"
         )
         listed = subprocess.run(
-            [sys.executable, "workspace.py", "secrets", "list"],
+            [sys.executable, "fullstack.py", "secrets", "list"],
             cwd=self.root, capture_output=True, text=True,
         )
         assert listed.returncode == 0, listed.stderr
         assert "TOKEN  set (" in listed.stdout and FAKE_SECRET not in listed.stdout
         ran = subprocess.run(
-            [sys.executable, "workspace.py", "secrets", "run", "g", "--",
+            [sys.executable, "fullstack.py", "secrets", "run", "g", "--",
              sys.executable, "-c", "import os; print(os.environ['TOKEN'])"],
             cwd=self.root, capture_output=True, text=True,
         )
