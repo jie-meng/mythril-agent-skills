@@ -1,0 +1,45 @@
+tests/skills/test_fullstack_init.py
+  s_8d3757f99a4691::t_d0ad78bc5dad22 122-134
+mythril_agent_skills/shared/workspace/check_workspace.py
+  s_8d3757f99a4691::t_d0ad78bc5dad22 81-90
+mythril_agent_skills/skills/fullstack-init/scripts/workspace_init.py
+  s_8d3757f99a4691::t_d0ad78bc5dad22 158-163,166-174
+mythril_agent_skills/skills/fullstack-brief/scripts/detect_scope.py
+  s_8d3757f99a4691::t_d0ad78bc5dad22 64-65
+tests/skills/test_fullstack_apply.py
+  s_8d3757f99a4691::t_d0ad78bc5dad22 220-222,224,227-228
+mythril_agent_skills/skills/fullstack-apply/scripts/check_workspace.py
+  s_8d3757f99a4691::t_5e42b457c191c4 81-90
+mythril_agent_skills/skills/fullstack-issue-archive/scripts/check_workspace.py
+  s_8d3757f99a4691::t_5e42b457c191c4 81-90
+mythril_agent_skills/skills/fullstack-express/scripts/check_workspace.py
+  s_8d3757f99a4691::t_5e42b457c191c4 81-90
+mythril_agent_skills/skills/fullstack-issue-create/scripts/check_workspace.py
+  s_8d3757f99a4691::t_5e42b457c191c4 81-90
+mythril_agent_skills/skills/fullstack-archive/scripts/check_workspace.py
+  s_8d3757f99a4691::t_5e42b457c191c4 81-90
+mythril_agent_skills/skills/fullstack-propose/scripts/check_workspace.py
+  s_8d3757f99a4691::t_5e42b457c191c4 81-90
+tests/skills/test_fullstack_brief.py
+  s_8d3757f99a4691::t_5e42b457c191c4 94-100
+mythril_agent_skills/skills/fullstack-explore/scripts/check_workspace.py
+  s_8d3757f99a4691::t_5e42b457c191c4 81-90
+mythril_agent_skills/skills/fullstack-init/SKILL.md
+  s_8d3757f99a4691::t_dd09997b91c304 277-279
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "adde4d1b059c9c01e7904bb121d7c02b2be88c6d",
+  "prompts": {},
+  "sessions": {
+    "s_8d3757f99a4691": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b4cc26d2-d21c-4276-b25f-ed558d530277",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
