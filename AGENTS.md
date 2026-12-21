@@ -352,6 +352,62 @@ template it is about to write. Edit the canonical file, never a
 
 ---
 
+## Fullstack Workspace Layout Migrations
+
+A fullstack workspace keeps what `fullstack-init` wrote into it across skill
+upgrades. `fullstack.json` → `layout_version` records the last **layout
+migration** it has had; init runs the pending ones before anything else, and
+`check_workspace.py` marks a workspace whose version is behind as invalid, so
+every other fullstack skill reads only the current layout. Code for older
+layouts lives in migrations and nowhere else.
+
+**The test:** after the user upgrades the skills and re-runs `fullstack-init`,
+would anything in an existing workspace still be in the old shape? No → no
+migration. Yes → a migration. Never add one "just in case".
+
+No migration — the normal run already brings these up to date:
+
+- Any change to a fullstack skill itself (`SKILL.md`, `references/`,
+  `scripts/`): skills are replaced on install, not stored in the workspace.
+- Content init regenerates or merges on every run: `.agents/agents/*.md`
+  (`developer.md`, `code-reviewer.md`, …; a dropped agent is pruned through
+  the agent manifest), `AGENTS.md` sections and bullets (a retired
+  skill-owned section goes in `RETIRED_SKILL_OWNED_SECTIONS`), `README.md`,
+  the docs-dir `AGENTS.md`, the content of `fullstack.py` and
+  `.agents/fullstack-cli/`, skill symlinks.
+- A new `fullstack.json` key with a default, or a new generated file at a
+  new path.
+- Docs repo content (`changes/`, `issues/`, work-item documents): shared
+  through git, migrated by `fullstack-docs-migration`, never here.
+
+A migration — the old shape would otherwise linger or need fallback code:
+
+- A file or directory init generated is renamed, moved, or no longer
+  generated, and no manifest prunes it (`workspace.py` → `fullstack.py`).
+- A `fullstack.json` key is renamed or removed, or its value changes format.
+- Text init wrote into a file it never regenerates changes (the secrets
+  store header, the note in `env-file` blocks).
+- Anything a skill would otherwise read with "if the new name is missing,
+  try the old one".
+
+Adding one:
+
+1. Append `Migration(N, …)` to `MIGRATIONS` in
+   `mythril_agent_skills/skills/fullstack-init/scripts/workspace_migrations.py`
+   (its docstring has the rules: frozen literals, idempotent, deletes only
+   what init wrote, reports under `MIGRATED`). Never edit or renumber a
+   released one.
+2. Set `LAYOUT_VERSION = N` in `mythril_agent_skills/shared/workspace/check_workspace.py`
+   and run `python3 scripts/sync-shared-assets.py`; a test checks the two
+   numbers agree.
+3. Add tests to `TestWorkspaceMigrations` in `tests/skills/test_fullstack_init.py`:
+   the old shape migrates, a user's own file is left alone, a fresh
+   workspace is unaffected.
+4. In the same commit, delete every fallback for the old shape from init and
+   the other skills.
+
+---
+
 ## Testing
 
 Run `pytest` (first time: `pip install -e ".[test]"`). Skill unit tests live in `tests/skills/`; repo-level checks (shared-asset drift, marketplace sync, Python 3.10 syntax) in `tests/test_*.py`.

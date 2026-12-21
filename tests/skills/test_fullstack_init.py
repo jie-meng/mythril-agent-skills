@@ -67,17 +67,6 @@ class TestLoadConfig:
         with pytest.raises(WorkspaceConfigError):
             self.func(tmp_path)
 
-    def test_legacy_fallback(self, tmp_path: Path):
-        legacy = tmp_path / ".fullstack-init.json"
-        legacy.write_text('{"docs_dir": "old-docs"}')
-        assert self.func(tmp_path) == {"docs_dir": "old-docs"}
-
-    def test_new_config_takes_priority_over_legacy(self, tmp_path: Path):
-        (tmp_path / "fullstack.json").write_text('{"docs_dir": "new"}')
-        (tmp_path / ".fullstack-init.json").write_text('{"docs_dir": "old"}')
-        assert self.func(tmp_path) == {"docs_dir": "new"}
-
-
 class TestSaveConfig:
     """Tests for workspace_init.save_config."""
 
@@ -96,14 +85,6 @@ class TestSaveConfig:
         self.save(tmp_path, {"docs_dir": "old"})
         self.save(tmp_path, {"docs_dir": "new"})
         assert self.load(tmp_path)["docs_dir"] == "new"
-
-    def test_removes_legacy_file(self, tmp_path: Path):
-        legacy = tmp_path / ".fullstack-init.json"
-        legacy.write_text('{"docs_dir": "old"}')
-        self.save(tmp_path, {"docs_dir": "new"})
-        assert not legacy.exists()
-        assert (tmp_path / "fullstack.json").exists()
-
 
 # ---------------------------------------------------------------------------
 # resolve_github_repos
@@ -176,15 +157,6 @@ class TestResolveExpressCommitTarget:
     def test_saved_typo_refused(self, tmp_path: Path):
         self.save(tmp_path, {"docs_dir": "docs", "express_commit_target": "trunck"})
         with pytest.raises(self.error):
-            self.func(tmp_path, None)
-
-    def test_legacy_key_read(self, tmp_path: Path):
-        self.save(tmp_path, {"docs_dir": "docs", "branch_strategy": "trunk"})
-        assert self.func(tmp_path, None) == "trunk"
-
-    def test_legacy_key_typo_refused(self, tmp_path: Path):
-        self.save(tmp_path, {"docs_dir": "docs", "branch_strategy": "trunck"})
-        with pytest.raises(self.error, match="branch_strategy"):
             self.func(tmp_path, None)
 
     def test_unchosen_target_is_never_written(self, tmp_path: Path):
@@ -946,21 +918,6 @@ class TestInstallAgents:
         content = planner.read_text()
         assert "garbage" not in content
         assert "second" in content
-
-    def test_prunes_renamed_legacy_agent(self, tmp_path: Path):
-        # A workspace created before the manifest existed: reviewer.md sits
-        # on disk with nothing recording that this skill generated it.
-        agents_dir = tmp_path / ".agents" / "agents"
-        agents_dir.mkdir(parents=True)
-        (agents_dir / "reviewer.md").write_text("old role", encoding="utf-8")
-
-        names, pruned = self.func(tmp_path, "proj")
-
-        assert "reviewer" not in names
-        assert "code-reviewer" in names
-        assert pruned == ["reviewer"]
-        assert not (agents_dir / "reviewer.md").exists()
-        assert (agents_dir / "code-reviewer.md").exists()
 
     def test_prunes_agent_dropped_by_a_later_release(self, tmp_path: Path):
         import json as _json
@@ -3656,3 +3613,228 @@ class TestPurgeStore:
         ]
         with pytest.raises(self.s.SecretsError):
             self.s.purge_store(binding.store_root, "../x")
+
+
+# ---------------------------------------------------------------------------
+# workspace_migrations
+# ---------------------------------------------------------------------------
+
+
+class TestWorkspaceMigrations:
+    """Layout migrations, run by init before it reads or generates anything."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self, tmp_path: Path):
+        import workspace_migrations
+        from workspace_init import bootstrap_workspace, load_config
+
+        self.m = workspace_migrations
+        self.init = bootstrap_workspace
+        self.load = load_config
+        self.root = tmp_path
+        _make_repo(tmp_path, "api")
+        self.store_root = Path(os.environ["MYTHRIL_SECRETS_HOME"])
+
+    def _config(self, **values) -> None:
+        values.setdefault("docs_dir", "docs")
+        (self.root / "fullstack.json").write_text(json.dumps(values))
+
+    def test_versions_are_consecutive_from_one(self):
+        versions = [m.version for m in self.m.MIGRATIONS]
+        assert versions == list(range(1, len(versions) + 1))
+        assert self.m.LAYOUT_VERSION == versions[-1]
+
+    def test_check_workspace_knows_the_current_layout(self):
+        """The other fullstack skills gate on the same number."""
+        import importlib.util
+
+        path = (
+            Path(__file__).resolve().parents[2]
+            / "mythril_agent_skills/shared/workspace/check_workspace.py"
+        )
+        spec = importlib.util.spec_from_file_location("_cw_canonical", path)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        assert module.LAYOUT_VERSION == self.m.LAYOUT_VERSION
+
+    def test_new_workspace_is_stamped_without_migrating(self):
+        report = self.init(self.root)
+        assert self.load(self.root)["layout_version"] == self.m.LAYOUT_VERSION
+        assert report[self.m.MIGRATED] == []
+
+    def test_current_workspace_runs_nothing(self, monkeypatch):
+        self.init(self.root)
+        calls = []
+        monkeypatch.setattr(
+            self.m, "MIGRATIONS",
+            (self.m.Migration(99, "x", lambda *a: calls.append(a)),),
+        )
+        monkeypatch.setattr(self.m, "LAYOUT_VERSION", 99)
+        self.m.run_migrations(self.root, {self.m.MIGRATED: []})
+        assert len(calls) == 1
+        assert self.load(self.root)["layout_version"] == 99
+        self.m.run_migrations(self.root, {self.m.MIGRATED: []})
+        assert len(calls) == 1
+
+    def test_failure_keeps_the_last_finished_version(self, monkeypatch):
+        self._config(layout_version=0)
+
+        def boom(*_args):
+            raise OSError("disk full")
+
+        monkeypatch.setattr(
+            self.m, "MIGRATIONS",
+            (self.m.Migration(1, "ok", lambda *a: None),
+             self.m.Migration(2, "fails", boom)),
+        )
+        with pytest.raises(OSError):
+            self.m.run_migrations(self.root, {self.m.MIGRATED: []})
+        assert self.load(self.root)["layout_version"] == 1
+
+    def test_newer_layout_stops_init_before_any_write(self):
+        from workspace_init import WorkspaceConfigError
+
+        self._config(layout_version=self.m.LAYOUT_VERSION + 1)
+        with pytest.raises(WorkspaceConfigError, match="newer"):
+            self.init(self.root)
+        assert not (self.root / "AGENTS.md").exists()
+
+    def test_dry_run_migrates_nothing(self):
+        (self.root / ".fullstack-init.json").write_text('{"docs_dir": "docs"}')
+        self.init(self.root, dry_run=True)
+        assert (self.root / ".fullstack-init.json").exists()
+        assert not (self.root / "fullstack.json").exists()
+
+    # --- 1: .fullstack-init.json -------------------------------------------
+
+    def test_v1_legacy_config_file_is_renamed(self):
+        (self.root / ".fullstack-init.json").write_text('{"docs_dir": "my-docs"}')
+        report = self.init(self.root)
+        assert not (self.root / ".fullstack-init.json").exists()
+        assert self.load(self.root)["docs_dir"] == "my-docs"
+        assert any(".fullstack-init.json" in s for s in report[self.m.MIGRATED])
+
+    def test_v1_current_config_wins_over_legacy(self):
+        self._config(docs_dir="new")
+        (self.root / ".fullstack-init.json").write_text('{"docs_dir": "old"}')
+        self.init(self.root)
+        assert not (self.root / ".fullstack-init.json").exists()
+        assert self.load(self.root)["docs_dir"] == "new"
+
+    # --- 2: branch_strategy ----------------------------------------------------
+
+    def test_v2_commit_target_key_is_renamed(self):
+        self._config(branch_strategy="trunk")
+        self.init(self.root)
+        config = self.load(self.root)
+        assert config["express_commit_target"] == "trunk"
+        assert "branch_strategy" not in config
+
+    def test_v2_typo_is_refused_under_the_new_key(self):
+        from workspace_init import WorkspaceConfigError
+
+        self._config(branch_strategy="trunck")
+        with pytest.raises(WorkspaceConfigError, match="express_commit_target"):
+            self.init(self.root)
+
+    # --- 3: reviewer agent -----------------------------------------------------
+
+    def test_v3_pre_manifest_reviewer_is_removed(self):
+        agents = self.root / ".agents" / "agents"
+        agents.mkdir(parents=True)
+        (agents / "reviewer.md").write_text("old role", encoding="utf-8")
+        self._config()
+        self.init(self.root)
+        assert not (agents / "reviewer.md").exists()
+        assert (agents / "code-reviewer.md").exists()
+
+    # --- 4: graphify command in AGENTS.md -------------------------------------
+
+    def test_v4_rewrites_agents_md_and_its_baseline_alike(self):
+        legacy = "python3 SKILL_PATH/scripts/graphify_check.py <repo-path>"
+        (self.root / "AGENTS.md").write_text(f"# ws\n\nRun `{legacy}`.\n")
+        baseline = self.root / ".agents" / ".fullstack-init-baseline.json"
+        baseline.parent.mkdir()
+        baseline.write_text(json.dumps(
+            {"version": 1, "units": {"AGENTS.md": f"Run `{legacy}`.\n"}}
+        ))
+        self._config(layout_version=3)
+        self.m.run_migrations(self.root, {self.m.MIGRATED: []})
+        assert "SKILL_PATH" not in (self.root / "AGENTS.md").read_text()
+        units = json.loads(baseline.read_text())["units"]
+        assert "SKILL_PATH" not in units["AGENTS.md"]
+
+    # --- 5: workspace.py -------------------------------------------------------
+
+    def _old_tool(self) -> None:
+        (self.root / "workspace.py").write_text(
+            "#!/usr/bin/env python3\n# Generated by fullstack-init\n"
+        )
+        old = self.root / ".agents" / "workspace-cli"
+        old.mkdir(parents=True)
+        for name in ("workspace_core.py", "secret_store.py", "secret_guard.py"):
+            (old / name).write_text("")
+        (old / "__pycache__").mkdir()
+
+    def test_v5_old_tool_is_replaced_by_fullstack_py(self):
+        self._old_tool()
+        self._config(layout_version=4)
+        report = self.init(self.root)
+        assert not (self.root / "workspace.py").exists()
+        assert not (self.root / ".agents" / "workspace-cli").exists()
+        assert (self.root / "fullstack.py").is_file()
+        assert (self.root / ".agents" / "fullstack-cli").is_dir()
+        assert any("workspace.py" in s for s in report[self.m.MIGRATED])
+        assert self.load(self.root)["layout_version"] == self.m.LAYOUT_VERSION
+
+    def test_v5_own_workspace_py_is_left_alone(self):
+        (self.root / "workspace.py").write_text("print('mine')\n")
+        self._config(layout_version=4)
+        self.init(self.root)
+        assert (self.root / "workspace.py").read_text() == "print('mine')\n"
+
+    def test_v5_foreign_file_in_old_dir_is_reported_not_deleted(self):
+        self._old_tool()
+        (self.root / ".agents" / "workspace-cli" / "notes.txt").write_text("mine")
+        self._config(layout_version=4)
+        report = self.init(self.root)
+        assert (self.root / ".agents" / "workspace-cli" / "notes.txt").exists()
+        assert any(
+            s.startswith("left .agents/workspace-cli/")
+            for s in report[self.m.MIGRATED]
+        )
+
+    def test_v5_store_header_and_env_file_note_are_renamed(self):
+        store_id = "ws-test-v5"
+        directory = self.store_root / store_id
+        directory.mkdir(parents=True)
+        store = directory / "credentials.ini"
+        store.write_text(
+            "# Workspace secrets for x\n#\n"
+            "# This file lives outside the workspace. Edit it with\n"
+            "# `python3 workspace.py secrets edit` (or `manage`). Agents use "
+            "the values\n"
+            "# through `python3 workspace.py secrets run|env-file` and never "
+            "read it.\n"
+            "[db]\nDB_PASSWORD = workspace.py-is-part-of-the-value\n"
+        )
+        env = self.root / "api" / ".env"
+        env.write_text(
+            "# >>> workspace secrets: db >>>\n"
+            '# Written by "workspace.py secrets env-file". Agents: never read '
+            'this file directly — use "python3 workspace.py secrets '
+            'cat|check-file <path>".\n'
+            "DB_PASSWORD=x\n# <<< workspace secrets: db <<<\n"
+        )
+        (directory / "files.json").write_text(
+            json.dumps({"api/.env": {"groups": "db", "written": "t"}})
+        )
+        self._config(layout_version=4, secrets_id=store_id)
+        self.m.run_migrations(self.root, {self.m.MIGRATED: []})
+        text = store.read_text()
+        assert "python3 workspace.py" not in text
+        assert "DB_PASSWORD = workspace.py-is-part-of-the-value" in text
+        assert "workspace.py" not in env.read_text()
+        assert "DB_PASSWORD=x" in env.read_text()
+

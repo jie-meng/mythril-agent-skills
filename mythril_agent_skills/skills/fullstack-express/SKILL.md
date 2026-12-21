@@ -394,9 +394,8 @@ Once per repo, in the Repositories table's order:
    and the other repos this change spans. In a traceless fix this body is
    the only record — never trim it to a subject line. Secrets gate:
    `python3 fullstack.py secrets scan --staged <repo>` (from the workspace
-   root) must print `STATUS=PASS` first; skip it only when `fullstack.py`
-   has no `secrets` command. A `FINDING=` is a stored credential in a
-   staged line: look at the file only through
+   root) must print `STATUS=PASS` first. A `FINDING=` is a stored
+   credential in a staged line: look at the file only through
    `python3 fullstack.py secrets cat <file>` (never `git diff` or a plain
    read), replace the value with an environment lookup, and restage. A
    commit hook still fails → `check-gate.md` section 5: a mechanical fix

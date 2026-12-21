@@ -22,7 +22,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from repo_skills import SKILL_ROOTS  # noqa: E402
 
 CONFIG_FILENAME = "fullstack.json"
-LEGACY_CONFIG_FILENAME = ".fullstack-init.json"
 DEFAULT_DOCS_DIR = "central-docs"
 
 INFRA_DIRS = {
@@ -71,29 +70,23 @@ def _read_config_file(path: Path) -> dict[str, Any]:
 
 
 def load_config(root: Path) -> dict[str, Any]:
-    """Load workspace config from fullstack.json (with legacy fallback).
+    """Load workspace config from fullstack.json; {} when there is none.
 
     Raises WorkspaceConfigError when the file exists but cannot be parsed.
     """
     config_path = root / CONFIG_FILENAME
     if config_path.exists():
         return _read_config_file(config_path)
-    legacy_path = root / LEGACY_CONFIG_FILENAME
-    if legacy_path.exists():
-        return _read_config_file(legacy_path)
     return {}
 
 
 def save_config(root: Path, config: dict[str, Any]) -> None:
-    """Save workspace config to fullstack.json (removes legacy file if present)."""
+    """Save workspace config to fullstack.json."""
     config_path = root / CONFIG_FILENAME
     config_path.write_text(
         json.dumps(config, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    legacy_path = root / LEGACY_CONFIG_FILENAME
-    if legacy_path.exists():
-        legacy_path.unlink()
 
 
 def is_git_repo(path: Path) -> bool:

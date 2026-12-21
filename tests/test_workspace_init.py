@@ -3,8 +3,8 @@
 The Repo Skills convention has to reach two populations: new workspaces
 (generated from the template) and existing workspaces (merged on re-init).
 The merge only appends bullets whose bold title is new, so these tests
-pin that path — plus the migration of the legacy `SKILL_PATH` placeholder,
-which cannot run from the workspace root.
+pin that path — plus layout migration 4, which rewrites the legacy
+`SKILL_PATH` placeholder that cannot run from the workspace root.
 """
 
 from __future__ import annotations
@@ -159,13 +159,19 @@ def test_repeated_reinit_does_not_duplicate_the_bullet(
     assert twice.count("**Repo Skills**") == 1
 
 
-def test_legacy_graphify_placeholder_is_upgraded(init_module, tmp_path: Path):
+def _v4_fix(text: str, home: Path) -> str:
+    from workspace_migrations import _v4_fix
+
+    return _v4_fix(text, home=home)
+
+
+def test_legacy_graphify_placeholder_is_upgraded(tmp_path: Path):
     home = _installed_home(tmp_path)
     old = (
         "Run `python3 SKILL_PATH/scripts/graphify_check.py <repo-path>` "
         "to check.\n"
     )
-    upgraded = init_module.upgrade_legacy_skill_commands(old, home=home)
+    upgraded = _v4_fix(old, home)
     assert "SKILL_PATH" not in upgraded
     assert (
         "~/.agents/skills/fullstack-init/scripts/graphify_check.py <repo-path>"
@@ -173,33 +179,30 @@ def test_legacy_graphify_placeholder_is_upgraded(init_module, tmp_path: Path):
     )
 
 
-def test_upgrade_does_not_duplicate_the_argument(
-    init_module, tmp_path: Path
-):
+def test_upgrade_does_not_duplicate_the_argument(tmp_path: Path):
     """`graphify_check.py` takes exactly one path — a second argument makes
     the command exit 2, so the migrated line must carry one."""
     home = _installed_home(tmp_path)
     old = "`python3 SKILL_PATH/scripts/graphify_check.py <repo-path>` to check\n"
-    upgraded = init_module.upgrade_legacy_skill_commands(old, home=home)
-    assert upgraded.count("<repo-path>") == 1
+    assert _v4_fix(old, home).count("<repo-path>") == 1
 
 
-def test_placeholder_is_left_alone_without_an_install(
-    init_module, tmp_path: Path
-):
+def test_without_an_install_the_template_placeholder_is_written(tmp_path: Path):
+    """The migration runs once, so it writes what the template writes when
+    no install is found, instead of leaving `SKILL_PATH` behind for good."""
     old = "Run `python3 SKILL_PATH/scripts/graphify_check.py <repo-path>` now.\n"
-    assert init_module.upgrade_legacy_skill_commands(old, home=tmp_path) == old
+    upgraded = _v4_fix(old, tmp_path)
+    assert "SKILL_PATH" not in upgraded
+    assert "~/.<agent>/skills/fullstack-init/scripts/graphify_check.py" in upgraded
 
 
-def test_doubled_argument_from_an_earlier_migration_is_repaired(
-    init_module, tmp_path: Path
-):
+def test_doubled_argument_from_an_earlier_migration_is_repaired(tmp_path: Path):
     """The first migration left `<repo-path> <repo-path>`, which the script
     rejects with exit 2. Repaired even with no install to resolve."""
     broken = (
         "`python3 ~/.agents/skills/fullstack-init/scripts/"
         "graphify_check.py <repo-path> <repo-path>` to check\n"
     )
-    repaired = init_module.upgrade_legacy_skill_commands(broken, home=tmp_path)
+    repaired = _v4_fix(broken, tmp_path)
     assert repaired.count("<repo-path>") == 1
     assert "SKILL_PATH" not in repaired

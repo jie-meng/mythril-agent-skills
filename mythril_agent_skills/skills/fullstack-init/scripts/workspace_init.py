@@ -52,6 +52,7 @@ from secret_store import (  # noqa: E402
     protect_store,
 )
 from secret_store import workspace_id as saved_secrets_id  # noqa: E402
+from skill_paths import resolve_skill_script, skill_command  # noqa: E402,F401
 from workspace_core import (  # noqa: E402
     CONFIG_FILENAME,
     DEFAULT_DOCS_DIR,
@@ -71,6 +72,14 @@ from workspace_core import (  # noqa: E402
     save_config,
     sync_skill_mounts,
 )
+from workspace_migrations import (  # noqa: E402
+    LAYOUT_VERSION,
+    LAYOUT_VERSION_KEY,
+    MIGRATED,
+    check_not_newer,
+    pending as pending_migrations,
+    run_migrations,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -78,9 +87,6 @@ from workspace_core import (  # noqa: E402
 # ---------------------------------------------------------------------------
 
 COMMIT_TARGET_KEY = "express_commit_target"
-# Earlier name of the same setting: read when the new key is absent, and
-# replaced by COMMIT_TARGET_KEY on the next run.
-LEGACY_COMMIT_TARGET_KEY = "branch_strategy"
 COMMIT_TARGETS = ("branch", "trunk")
 
 # Agent manifest lives beside the generated agents; subagent discovery
@@ -95,12 +101,6 @@ INDEX_DESCRIPTION_CHARS = 160
 # Above this many repo skills the index lists names only, one line per repo:
 # a name is enough to find the repo, and `repo_skills.py` prints the rest.
 INDEX_MAX_DESCRIBED_SKILLS = 40
-
-# Agent names this skill generated in releases that predate the manifest.
-# Workspaces created then have the files on disk with no manifest to
-# consult, so a rename (reviewer → code-reviewer) needs this list to know
-# what it is allowed to prune.
-LEGACY_GENERATED_AGENTS = ("planner", "developer", "reviewer", "debugger")
 
 
 # ---------------------------------------------------------------------------
@@ -170,10 +170,9 @@ def resolve_express_commit_target(
     `branch` — a feature branch and a PR; `trunk` — straight to each repo's
     default branch. Express uses a saved value without asking, so an
     unchosen one stays None and is never written to the config: express
-    then asks. fullstack-apply always branches. The saved value is read
-    from `express_commit_target`, or from the legacy `branch_strategy` key
-    when only that exists. A saved value outside the two is refused rather
-    than replaced, so a typo never silently changes where code is committed.
+    then asks. fullstack-apply always branches. A saved value outside the
+    two is refused rather than replaced, so a typo never silently changes
+    where code is committed.
     """
     if cli_target is not None:
         if cli_target not in COMMIT_TARGETS:
@@ -182,16 +181,12 @@ def resolve_express_commit_target(
                 "use 'branch' or 'trunk'."
             )
         return cli_target
-    config = load_config(root)
-    key = COMMIT_TARGET_KEY
-    if key not in config and LEGACY_COMMIT_TARGET_KEY in config:
-        key = LEGACY_COMMIT_TARGET_KEY
-    saved = config.get(key)
+    saved = load_config(root).get(COMMIT_TARGET_KEY)
     if saved is None:
         return None
     if saved not in COMMIT_TARGETS:
         raise WorkspaceConfigError(
-            f"{key} {saved!r} in {CONFIG_FILENAME} is invalid: use "
+            f"{COMMIT_TARGET_KEY} {saved!r} in {CONFIG_FILENAME} is invalid: use "
             "'branch' or 'trunk' (or pass --express-commit-target)."
         )
     return str(saved)
@@ -318,74 +313,6 @@ def build_repos_table(repos: list[dict[str, str]]) -> str:
             f"| {repo['description']} |"
         )
     return "\n".join(lines)
-
-
-def resolve_skill_script(
-    skill: str, script: str, home: Path | None = None
-) -> str:
-    """Return a `~`-relative path to an installed skill script, or "".
-
-    The generated AGENTS.md orders agents to run the gate themselves,
-    without being asked — so a script path that does not exist on this
-    machine makes the mandate decorative. Skills install per tool
-    (`~/.claude/skills/…`), in the cross-tool shared directory
-    (`~/.agents/skills/…`), and in nested config dirs
-    (`~/.config/opencode/skills/…`), so the location is not knowable from
-    the template and has to be probed where it is written.
-    """
-    root = home or Path.home()
-    for pattern in (".agents/skills", ".claude/skills", "*/skills", "*/*/skills"):
-        for candidate in sorted(root.glob(f"{pattern}/{skill}/scripts/{script}")):
-            if candidate.is_file():
-                return f"~/{candidate.relative_to(root)}"
-    return ""
-
-
-def skill_command(
-    skill: str, script: str, args: str, home: Path | None = None
-) -> tuple[str, str]:
-    """Return (command, caveat) for a script the reader must be able to run."""
-    resolved = resolve_skill_script(skill, script, home)
-    if resolved:
-        return f"python3 {resolved} {args}".strip(), ""
-    placeholder = f"~/.<agent>/skills/{skill}/scripts/{script}"
-    return (
-        f"python3 {placeholder} {args}".strip(),
-        "`<agent>` is unresolved — no skill install was found on this "
-        "machine. Install the skills, then re-run fullstack-init to write "
-        "the real path.",
-    )
-
-
-# The whole command is the placeholder, argument included: `graphify_check.py`
-# takes exactly one path, so replacing only the script part would leave the
-# old argument standing and produce a call the script rejects with exit 2.
-LEGACY_GRAPHIFY_PLACEHOLDER = "python3 SKILL_PATH/scripts/graphify_check.py <repo-path>"
-# Workspaces migrated by that first version carry the doubled argument; the
-# repair is a pure typo fix, so it runs even where no install resolves.
-DOUBLED_GRAPHIFY_ARGS = "graphify_check.py <repo-path> <repo-path>"
-CLEAN_GRAPHIFY_ARGS = "graphify_check.py <repo-path>"
-
-
-def upgrade_legacy_skill_commands(text: str, home: Path | None = None) -> str:
-    """Replace the legacy `SKILL_PATH` placeholder with the installed path.
-
-    Workspaces initialized before the command was resolved carry
-    `python3 SKILL_PATH/scripts/graphify_check.py <repo-path>`, which cannot
-    run from the workspace root: there is no skill directory there to
-    substitute for `SKILL_PATH`. Re-init rewrites that literal to the path
-    probed on this machine, and repairs the doubled argument an earlier
-    version of this migration left behind. When no install is found the
-    placeholder is left untouched rather than replaced with a second
-    placeholder.
-    """
-    text = text.replace(DOUBLED_GRAPHIFY_ARGS, CLEAN_GRAPHIFY_ARGS)
-    command, caveat = skill_command(
-        "fullstack-init", "graphify_check.py", "<repo-path>", home
-    )
-    if caveat:
-        return text
-    return text.replace(LEGACY_GRAPHIFY_PLACEHOLDER, command)
 
 
 DOCS_LOCKSTEP_BULLET = (
@@ -1414,6 +1341,7 @@ flag:
 | `express_commit_target` | not set / `branch` / `trunk` | Where `fullstack-express` commits: a feature branch + PR, or straight to the default branch (no PR). Set, it is used without asking; not set, express asks each time. `fullstack-apply` always branches | `--express-commit-target` |
 | `expose_repo_skills` | `[]` / `["api/db-migrate"]` | Repo skills to mount into `.agents/skills/` as native workspace skills (see *Skills*) | — (`python3 fullstack.py skills`) |
 | `secrets_id` | generated | Which secrets store belongs to this workspace (see *Secrets*). Do not change it; a copied workspace is offered a split in `secrets manage` | — |
+| `layout_version` | set by init | The last layout migration this workspace has had. Do not change it: re-running `fullstack-init` migrates an older workspace, and the other skills ask for that when it is behind | — |
 
 Before a skill branches or commits, it checks each repo's git state:
 it reads the real default branch from the remote, warns when you are not
@@ -1698,6 +1626,7 @@ schema——不需要先出方案，用 `fullstack-express`：
 | `express_commit_target` | 未设置 / `branch` / `trunk` | `fullstack-express` 提交到哪里：开功能分支并提 PR，或直接提交到默认分支（不提 PR）。设置后直接采用、不再询问；未设置时每次都问。`fullstack-apply` 总是开分支 | `--express-commit-target` |
 | `expose_repo_skills` | `[]` / `["api/db-migrate"]` | 要挂载到 `.agents/skills/`、作为工作区原生技能使用的仓库技能（见“技能”一节） | —（`python3 fullstack.py skills`） |
 | `secrets_id` | 自动生成 | 本工作区对应哪个凭证存储（见“凭证”一节）。不要修改；复制出来的工作区会在 `secrets manage` 里提示拆分 | — |
+| `layout_version` | 由 init 写入 | 本工作区已完成的最后一次布局迁移。不要修改：重新运行 `fullstack-init` 会迁移旧工作区，版本落后时其他技能也会提示你这样做 | — |
 
 技能在开分支或提交之前会检查每个仓库的 git 状态：从远端读取真实的默认分支；
 不在默认分支上或有未提交的改动时会提醒你，stash 或切换分支之前一定先问你。
@@ -1993,11 +1922,10 @@ def resolve_readme_lang(root: Path, cli_lang: str | None) -> str:
 def prune_stale_agents(target_dir: Path, current_names: set[str]) -> list[str]:
     """Delete agent files this skill generated before but no longer generates.
 
-    Only names recorded in the manifest — plus LEGACY_GENERATED_AGENTS, for
-    workspaces created before the manifest existed — are candidates. Agent
-    files written by the user under other names are never touched.
+    Only names recorded in the manifest are candidates. Agent files written
+    by the user under other names are never touched.
     """
-    known = read_agent_manifest(target_dir) | set(LEGACY_GENERATED_AGENTS)
+    known = read_agent_manifest(target_dir)
     pruned: list[str] = []
 
     for name in sorted(known - current_names):
@@ -2326,6 +2254,7 @@ def bootstrap_workspace(
     never overwritten.
     """
     report: dict[str, list[str]] = {
+        MIGRATED: [],
         "created": [],
         "updated": [],
         "skipped": [],
@@ -2334,6 +2263,16 @@ def bootstrap_workspace(
         "review": [],
         "unmounted": [],
     }
+
+    # --- Bring an older workspace to the current layout first ---
+    if dry_run:
+        config = load_config(root)
+        check_not_newer(config)
+        for migration in pending_migrations(config):
+            print(f"[dry-run] Would migrate ({migration.version}): "
+                  f"{migration.summary}")
+    else:
+        run_migrations(root, report)
 
     project_name = root.name
     resolved_docs_dir = resolve_docs_dir(root, docs_dir)
@@ -2378,7 +2317,7 @@ def bootstrap_workspace(
     config["readme_lang"] = readme_lang
     if resolved_target is not None:
         config[COMMIT_TARGET_KEY] = resolved_target
-    config.pop(LEGACY_COMMIT_TARGET_KEY, None)
+    config[LAYOUT_VERSION_KEY] = LAYOUT_VERSION
     config.setdefault(EXPOSE_REPO_SKILLS_KEY, [])
     secrets_id = saved_secrets_id(root)
     # A lost `secrets_id` (fullstack.json deleted or rewritten) reconnects to
@@ -2500,13 +2439,11 @@ def bootstrap_workspace(
 
     # --- AGENTS.md (three-way by section / bullet / repo row) ---
     agents_md_path = root / "AGENTS.md"
-    new_agents_md = upgrade_legacy_skill_commands(
-        generate_agents_md(
-            project_name,
-            repos_table,
-            resolved_docs_dir,
-            repo_skill_index=repo_skill_index,
-        )
+    new_agents_md = generate_agents_md(
+        project_name,
+        repos_table,
+        resolved_docs_dir,
+        repo_skill_index=repo_skill_index,
     )
     baseline["AGENTS.md"] = new_agents_md
     if not force and agents_md_path.exists():
@@ -2516,7 +2453,6 @@ def bootstrap_workspace(
             new_agents_md,
             previous.get("AGENTS.md") if previous is not None else None,
         )
-        merged = upgrade_legacy_skill_commands(merged)
         if merged.strip() != existing.strip():
             agents_md_path.write_text(merged, encoding="utf-8")
             report["updated"].append("AGENTS.md (merged three-way)")
@@ -2575,6 +2511,7 @@ def bootstrap_workspace(
 def format_report(report: dict[str, list[str]]) -> str:
     """Format the bootstrap report for display."""
     sections = [
+        (MIGRATED, "Migrated from an older workspace layout:", ">"),
         ("created", "Created:", "+"),
         ("updated", "Refreshed:", "~"),
         ("kept", "Kept your edits:", "="),

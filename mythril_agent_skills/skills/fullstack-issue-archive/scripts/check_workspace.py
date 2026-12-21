@@ -13,6 +13,11 @@ express_commit_target (where fullstack-express commits: a feature branch +
 PR, or straight to the default branch; unset means it asks), so a single
 invocation gives the agent everything it needs to start.
 
+A workspace whose `layout_version` differs from `LAYOUT_VERSION` is invalid:
+behind, it was set up by an older fullstack-init and re-running init
+migrates it; ahead, this skill is older than the workspace. Skills therefore
+read only the current layout and carry no fallbacks for older ones.
+
 Usage:
     python3 check_workspace.py [workspace-root]
 
@@ -40,9 +45,11 @@ from pathlib import Path
 
 WORKSPACE_MARKERS = ("fullstack.json", "AGENTS.md", ".agents")
 COMMIT_TARGET_KEY = "express_commit_target"
-# Earlier name of the same setting; read when the new key is absent so a
-# workspace initialized before the rename keeps its choice until re-init.
-LEGACY_COMMIT_TARGET_KEY = "branch_strategy"
+# The workspace layout this skill reads. Must equal LAYOUT_VERSION in
+# fullstack-init's workspace_migrations.py (a test enforces it): bump both
+# when a migration is added.
+LAYOUT_VERSION_KEY = "layout_version"
+LAYOUT_VERSION = 5
 COMMIT_TARGETS = ("branch", "trunk")
 # Nobody chose yet. Reported as such, so express asks instead of assuming.
 UNSET_COMMIT_TARGET = "unset"
@@ -65,17 +72,16 @@ def check_workspace(root: Path) -> dict[str, str]:
     docs_dir = ""
     github_repos = "false"
     commit_target = UNSET_COMMIT_TARGET
-    commit_target_key = COMMIT_TARGET_KEY
+    layout = None
 
     if config_found:
         try:
             config = json.loads(config_path.read_text(encoding="utf-8"))
             docs_dir = str(config.get("docs_dir", ""))
             github_repos = "true" if config.get("github_repos", False) else "false"
-            if COMMIT_TARGET_KEY not in config and LEGACY_COMMIT_TARGET_KEY in config:
-                commit_target_key = LEGACY_COMMIT_TARGET_KEY
-            if config.get(commit_target_key) is not None:
-                commit_target = str(config[commit_target_key])
+            if config.get(COMMIT_TARGET_KEY) is not None:
+                commit_target = str(config[COMMIT_TARGET_KEY])
+            layout = config.get(LAYOUT_VERSION_KEY, 0)
         except (json.JSONDecodeError, OSError):
             if "fullstack.json" not in missing:
                 missing.append("fullstack.json (corrupt)")
@@ -94,9 +100,25 @@ def check_workspace(root: Path) -> dict[str, str]:
     # silently ignore a team's trunk-based setting.
     if commit_target not in (*COMMIT_TARGETS, UNSET_COMMIT_TARGET):
         missing.append(
-            f"{commit_target_key}={commit_target!r} in fullstack.json "
+            f"{COMMIT_TARGET_KEY}={commit_target!r} in fullstack.json "
             "(must be 'branch' or 'trunk')"
         )
+
+    # MISSING is comma-joined, so these messages hold no comma.
+    if layout is not None and layout != LAYOUT_VERSION:
+        if isinstance(layout, int) and not isinstance(layout, bool) and (
+            layout > LAYOUT_VERSION
+        ):
+            missing.append(
+                f"{LAYOUT_VERSION_KEY} {layout} (newer than this skill knows: "
+                f"{LAYOUT_VERSION} — update the fullstack skills)"
+            )
+        else:
+            missing.append(
+                f"{LAYOUT_VERSION_KEY} {layout} (set up by an older "
+                f"fullstack-init — re-run fullstack-init to migrate to "
+                f"{LAYOUT_VERSION})"
+            )
 
     return {
         "WORKSPACE_VALID": "true" if not missing else "false",

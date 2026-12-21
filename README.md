@@ -318,7 +318,7 @@ Initialize or update a multi-repo fullstack workspace with unified AI context. C
 - **Try:** Initialize this fullstack workspace
 - **Deps:** `git` CLI
 
-*Workspace config.* `fullstack-init` keeps the workspace settings in `fullstack.json` at the workspace root. Re-running it adds any new key with its default and keeps your saved values, so an older workspace picks up new settings just by re-running init.
+*Workspace config.* `fullstack-init` keeps the workspace settings in `fullstack.json` at the workspace root. Re-running it adds any new key with its default and keeps your saved values, so an older workspace picks up new settings just by re-running init. When a release renames or retires something a workspace already holds (a file, a config key), init first runs the pending *layout migrations* and lists them in its report; until then the other fullstack skills stop and ask you to re-run init.
 
 | Key | Values (default first) | What it controls |
 |---|---|---|
@@ -328,6 +328,7 @@ Initialize or update a multi-repo fullstack workspace with unified AI context. C
 | `express_commit_target` | not set / `branch` / `trunk` | Where `fullstack-express` commits. `branch`: a feature branch and a PR. `trunk`: straight to each repo's default branch, with no PR (for trunk-based teams). Once set, express shows it and uses it without asking; until then it asks each time. `fullstack-apply` always uses a feature branch |
 | `expose_repo_skills` | `[]` / `["api/db-migrate"]` | Repo skills to mount as native workspace skills; choose them with `./fullstack.py skills` (see *Workspace skills* below) |
 | `secrets_id` | generated | Which secrets store belongs to this workspace (see *Workspace secrets* below); kept when the workspace moves |
+| `layout_version` | set by init | The last layout migration the workspace has had (see above); do not edit |
 
 *Workspace skills.* An agent opened at the workspace root only sees skills under the root's own `.agents/skills/` (and `.claude/skills/` for Claude Code). `fullstack-init` gives each kind of skill a home by who shares it:
 

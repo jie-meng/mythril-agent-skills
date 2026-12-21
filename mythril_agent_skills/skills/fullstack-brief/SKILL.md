@@ -68,8 +68,8 @@ The output file will be pasted into THIRD-PARTY web services. Therefore:
    source file to "see" the value. A false positive (e.g. a public test
    fixture) may be kept only after the user confirms it, by adding
    `secret-scan: allow` on that line.
-   In a fullstack workspace whose `fullstack.py` has a `secrets` command,
-   also run `python3 fullstack.py secrets scan <file>` from the workspace
+   In a fullstack workspace (`fullstack.py` at its root), also run
+   `python3 fullstack.py secrets scan <file>` from the workspace
    root: it matches the workspace's real stored credentials exactly, which
    a pattern scanner can miss. `STATUS=FAIL` there is fixed the same way.
    Files listed as `FILE=` by `python3 fullstack.py secrets list` are

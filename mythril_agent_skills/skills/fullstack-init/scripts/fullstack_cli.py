@@ -56,7 +56,6 @@ from workspace_core import (  # noqa: E402
     CONFIG_FILENAME,
     DEFAULT_DOCS_DIR,
     EXPOSE_REPO_SKILLS_KEY,
-    LEGACY_CONFIG_FILENAME,
     MOUNTED_MARK,
     MOUNTED_NAME_MARK,
     WORKSPACE_SKILLS_DIR,
@@ -475,7 +474,7 @@ def main(argv: list[str] | None = None, root: Path = HERE) -> int:
         parser.print_help()
         return 0
     name, rest = argv[0], argv[1:]
-    if not any((root / n).is_file() for n in (CONFIG_FILENAME, LEGACY_CONFIG_FILENAME)):
+    if not (root / CONFIG_FILENAME).is_file():
         print(
             f"Error: no {CONFIG_FILENAME} in {root} — run fullstack-init first.",
             file=sys.stderr,

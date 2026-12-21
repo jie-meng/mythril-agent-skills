@@ -38,6 +38,7 @@ it generates now.
 | `fullstack.json`, `<docs-dir>/` content, `scripts/`, real directories in `.agents/skills/` | Never overwritten; directories created if missing |
 | Secrets store (outside the workspace) and `secrets_id` in `fullstack.json` | Created once, never overwritten — see *Workspace Secrets* |
 | `.claude/settings.json` | Deny rules for the secrets store added when missing; every other key kept |
+| Anything an older release left in another shape (a renamed file or config key, a retired file) | Moved to the current layout first by the pending layout migrations — see *Layout Migrations* |
 
 Three-way outcomes, as the report prints them:
 
@@ -60,6 +61,10 @@ When `fullstack.json` **and** `AGENTS.md` both exist, just run the script
 — no flags needed (do not pass `--force` unless the user asks to discard
 their edits). Then read the report:
 
+0. **`Migrated from an older workspace layout`** — relay each line in
+   plain words. A line starting with `left` names something the migration
+   would not delete because the user put files there: tell them what to
+   move, never delete it for them.
 1. **`Needs a by-hand merge` / `Review once`** — for each listed unit, diff
    the file on disk against its template in `.agents/init-pending/`.
    Explain the template change in plain words, propose a merged text that
@@ -283,8 +288,7 @@ asks each time. So init never saves a value nobody chose: do not ask about
 it on a first run, and pass `--express-commit-target branch|trunk` only when
 the user says so ("we do trunk-based development", "主干开发", "express
 默认直接提交到 main"). After a first run, tell the user in one line that the
-setting exists and stops the question. A re-run keeps a saved value (one
-saved under the earlier name `branch_strategy` moves to the new key).
+setting exists and stops the question. A re-run keeps a saved value.
 `fullstack-apply` always uses a feature branch. A saved value other than
 `branch` or `trunk` stops the run with an error: show it to the user and fix
 the value with them.
@@ -384,6 +388,24 @@ If a tool's agents directory already exists as a regular directory
 - Debugger is invoked for `fix/` type work items (propose) and as
   escalation for non-obvious failures during apply
 
+## Layout Migrations
+
+`fullstack.json` records `layout_version`, the last layout migration the
+workspace has had. Every run applies the pending ones first, oldest first,
+before it reads the config or generates anything — renaming a config file
+or key, deleting a file this skill generated under an old name, rewriting
+a line it wrote into a file it never regenerates. The report lists them
+under *Migrated from an older workspace layout*; `--dry-run` lists what
+would run and changes nothing. A new workspace is stamped with the current
+version and runs none.
+
+The other fullstack skills read only the current layout:
+`check_workspace.py` marks a workspace with an older `layout_version`
+invalid and sends the user here, so re-running init is all an upgrade
+needs. A `layout_version` newer than this skill knows stops the run before
+anything is written: an older init would bring back what a newer one
+migrated away. The user updates the skills instead.
+
 ## Typical Workspace Layout
 
 ```
@@ -391,7 +413,7 @@ project-workspace/
 ├── AGENTS.md                     # Refreshed three-way on re-runs
 ├── README.md                     # Refreshed three-way (language saved)
 ├── fullstack.py                  # Workspace command-line tool (`skills`)
-├── fullstack.json                # docs_dir, github_repos, readme_lang, express_commit_target, expose_repo_skills, secrets_id
+├── fullstack.json                # docs_dir, github_repos, readme_lang, express_commit_target, expose_repo_skills, secrets_id, layout_version
 ├── .opencode/
 │   └── agents -> ../.agents/agents/   # OpenCode subagent symlink
 ├── .claude/

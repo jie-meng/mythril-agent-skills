@@ -147,7 +147,7 @@ this table — the section set and their order never change:
    `STATUS=PASS`. Findings print masked excerpts only — never print or
    copy the value itself. A confirmed false positive may stay only after
    the user agrees, marked with `secret-scan: allow` on that line.
-   When the workspace's `fullstack.py` has a `secrets` command, also run
+   Also run
    `python3 fullstack.py secrets scan <docs-dir>/issues/YYYY-MM-DD-<name>`
    from the workspace root — it matches the stored credentials exactly —
    and redact its findings the same way.

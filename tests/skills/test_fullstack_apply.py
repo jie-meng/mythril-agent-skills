@@ -27,8 +27,11 @@ class TestCheckWorkspace:
         self.func = check_workspace
 
     def _make_valid_workspace(self, tmp_path: Path, config: dict | None = None) -> None:
+        from check_workspace import LAYOUT_VERSION
+
         if config is None:
             config = {"docs_dir": "docs", "github_repos": True}
+        config = {"layout_version": LAYOUT_VERSION, **config}
         (tmp_path / "fullstack.json").write_text(json.dumps(config))
         (tmp_path / "AGENTS.md").write_text("# AGENTS")
         (tmp_path / ".agents").mkdir()
@@ -74,32 +77,30 @@ class TestCheckWorkspace:
         assert result["WORKSPACE_VALID"] == "false"
         assert "express_commit_target" in result["MISSING"]
 
-    def test_legacy_branch_strategy_key_is_read(self, tmp_path: Path):
-        self._make_valid_workspace(
-            tmp_path, {"docs_dir": "docs", "branch_strategy": "trunk"}
-        )
+    def test_older_layout_sends_the_user_to_init(self, tmp_path: Path):
+        """Skills read only the current layout: init migrates an older one."""
+        self._make_valid_workspace(tmp_path)
+        config = json.loads((tmp_path / "fullstack.json").read_text())
+        del config["layout_version"]
+        (tmp_path / "fullstack.json").write_text(json.dumps(config))
         result = self.func(tmp_path)
-        assert result["WORKSPACE_VALID"] == "true"
-        assert result["EXPRESS_COMMIT_TARGET"] == "trunk"
+        assert result["WORKSPACE_VALID"] == "false"
+        assert "re-run fullstack-init" in result["MISSING"]
 
-    def test_legacy_key_typo_names_the_legacy_key(self, tmp_path: Path):
+    def test_newer_layout_asks_for_a_skill_update(self, tmp_path: Path):
+        from check_workspace import LAYOUT_VERSION
+
         self._make_valid_workspace(
-            tmp_path, {"docs_dir": "docs", "branch_strategy": "trunck"}
+            tmp_path, {"docs_dir": "docs", "layout_version": LAYOUT_VERSION + 1}
         )
         result = self.func(tmp_path)
         assert result["WORKSPACE_VALID"] == "false"
-        assert "branch_strategy" in result["MISSING"]
+        assert "update the fullstack skills" in result["MISSING"]
 
-    def test_new_key_wins_over_legacy(self, tmp_path: Path):
-        self._make_valid_workspace(
-            tmp_path,
-            {
-                "docs_dir": "docs",
-                "express_commit_target": "branch",
-                "branch_strategy": "trunk",
-            },
-        )
-        assert self.func(tmp_path)["EXPRESS_COMMIT_TARGET"] == "branch"
+    def test_layout_messages_hold_no_comma(self, tmp_path: Path):
+        """MISSING is comma-joined; a comma would split one item in two."""
+        self._make_valid_workspace(tmp_path, {"docs_dir": "docs", "layout_version": 1})
+        assert "," not in self.func(tmp_path)["MISSING"]
 
     def test_missing_fullstack_json(self, tmp_path: Path):
         (tmp_path / "AGENTS.md").write_text("# AGENTS")
@@ -1295,8 +1296,13 @@ class TestMermaidValidateMain:
 
 def _make_workspace(tmp_path: Path, docs_dir: str = "docs") -> Path:
     """Create a minimal valid workspace and return its docs directory."""
+    from check_workspace import LAYOUT_VERSION
+
     (tmp_path / "fullstack.json").write_text(
-        json.dumps({"docs_dir": docs_dir, "github_repos": True})
+        json.dumps(
+            {"docs_dir": docs_dir, "github_repos": True,
+             "layout_version": LAYOUT_VERSION}
+        )
     )
     (tmp_path / "AGENTS.md").write_text("# AGENTS")
     (tmp_path / ".agents").mkdir()
