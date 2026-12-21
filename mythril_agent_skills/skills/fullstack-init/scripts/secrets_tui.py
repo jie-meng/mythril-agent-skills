@@ -93,11 +93,12 @@ def delete_store(store_root: Path, store_id: str) -> list[str]:
     return purge_store(store_root, store_id)
 
 
-def sorted_keys(values: dict[str, str]) -> list[str]:
-    """Order a group's keys alphabetically, case-insensitively.
+def sorted_keys(values: dict[str, object]) -> list[str]:
+    """Order a mapping's names alphabetically, case-insensitively.
 
-    The file keeps keys in the order they were added; the screen sorts them
-    so a key is easy to find however long the group grows.
+    Used for a group's keys and for a store's groups: the file keeps them in
+    the order they were added; the screen sorts them so one is easy to find
+    however long the list grows.
     """
     return sorted(values, key=lambda k: (k.lower(), k))
 
@@ -326,6 +327,7 @@ def _keys_screen(stdscr, binding: Binding, group: str) -> None:
 
 def _groups_screen(stdscr, binding: Binding, where: str) -> None:
     cursor, status = 0, ""
+    focus: str | None = None  # a group just added or renamed: put the cursor on it
     hint = ("↑/↓ move · Enter open · a add · r rename · d delete · E edit file · "
             "b back · q quit")
     while True:
@@ -333,7 +335,9 @@ def _groups_screen(stdscr, binding: Binding, where: str) -> None:
             groups = parse_store(read_store_text(binding))
         except SecretsError as exc:
             groups, status = {}, f"{exc} — press E to fix it"
-        names = list(groups)
+        names = sorted_keys(groups)
+        if focus in names:
+            cursor, focus = names.index(focus), None
         rows = []
         for name in names:
             empty = sum(1 for v in groups[name].values() if not v)
@@ -355,12 +359,14 @@ def _groups_screen(stdscr, binding: Binding, where: str) -> None:
                 status = _change(binding, lambda t: add_group(t, name)) or (
                     f"Added [{name}]."
                 )
+                focus = name
         elif key == ord("r") and selected:
             name = prompt(stdscr, f"Rename [{selected}] to:")
             if name:
                 status = _change(
                     binding, lambda t: rename_group(t, selected, name)
                 ) or f"Renamed to [{name}]."
+                focus = name
         elif key == ord("d") and selected:
             count = len(groups[selected])
             if confirm(stdscr, f"Delete [{selected}] and its {count} keys?"):
