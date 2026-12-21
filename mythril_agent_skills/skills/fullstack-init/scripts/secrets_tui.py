@@ -65,6 +65,8 @@ class StoreRow:
     last_used: str
     # Some live workspace uses this store; an unclaimed one can be attached.
     claimed: bool = True
+    # Keys still to fill in, across its groups: the row is shown in yellow.
+    empty: int = 0
 
 
 def store_rows(store_root: Path, current: Binding) -> list[StoreRow]:
@@ -81,10 +83,20 @@ def store_rows(store_root: Path, current: Binding) -> list[StoreRow]:
         rows.append(
             StoreRow(
                 info.store_id, path, Path(path).is_dir(), mine, summary,
-                info.last_used, mine or bool(info.owner),
+                info.last_used, mine or bool(info.owner), info.empty,
             )
         )
     rows.sort(key=lambda r: (not r.current, not r.exists, r.path))
+    return rows
+
+
+def group_rows(groups: dict[str, dict[str, str]]) -> list[tuple[str, str, bool]]:
+    """(name, row text, has empty keys) per group, in display order."""
+    rows = []
+    for name in sorted_keys(groups):
+        empty = sum(1 for v in groups[name].values() if not v)
+        text = f"  [{name}]  {len(groups[name])} keys, {empty} empty"
+        rows.append((name, text, empty > 0))
     return rows
 
 
@@ -158,7 +170,7 @@ def _input_attr() -> int:
     """Return the attribute of a typing prompt: bold yellow where colors work.
 
     Choosing an option keeps the plain bold line, so a yellow status line
-    always means "type something now" (yellow list rows are empty keys).
+    always means "type something now" (yellow list rows hold empty keys).
     """
     if _input_attr_value is None:
         _init_colors()
@@ -335,16 +347,16 @@ def _groups_screen(stdscr, binding: Binding, where: str) -> None:
             groups = parse_store(read_store_text(binding))
         except SecretsError as exc:
             groups, status = {}, f"{exc} — press E to fix it"
-        names = sorted_keys(groups)
+        listed = group_rows(groups)
+        names = [name for name, _, _ in listed]
         if focus in names:
             cursor, focus = names.index(focus), None
-        rows = []
-        for name in names:
-            empty = sum(1 for v in groups[name].values() if not v)
-            rows.append(f"  [{name}]  {len(groups[name])} keys, {empty} empty")
-        if not rows:
-            rows = ["  (no groups — press a to add one)"]
-        draw(stdscr, f"Secrets of {where}", hint, rows, cursor, status)
+        rows = [text for _, text, _ in listed] or [
+            "  (no groups — press a to add one)"
+        ]
+        # A group with empty keys: the same plain yellow as those keys.
+        attrs = [_empty_attr_value if empty else 0 for _, _, empty in listed]
+        draw(stdscr, f"Secrets of {where}", hint, rows, cursor, status, attrs)
         key, status = read_key(stdscr), ""
         selected = names[cursor] if names else None
         if key == QUIT_KEY:
@@ -402,7 +414,11 @@ def _stores_screen(stdscr, binding: Binding) -> None:
             lines.append(f"  {row.path}  — {row.summary} ({mark})")
         if not lines:
             return
-        draw(stdscr, "Secrets stores (one per workspace)", hint, lines, cursor, status)
+        attrs = [_empty_attr_value if row.empty else 0 for row in rows]
+        draw(
+            stdscr, "Secrets stores (one per workspace)", hint, lines, cursor,
+            status, attrs,
+        )
         key, status = read_key(stdscr), ""
         row = rows[cursor]
         if key == QUIT_KEY:

@@ -3439,6 +3439,14 @@ class TestSecretsTui:
         groups = {"wechat": {}, "trello": {"A": ""}, "Personal": {}}
         assert self.tui.sorted_keys(groups) == ["Personal", "trello", "wechat"]
 
+    def test_group_rows_flag_groups_with_empty_keys(self):
+        groups = {"wechat": {"A": "x"}, "trello": {"K": "", "T": ""}, "p": {}}
+        assert self.tui.group_rows(groups) == [
+            ("p", "  [p]  0 keys, 0 empty", False),
+            ("trello", "  [trello]  2 keys, 2 empty", True),
+            ("wechat", "  [wechat]  1 keys, 0 empty", False),
+        ]
+
     def test_rows_current_first_then_gone(self, tmp_path: Path):
         import secret_store
         current = _secrets_workspace(tmp_path, STORE_TEXT)
@@ -3448,6 +3456,7 @@ class TestSecretsTui:
         assert [r.current for r in rows] == [True, False]
         assert [r.claimed for r in rows] == [True, False]
         assert rows[0].summary == "4 groups, 7 keys, 2 empty"
+        assert rows[0].empty == 2
         assert not rows[1].exists
 
         self.tui.delete_store(current.store_root, gone_id)
