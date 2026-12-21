@@ -98,6 +98,23 @@ their edits). Then read the report:
    choice to keep or remove — never delete it for them. A
    misconfigured `expose_repo_skills` entry names a repo or skill that no
    longer exists: offer to fix the entry.
+6. **Close with what changed on disk.** Build the summary from the
+   report's sections, not from what a re-run usually does:
+   - **Changed** — every `Migrated`, `Created` and `Refreshed` line, in
+     plain words: which file and what moved in it. The `fullstack.json`
+     line under `Refreshed` names each changed setting as `old -> new`;
+     pass those on.
+   - **Layout version** — always one line: `layout_version: 1 -> 3,
+     migrated` means the workspace was moved to a new layout by the
+     migrations listed under `Migrated`; under `Unchanged` it is current
+     and no migration ran.
+   - **Kept / unchanged** — what kept the user's edits, and anything under
+     `Unchanged` (for `fullstack.json`: no setting changed, with the
+     current values).
+   Never call a unit updated unless the report lists it under `Created`,
+   `Refreshed` or `Migrated`. `fullstack.json` holds settings, not template
+   text: say a setting changed, not that it was "updated from the
+   template".
 
 ## Workspace Skills
 

@@ -1058,6 +1058,61 @@ class TestFormatReport:
         assert self.func(report) == ""
 
 
+class TestDescribeConfigChange:
+    """Tests for workspace_init.describe_config_change."""
+
+    @pytest.fixture(autouse=True)
+    def _import(self):
+        from workspace_init import describe_config_change
+        self.func = describe_config_change
+
+    @staticmethod
+    def _config(**values) -> dict:
+        config = {
+            "docs_dir": "docs",
+            "github_repos": True,
+            "readme_lang": "en",
+            "express_commit_target": "main",
+            "secrets_id": "abc123",
+            "layout_version": 3,
+        }
+        config.update(values)
+        return config
+
+    def test_unchanged_reports_settings_and_current_layout(self):
+        config = self._config()
+        key, line = self.func(dict(config), config, 3)
+        assert key == "skipped"
+        assert "no setting changed" in line
+        assert "github_repos: true" in line
+        assert "layout_version: 3, current" in line
+
+    def test_layout_step_from_before_the_migrations(self):
+        config = self._config()
+        key, line = self.func(dict(config), config, 1)
+        assert key == "updated"
+        assert "layout_version: 1 -> 3, migrated" in line
+
+    def test_changed_setting_shows_old_and_new(self):
+        before = self._config(github_repos=False)
+        key, line = self.func(before, self._config(), 3)
+        assert key == "updated"
+        assert "github_repos: false -> true" in line
+        assert "layout_version" not in line
+
+    def test_secrets_id_value_never_printed(self):
+        before = self._config()
+        del before["secrets_id"]
+        _, line = self.func(before, self._config(), 3)
+        assert "secrets_id: added (set)" in line
+        assert "abc123" not in line
+
+    def test_no_config_before_is_created(self):
+        key, line = self.func(None, self._config(), 0)
+        assert key == "created"
+        assert "layout_version: 3" in line
+
+
 # ---------------------------------------------------------------------------
 # detect_language
 # ---------------------------------------------------------------------------
@@ -3679,6 +3734,19 @@ class TestWorkspaceMigrations:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         assert module.LAYOUT_VERSION == self.m.LAYOUT_VERSION
+
+    def test_rerun_reports_config_unchanged_with_layout(self):
+        self.init(self.root)
+        report = self.init(self.root)
+        assert not any("fullstack.json" in line for line in report["updated"])
+        (line,) = [x for x in report["skipped"] if "fullstack.json" in x]
+        assert f"layout_version: {self.m.LAYOUT_VERSION}, current" in line
+
+    def test_migrated_workspace_reports_layout_step(self):
+        self._config(layout_version=1)
+        report = self.init(self.root)
+        (line,) = [x for x in report["updated"] if "fullstack.json" in x]
+        assert f"layout_version: 1 -> {self.m.LAYOUT_VERSION}" in line
 
     def test_new_workspace_is_stamped_without_migrating(self):
         report = self.init(self.root)

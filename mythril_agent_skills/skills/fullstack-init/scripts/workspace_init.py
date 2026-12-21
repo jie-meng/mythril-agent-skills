@@ -78,6 +78,7 @@ from workspace_migrations import (  # noqa: E402
     MIGRATED,
     check_not_newer,
     pending as pending_migrations,
+    stored_version,
     run_migrations,
 )
 
@@ -2247,6 +2248,74 @@ def _record_merge(
             )
 
 
+CONFIG_SUMMARY_KEYS = ("docs_dir", "github_repos", "readme_lang", COMMIT_TARGET_KEY)
+
+
+def _config_value(key: str, value: object) -> str:
+    """Render one fullstack.json value for the report.
+
+    `secrets_id` only says whether it is set: the id names the secrets store.
+    """
+    if value is None:
+        return "not set"
+    if key == SECRETS_ID_KEY:
+        return "set"
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, list):
+        return "[" + ", ".join(str(item) for item in value) + "]"
+    return str(value)
+
+
+def describe_config_change(
+    before: dict[str, object] | None,
+    after: dict[str, object],
+    layout_before: int,
+) -> tuple[str, str]:
+    """Return the report key and line for fullstack.json.
+
+    `before` is the config as the layout migrations left it (None when there
+    was no fullstack.json); `layout_before` is its `layout_version` before
+    the migrations ran, so a migrated workspace shows the whole step
+    (`layout_version: 1 -> 3`). A config nothing changed in is reported
+    under `skipped` with its current settings, so every run states the
+    layout version.
+    """
+    layout_now = after.get(LAYOUT_VERSION_KEY)
+    if before is None:
+        settings = ", ".join(
+            f"{key}: {_config_value(key, after.get(key))}"
+            for key in (*CONFIG_SUMMARY_KEYS, LAYOUT_VERSION_KEY)
+        )
+        return "created", f"{CONFIG_FILENAME} ({settings})"
+    changes = []
+    if layout_before != layout_now:
+        changes.append(
+            f"{LAYOUT_VERSION_KEY}: {layout_before} -> {layout_now}, migrated"
+        )
+    for key in sorted(set(before) | set(after)):
+        if key == LAYOUT_VERSION_KEY or before.get(key) == after.get(key):
+            continue
+        if key not in before:
+            changes.append(f"{key}: added ({_config_value(key, after[key])})")
+        elif key not in after:
+            changes.append(f"{key}: removed")
+        else:
+            changes.append(
+                f"{key}: {_config_value(key, before[key])} -> "
+                f"{_config_value(key, after[key])}"
+            )
+    if changes:
+        return "updated", f"{CONFIG_FILENAME} ({'; '.join(changes)})"
+    settings = ", ".join(
+        f"{key}: {_config_value(key, after.get(key))}" for key in CONFIG_SUMMARY_KEYS
+    )
+    return "skipped", (
+        f"{CONFIG_FILENAME} (no setting changed; {settings}; "
+        f"{LAYOUT_VERSION_KEY}: {layout_now}, current)"
+    )
+
+
 def bootstrap_workspace(
     root: Path,
     docs_dir: str | None = None,
@@ -2277,6 +2346,7 @@ def bootstrap_workspace(
     }
 
     # --- Bring an older workspace to the current layout first ---
+    layout_before = stored_version(load_config(root))
     if dry_run:
         config = load_config(root)
         check_not_newer(config)
@@ -2324,6 +2394,10 @@ def bootstrap_workspace(
     # --- Save config ---
     readme_lang = resolve_readme_lang(root, lang)
     config = load_config(root)
+    # As the migrations left it: a renamed legacy config counts as existing.
+    settings_before = (
+        dict(config) if (root / CONFIG_FILENAME).is_file() else None
+    )
     config["docs_dir"] = resolved_docs_dir
     config["github_repos"] = resolved_github
     config["readme_lang"] = readme_lang
@@ -2345,11 +2419,8 @@ def bootstrap_workspace(
             f"secrets store reconnected ({CONFIG_FILENAME} had no secrets_id; "
             "the store last used here was found)"
         )
-    report["updated"].append(
-        f"{CONFIG_FILENAME} (docs_dir: {resolved_docs_dir}, "
-        f"github_repos: {resolved_github}, readme_lang: {readme_lang}, "
-        f"{COMMIT_TARGET_KEY}: {resolved_target or 'not set'})"
-    )
+    key, line = describe_config_change(settings_before, config, layout_before)
+    report[key].append(line)
     previous = None if force else load_baseline(root)
     baseline: dict[str, str] = {}
 
