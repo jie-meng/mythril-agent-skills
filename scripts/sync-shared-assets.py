@@ -325,10 +325,12 @@ def specs() -> list[SyncSpec]:
     # --- shared/workspace/check_workspace.py → <skill>/scripts/check_workspace.py
     # Workspace-validation gate: every skill that refuses to run outside an
     # initialized fullstack workspace bundles its own copy, because skills
-    # install individually and must stay self-contained.
+    # install individually and must stay self-contained. fullstack-brief also
+    # runs on plain repos, so its detect_scope.py only warns about the layout.
     workspace_consumers = (
         "fullstack-apply",
         "fullstack-archive",
+        "fullstack-brief",
         "fullstack-express",
         "fullstack-explore",
         "fullstack-issue-archive",

@@ -120,11 +120,15 @@ Output keys:
 | `DOCS_DIR=<name>` | Docs repo dir name (workspace mode, from `fullstack.json`) |
 | `GITHUB_REPOS=true\|false` | Workspace flag (informational here) |
 | `IS_GIT=true\|false` | Whether ROOT itself is a git repo |
+| `LAYOUT_WARNING=<text>` | Workspace layout is older or newer than this skill knows; empty when it matches |
 
 Decision logic:
 
 - `SCOPE=workspace` → workspace mode. If `DOCS_DIR` is empty (corrupt
   config), ask the user for the docs directory name before Step 3.
+  If `LAYOUT_WARNING` is not empty, tell the user in one line what it says
+  and which fix it names, then continue — never stop for it, and keep it
+  out of the brief.
 - `SCOPE=repo` → single-repo mode.
 - `SCOPE=none` → if the user explicitly requested this scope, proceed in
   explicit-directory mode (see "User override wins"). Otherwise STOP and tell

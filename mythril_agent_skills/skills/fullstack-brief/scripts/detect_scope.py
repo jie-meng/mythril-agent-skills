@@ -20,6 +20,9 @@ Output (machine-readable key=value lines):
     DOCS_DIR=<name or empty>       (workspace mode, from fullstack.json)
     GITHUB_REPOS=true|false        (workspace mode, from fullstack.json)
     IS_GIT=true|false              (whether ROOT itself is a git repo)
+    LAYOUT_WARNING=<text or empty> (workspace mode: `layout_version` differs
+                                    from the one this skill knows; a warning
+                                    only, since a brief is a read-only export)
 
 Exit codes:
     0 — scope detected (workspace or repo)
@@ -32,6 +35,9 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_workspace import LAYOUT_VERSION_KEY, layout_problem  # noqa: E402
 
 WORKSPACE_MARKERS = ("fullstack.json", "AGENTS.md", ".agents")
 
@@ -66,6 +72,18 @@ def read_workspace_config(root: Path) -> tuple[str, str]:
     return docs_dir, github_repos
 
 
+def read_layout_warning(root: Path) -> str:
+    """Return how the workspace's layout version is off, or "".
+
+    An unreadable config has no version to compare, so it gives "".
+    """
+    try:
+        config = json.loads((root / "fullstack.json").read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return ""
+    return layout_problem(config.get(LAYOUT_VERSION_KEY, 0))
+
+
 def detect_scope(root: Path) -> dict[str, str]:
     """Run all scope checks and return a result dict."""
     result: dict[str, str] = {
@@ -74,6 +92,7 @@ def detect_scope(root: Path) -> dict[str, str]:
         "DOCS_DIR": "",
         "GITHUB_REPOS": "false",
         "IS_GIT": "true" if (root / ".git").exists() else "false",
+        "LAYOUT_WARNING": "",
     }
     if _missing_markers(root):
         if result["IS_GIT"] == "true":
@@ -84,6 +103,7 @@ def detect_scope(root: Path) -> dict[str, str]:
     docs_dir, github_repos = read_workspace_config(root)
     result["DOCS_DIR"] = docs_dir
     result["GITHUB_REPOS"] = github_repos
+    result["LAYOUT_WARNING"] = read_layout_warning(root)
     return result
 
 

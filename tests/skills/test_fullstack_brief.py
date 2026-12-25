@@ -43,6 +43,32 @@ class TestDetectScope:
         assert result["DOCS_DIR"] == ""
         assert result["GITHUB_REPOS"] == "false"
 
+    def test_current_layout_has_no_warning(self, tmp_path):
+        from check_workspace import LAYOUT_VERSION
+
+        self._make_workspace(tmp_path)
+        (tmp_path / "fullstack.json").write_text(
+            json.dumps({"docs_dir": "docs", "layout_version": LAYOUT_VERSION})
+        )
+        assert self.func(tmp_path)["LAYOUT_WARNING"] == ""
+
+    def test_older_layout_warns_but_stays_a_workspace(self, tmp_path):
+        self._make_workspace(tmp_path)
+        result = self.func(tmp_path)
+        assert result["SCOPE"] == "workspace"
+        assert "re-run fullstack-init" in result["LAYOUT_WARNING"]
+
+    def test_newer_layout_warns_to_update_the_skills(self, tmp_path):
+        from check_workspace import LAYOUT_VERSION
+
+        self._make_workspace(tmp_path)
+        (tmp_path / "fullstack.json").write_text(
+            json.dumps({"docs_dir": "docs", "layout_version": LAYOUT_VERSION + 1})
+        )
+        result = self.func(tmp_path)
+        assert result["SCOPE"] == "workspace"
+        assert "update the fullstack skills" in result["LAYOUT_WARNING"]
+
     def test_agents_marker_must_be_directory(self, tmp_path):
         (tmp_path / "AGENTS.md").write_text("# workspace")
         (tmp_path / "fullstack.json").write_text("{}")

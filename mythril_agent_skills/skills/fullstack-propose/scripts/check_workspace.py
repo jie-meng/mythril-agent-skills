@@ -55,6 +55,28 @@ COMMIT_TARGETS = ("branch", "trunk")
 UNSET_COMMIT_TARGET = "unset"
 
 
+def layout_problem(layout: object) -> str:
+    """Say how a `layout_version` value differs from the current one.
+
+    Returns "" when they match. The text holds no comma: MISSING is
+    comma-joined.
+    """
+    if layout == LAYOUT_VERSION:
+        return ""
+    if isinstance(layout, int) and not isinstance(layout, bool) and (
+        layout > LAYOUT_VERSION
+    ):
+        return (
+            f"{LAYOUT_VERSION_KEY} {layout} (newer than this skill knows: "
+            f"{LAYOUT_VERSION} — update the fullstack skills)"
+        )
+    return (
+        f"{LAYOUT_VERSION_KEY} {layout} (set up by an older "
+        f"fullstack-init — re-run fullstack-init to migrate to "
+        f"{LAYOUT_VERSION})"
+    )
+
+
 def check_workspace(root: Path) -> dict[str, str]:
     """Run all workspace gate checks and return a result dict."""
     missing: list[str] = []
@@ -113,21 +135,10 @@ def check_workspace(root: Path) -> dict[str, str]:
             "(must be 'branch' or 'trunk')"
         )
 
-    # MISSING is comma-joined, so these messages hold no comma.
-    if layout is not None and layout != LAYOUT_VERSION:
-        if isinstance(layout, int) and not isinstance(layout, bool) and (
-            layout > LAYOUT_VERSION
-        ):
-            missing.append(
-                f"{LAYOUT_VERSION_KEY} {layout} (newer than this skill knows: "
-                f"{LAYOUT_VERSION} — update the fullstack skills)"
-            )
-        else:
-            missing.append(
-                f"{LAYOUT_VERSION_KEY} {layout} (set up by an older "
-                f"fullstack-init — re-run fullstack-init to migrate to "
-                f"{LAYOUT_VERSION})"
-            )
+    if layout is not None:
+        problem = layout_problem(layout)
+        if problem:
+            missing.append(problem)
 
     return {
         "WORKSPACE_VALID": "true" if not missing else "false",

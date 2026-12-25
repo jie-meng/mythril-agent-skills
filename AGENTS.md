@@ -336,7 +336,7 @@ NEVER hand-edit a bundled copy — the next sync overwrites it, and `tests/test_
 | `plan_lint.py` | `shared/plan/plan_lint.py` | `fullstack-propose`, `fullstack-apply`, `fullstack-express` |
 | `record_lint.py` | `shared/express/record_lint.py` | `fullstack-express`, `fullstack-archive` |
 | `repo_skills.py` | `shared/workspace/repo_skills.py` | `fullstack-init`, `fullstack-explore`, `fullstack-apply`, `fullstack-express` |
-| `check_workspace.py` | `shared/workspace/check_workspace.py` | `fullstack-apply`, `fullstack-archive`, `fullstack-explore`, `fullstack-express`, `fullstack-issue-archive`, `fullstack-issue-create`, `fullstack-propose` |
+| `check_workspace.py` | `shared/workspace/check_workspace.py` | `fullstack-apply`, `fullstack-archive`, `fullstack-brief`, `fullstack-explore`, `fullstack-express`, `fullstack-issue-archive`, `fullstack-issue-create`, `fullstack-propose` |
 | `template-<part>.{en,zh}.md` | `shared/plan/document-templates.md` (bilingual, split into parts) | `fullstack-apply`, `fullstack-propose` |
 | `review-formats.{en,zh}.md` | `shared/plan/review-formats.md` (bilingual) | `fullstack-apply`, `fullstack-propose` |
 
@@ -358,7 +358,8 @@ A fullstack workspace keeps what `fullstack-init` wrote into it across skill
 upgrades. `fullstack.json` → `layout_version` records the last **layout
 migration** it has had; init runs the pending ones before anything else, and
 `check_workspace.py` marks a workspace whose version is behind as invalid, so
-every other fullstack skill reads only the current layout. Code for older
+every other fullstack skill reads only the current layout (`fullstack-brief`,
+a read-only export, warns and continues). Code for older
 layouts lives in migrations and nowhere else.
 
 **The test:** after the user upgrades the skills and re-runs `fullstack-init`,
