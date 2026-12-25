@@ -57,9 +57,12 @@ python3 SKILL_PATH/scripts/check_workspace.py
 this `SKILL.md`), wherever the host installed it.
 
 - `WORKSPACE_VALID=true` → proceed to Step 1
-- `WORKSPACE_VALID=false` → STOP and tell the user the workspace is not
-  a valid fullstack workspace (list `MISSING=` items); `cd` to the
-  workspace root or run `fullstack-init` first.
+- `WORKSPACE_VALID=false` → STOP and relay each `MISSING=` item with
+  the fix it names. A `layout_version` item means the workspace was found but
+  does not match this skill: older → re-run `fullstack-init` to migrate it;
+  newer → update the fullstack skills. Only when `fullstack.json`, `AGENTS.md`
+  or `.agents` is missing: `cd` to the workspace root and restart the agent,
+  or run `fullstack-init` for a new workspace.
 
 Record `DOCS_DIR` from the output — every issue path below is relative
 to it.

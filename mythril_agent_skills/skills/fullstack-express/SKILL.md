@@ -83,9 +83,14 @@ not change; a part that turns out to need a change becomes its own item.
 python3 SKILL_PATH/scripts/check_workspace.py
 ```
 
-`WORKSPACE_VALID=false` → STOP: list the `MISSING=` markers; the user goes
-to the workspace root or runs `fullstack-init` first. Otherwise output
-EXACTLY this line (always English) and continue:
+`WORKSPACE_VALID=false` → STOP and relay each `MISSING=` item with
+the fix it names. A `layout_version` item means the workspace was found but
+does not match this skill: older → re-run `fullstack-init` to migrate it;
+newer → update the fullstack skills. Only when `fullstack.json`, `AGENTS.md`
+or `.agents` is missing: `cd` to the workspace root and restart the agent,
+or run `fullstack-init` for a new workspace.
+
+Otherwise output EXACTLY this line (always English) and continue:
 
 ```
 Workspace: VALID | docs_dir=<DOCS_DIR> | github_repos=<true|false> | express_commit_target=<branch|trunk|unset>

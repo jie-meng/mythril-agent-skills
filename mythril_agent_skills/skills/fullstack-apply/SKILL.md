@@ -90,9 +90,12 @@ It prints `WORKSPACE_VALID`, `MISSING`, `DOCS_DIR`, `GITHUB_REPOS`. Never
 substitute a manual file check — later steps need `docs_dir` and
 `github_repos` from it.
 
-- `WORKSPACE_VALID=false` → STOP: tell the user the workspace was not
-  detected, list the `MISSING=` markers, and ask them to `cd` to the
-  workspace root and restart the agent, or run `fullstack-init` first.
+- `WORKSPACE_VALID=false` → STOP and relay each `MISSING=` item with
+  the fix it names. A `layout_version` item means the workspace was found but
+  does not match this skill: older → re-run `fullstack-init` to migrate it;
+  newer → update the fullstack skills. Only when `fullstack.json`, `AGENTS.md`
+  or `.agents` is missing: `cd` to the workspace root and restart the agent,
+  or run `fullstack-init` for a new workspace.
 - `WORKSPACE_VALID=true` → output EXACTLY this line (always English), then
   continue:
 
