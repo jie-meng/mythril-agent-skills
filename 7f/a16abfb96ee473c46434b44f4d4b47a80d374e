@@ -1,0 +1,31 @@
+mythril_agent_skills/skills/fullstack-archive/SKILL.md
+  s_500ee62670e575::t_aedfe7a5304f05 68-73
+mythril_agent_skills/skills/fullstack-issue-archive/SKILL.md
+  s_500ee62670e575::t_aedfe7a5304f05 45-50
+mythril_agent_skills/skills/fullstack-explore/SKILL.md
+  s_500ee62670e575::t_aedfe7a5304f05 54-60
+mythril_agent_skills/skills/fullstack-express/SKILL.md
+  s_500ee62670e575::t_aedfe7a5304f05 86-93
+mythril_agent_skills/skills/fullstack-propose/SKILL.md
+  s_500ee62670e575::t_aedfe7a5304f05 125-130
+mythril_agent_skills/skills/fullstack-apply/SKILL.md
+  s_500ee62670e575::t_aedfe7a5304f05 93-98
+mythril_agent_skills/skills/fullstack-issue-create/SKILL.md
+  s_500ee62670e575::t_aedfe7a5304f05 60-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7fa16abfb96ee473c46434b44f4d4b47a80d374e",
+  "prompts": {},
+  "sessions": {
+    "s_500ee62670e575": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "00f8cc48-c3c8-4948-a36e-b1aa4c0f5711",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
