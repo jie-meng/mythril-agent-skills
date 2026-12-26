@@ -1,0 +1,29 @@
+mythril_agent_skills/skills/browser-operator/SKILL.md
+  s_43192b0fbfc69b::t_5ccdf303ccad55 7-10,49-63,72,92,106-108,112,126,131-132,227
+mythril_agent_skills/skills/browser-operator/references/testing.md
+  s_43192b0fbfc69b::t_74e85f9d6a4cb9 24-26
+mythril_agent_skills/skills/browser-operator/scripts/browser.mjs
+  s_43192b0fbfc69b::t_71aafdb738c04b 7,37,82-83,286-288
+mythril_agent_skills/skills/browser-operator/scripts/daemon.mjs
+  s_43192b0fbfc69b::t_376fc4335f2a49 160,162,238
+mythril_agent_skills/skills/browser-operator/scripts/lib.mjs
+  s_43192b0fbfc69b::t_6b5ce32efe92b5 26,263-276,360-361
+mythril_agent_skills/skills/browser-operator/scripts/lib.test.mjs
+  s_43192b0fbfc69b::t_264e52d35c058e 43,166-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "117c6e67ce84307caca525673d24b819e516c533",
+  "prompts": {},
+  "sessions": {
+    "s_43192b0fbfc69b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c309f07-f5ec-4e86-a0fc-918ca147ad2c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
