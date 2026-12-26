@@ -54,7 +54,8 @@ file counts and recent commits only, so say why, and let the user's knowledge of
 the repo win. Never add or remove a graph on a recommendation alone.
 
 The `[environment]` verdict covers the CLI and the AI tools; they are shared
-by every repo.
+by every repo. Pi uses the shared `~/.agents/skills/graphify`; if the report
+names a leftover copy under `~/.pi`, offer to delete it after the apply.
 
 ## 2. Ask, then apply
 

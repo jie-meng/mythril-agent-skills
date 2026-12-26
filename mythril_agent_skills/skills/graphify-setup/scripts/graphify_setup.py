@@ -117,8 +117,12 @@ TOOLS = (
     Tool("cline", ".cline", "agents"),
     Tool("openclaw", ".openclaw", "claw"),
     Tool("hermes", ".hermes", "hermes"),
-    Tool("pi", ".pi", "pi", "agent/skills"),
 )
+
+# Pi reads ~/.agents/skills too and warns about a skill found in both places,
+# so it uses the shared copy and never gets one of its own.
+PI_CONFIG_DIR = ".pi"
+PI_SKILL = ".pi/agent/skills/graphify"
 
 
 @dataclass
@@ -320,6 +324,7 @@ def assess_environment(
     if others:
         report.add("tools", "detected but not registered: "
                    f"{', '.join(t.name for t in others)} (add with --tools)")
+    report_pi_copy(report, home)
     report.judge()
     return cli
 
@@ -381,13 +386,25 @@ def select_tools(home: Path, wanted: list[str]) -> tuple[list[Tool], list[Tool]]
     """(tools to register, detected tools left alone).
 
     Refreshes what the user already registered. Only when nothing is
-    registered does it pick every detected tool.
+    registered does it pick every detected tool. Pi counts as `agents`.
     """
-    detected = [t for t in TOOLS if (home / t.config_dir).is_dir()]
-    registered = [t for t in detected if skill_dir(t, home).is_dir()]
+    detected = [t for t in TOOLS if (home / t.config_dir).is_dir()
+                or t.name == "agents" and (home / PI_CONFIG_DIR).is_dir()]
+    registered = [t for t in detected if skill_dir(t, home).is_dir()
+                  or t.name == "agents" and (home / PI_SKILL).is_dir()]
     chosen = registered or detected
     chosen += [t for t in detected if t.name in wanted and t not in chosen]
     return chosen, [t for t in detected if t not in chosen]
+
+
+def report_pi_copy(report: Report, home: Path) -> None:
+    """Name a graphify skill in Pi's own directory, which hides the shared one."""
+    own = home / PI_SKILL
+    shared = home / ".agents/skills/graphify"
+    if own.is_dir() and own.resolve() != shared.resolve():
+        report.add("tools", f"~/{PI_SKILL} is no longer updated and hides "
+                   "~/.agents/skills/graphify from Pi; delete it once the "
+                   "shared one is there")
 
 
 def read_skill_version(path: Path) -> str | None:
@@ -469,6 +486,7 @@ def register_tools(
     if others:
         report.add("tools", "detected but not registered: "
                    f"{', '.join(t.name for t in others)} (add with --tools)")
+    report_pi_copy(report, home)
 
 
 # -- git ignore ------------------------------------------------------------

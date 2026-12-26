@@ -57,7 +57,31 @@ class TestSelectTools:
         (tmp_path / ".claude").mkdir()
         (tmp_path / ".pi").mkdir()
         chosen, _ = mod.select_tools(tmp_path, [])
-        assert self._names(chosen) == ["claude", "pi"]
+        assert self._names(chosen) == ["claude", "agents"]
+
+    def test_pi_copy_registers_the_shared_directory(self, mod, tmp_path):
+        (tmp_path / ".claude/skills/graphify").mkdir(parents=True)
+        (tmp_path / ".pi/agent/skills/graphify").mkdir(parents=True)
+        chosen, _ = mod.select_tools(tmp_path, [])
+        assert self._names(chosen) == ["claude", "agents"]
+
+
+class TestReportPiCopy:
+    def test_names_a_separate_copy(self, mod, tmp_path):
+        (tmp_path / ".pi/agent/skills/graphify").mkdir(parents=True)
+        report = mod.Report("t")
+        mod.report_pi_copy(report, tmp_path)
+        assert "~/.pi/agent/skills/graphify" in report.lines[0]
+
+    def test_silent_without_a_copy_or_with_a_link(self, mod, tmp_path):
+        report = mod.Report("t")
+        mod.report_pi_copy(report, tmp_path)
+        shared = tmp_path / ".agents/skills/graphify"
+        shared.mkdir(parents=True)
+        (tmp_path / ".pi/agent/skills").mkdir(parents=True)
+        (tmp_path / ".pi/agent/skills/graphify").symlink_to(shared)
+        mod.report_pi_copy(report, tmp_path)
+        assert report.lines == []
 
 
 class TestCopySkill:
