@@ -7,7 +7,10 @@ repos are picked. Functions that run git, uv or graphify are not unit-tested.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -222,6 +225,15 @@ class TestGraphAndSnapshots:
             (tmp_path / name).mkdir(parents=True)
         assert mod.nested_outputs(tmp_path, ["sub"]) == ["main/graphify-out"]
 
+    def test_nested_outputs_skip_clones_and_links(self, mod, tmp_path):
+        for name in ("clone/.git", "clone/graphify-out", "real"):
+            (tmp_path / name).mkdir(parents=True)
+        (tmp_path / "a").mkdir()
+        (tmp_path / "a/graphify-out").symlink_to(tmp_path / "real")
+        (tmp_path / "wt/graphify-out").mkdir(parents=True)
+        (tmp_path / "wt/.git").write_text("gitdir: x")
+        assert mod.nested_outputs(tmp_path, []) == []
+
     def test_human_size(self, mod):
         assert mod.human_size(512) == "512 B"
         assert mod.human_size(3 * 1024**3) == "3.0 GB"
@@ -319,6 +331,166 @@ class TestSnapshotSafety:
         count, freed, left = mod.prune([gone, stuck])
         assert (count, left) == (1, ["2026-12-02"])
         assert freed > 0 and not gone.exists()
+
+
+class TestAssessment:
+    @pytest.mark.parametrize("version, latest, expected", [
+        ("0.9.36", "0.9.133", True), ("0.9.133", "0.9.133", False),
+        ("0.10.0", "0.9.133", False), (None, "1.0", False),
+        ("1.0", None, False),
+    ])
+    def test_is_older(self, mod, version, latest, expected):
+        assert mod.is_older(version, latest) is expected
+
+    @pytest.mark.parametrize("repairs, updates, expected", [
+        ([], [], "nothing to do"),
+        ([], ["b"], "update: b"),
+        (["a"], ["b"], "repair: a; b"),
+    ])
+    def test_verdict(self, mod, repairs, updates, expected):
+        report = mod.Report("r", repairs=repairs, updates=updates)
+        report.judge()
+        assert report.verdict == expected
+
+    def _manifest(self, repo, entries):
+        (repo / "graphify-out").mkdir()
+        (repo / "graphify-out/manifest.json").write_text(json.dumps(entries))
+
+    def _changed(self, mod, repo, code, excluded=()):
+        return mod.changed_files(repo, {}, code, [*excluded])
+
+    def test_changed_files(self, mod, tmp_path):
+        for name in ("same.py", "edited.py", "out/x.py", "README.md"):
+            (tmp_path / name).parent.mkdir(exist_ok=True)
+            (tmp_path / name).write_text("x")
+        digest = hashlib.md5(b"x").hexdigest()
+        self._manifest(tmp_path, {
+            "same.py": {"ast_hash": digest},
+            "edited.py": {"ast_hash": "old"},
+            "gone.py": {"ast_hash": digest},
+            "out/x.py": {"ast_hash": "old"},
+            "README.md": {"ast_hash": digest},
+        })
+        assert sorted(self._changed(
+            mod, tmp_path, ["same.py", "edited.py"], ["out"])) == [
+                "edited.py", "gone.py"]
+
+    def test_docs_only_graph_is_known(self, mod, tmp_path):
+        (tmp_path / "a.md").write_text("x")
+        self._manifest(tmp_path, {
+            "a.md": {"ast_hash": hashlib.md5(b"x").hexdigest()}})
+        assert self._changed(mod, tmp_path, []) == []
+
+    def test_unknown_without_hashes(self, mod, tmp_path):
+        assert self._changed(mod, tmp_path, []) is None
+        self._manifest(tmp_path, {"a.py": 123.0})
+        assert self._changed(mod, tmp_path, ["a.py"]) is None
+
+    def test_files_graphify_skips_are_settled(self, mod, tmp_path):
+        for name in ("a.py", "db.sql", "gen.py"):
+            (tmp_path / name).write_text("x")
+        self._manifest(tmp_path, {
+            "a.py": {"ast_hash": hashlib.md5(b"x").hexdigest()}})
+        code = ["a.py", "db.sql", "gen.py"]
+        mod.save_state(tmp_path, code, [], "")
+        assert self._changed(mod, tmp_path, code) == []
+        (tmp_path / "db2.sql").write_text("y")  # no parser: still nothing
+        (tmp_path / "new.py").write_text("y")
+        (tmp_path / "gen.py").write_text("y")
+        code += ["db2.sql", "new.py"]
+        assert sorted(self._changed(mod, tmp_path, code)) == ["gen.py", "new.py"]
+
+    def test_excluded_share(self, mod):
+        nodes = [{"source_file": "sub/a.c"}, {"source_file": "main.c"},
+                 {"source_file": ""}, {}]
+        assert mod.excluded_share({"nodes": nodes}, ["sub"]) == 0.25
+
+    @pytest.mark.parametrize("output, expected", [
+        ("post-commit: installed\npost-merge: installed\n"
+         "merge driver: not registered", None),
+        ("post-commit: installed\npost-merge: not installed", "missing"),
+        ("post-commit: installed (out of date: run it)", "outdated"),
+        ("", "missing"),
+    ])
+    def test_hook_problem(self, mod, tmp_path, monkeypatch, output, expected):
+        monkeypatch.setattr(mod, "git_path", lambda repo, name: repo)
+        monkeypatch.setattr(mod, "run", lambda cmd, **_: (
+            subprocess.CompletedProcess(cmd, 0, output, "")))
+        assert mod.hook_problem(tmp_path, "graphify") == expected
+
+
+class TestNestedLeftovers:
+    def _out(self, tmp_path, *files):
+        out = tmp_path / "sub/graphify-out"
+        (out / "cache").mkdir(parents=True)
+        for name in files:
+            (out / name).parent.mkdir(parents=True, exist_ok=True)
+            (out / name).write_text("{}")
+        return out
+
+    def test_parse_cache_only(self, mod, tmp_path):
+        out = self._out(tmp_path, "cache/ast/v1/a.json",
+                        "cache/stat-index.json")
+        (out / "cache/semantic").mkdir()
+        assert mod.is_cache_only(out)
+
+    @pytest.mark.parametrize("name", [
+        "cache/semantic/v1/a.json", "cache/semantic-deep/p1/a.json",
+        "cache/old.json", "graph.json", "2026-12-01/graph.json",
+        "memory/note.md"])
+    def test_anything_else_is_kept(self, mod, tmp_path, name):
+        assert not mod.is_cache_only(self._out(tmp_path, name))
+
+    @pytest.mark.parametrize("name", [
+        "cache/semantic-deep/p1/a.json", ".graphify_chunk_01.json",
+        "memory/note.md"])
+    def test_description_names_possible_llm_output(self, mod, tmp_path, name):
+        out = self._out(tmp_path, name)
+        (out / "graph.json").write_text(json.dumps({"nodes": [AST]}))
+        text = mod.describe_nested(out)
+        assert "possibly LLM output" in text
+        assert "nothing an LLM produced" not in text
+
+    def test_description_of_code_only_graph(self, mod, tmp_path):
+        out = self._out(tmp_path, "cache/ast/a.json", "manifest.json")
+        (out / "graph.json").write_text(json.dumps({"nodes": [AST]}))
+        assert "nothing an LLM produced" in mod.describe_nested(out)
+
+    def test_unnamed_communities_are_not_llm_output(self, mod, tmp_path):
+        out = self._out(tmp_path, ".graphify_labels.json",
+                        ".graphify_labels.json.sig",
+                        ".graphify_labels.pending.json")
+        assert mod.unknown_content(out) == []
+        (out / ".graphify_labels.json").write_text('{"0": "Billing"}')
+        assert mod.unknown_content(out) == [".graphify_labels.json"]
+
+    def test_description_of_unreadable_graph(self, mod, tmp_path):
+        out = self._out(tmp_path)
+        (out / "graph.json").write_text("{")
+        text = mod.describe_nested(out)
+        assert "unknown" in text and "nothing an LLM" not in text
+
+    def test_description_always_has_a_date(self, mod, tmp_path):
+        out = self._out(tmp_path, "cache/semantic/a.json")
+        assert re.search(r"no graph, files from \d{4}-", mod.describe_nested(out))
+        _snapshot(out, "2026-12-01", PAID)
+        text = mod.describe_nested(out)
+        assert re.search(r"graph from \d{4}-", text) and "no graph" not in text
+        assert "1 semantic nodes" in text
+
+    def test_deletes_caches_and_named_only(self, mod, tmp_path, monkeypatch):
+        monkeypatch.setattr(mod, "is_tracked", lambda repo, rel: "kept" in rel)
+        names = ["cache", "named", "other", "kept"]
+        for name in names:
+            (tmp_path / name / "graphify-out/cache").mkdir(parents=True)
+        for name in ("named", "other"):
+            (tmp_path / name / "graphify-out/graph.json").write_text("{}")
+        nested = [f"{name}/graphify-out" for name in names]
+        report = mod.Report("r")
+        mod.clean_nested(tmp_path, nested, ["named/graphify-out"], report)
+        assert [n for n in names
+                if (tmp_path / n / "graphify-out").exists()] == ["other", "kept"]
+        assert not report.failed
 
 
 class TestWorkspaceRepos:

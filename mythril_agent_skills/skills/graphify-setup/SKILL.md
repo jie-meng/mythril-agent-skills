@@ -23,32 +23,61 @@ The graph is one person's local index: nothing it creates is committed, and
 
 `SKILL_PATH` is this skill's installed directory. Reply in the user's language.
 
-## Run it
+## 1. Report first
 
 ```bash
 python3 SKILL_PATH/scripts/graphify_setup.py [PATH]
 ```
 
 `PATH` is a repo, any directory inside one, or a fullstack workspace root;
-default: the current directory. A first build of a large repo can take
-minutes: give the command a long timeout or run it in the background.
+default: the current directory. Without `--apply` nothing is changed. A
+workspace with many snapshots takes a minute or two to scan.
 
-What the user should know before the first run on a machine: it upgrades the
-graphify CLI, and it deletes old dated snapshots in `graphify-out/`, keeping
-the newest and the one with the most semantic (LLM-extracted) nodes. When they only want to look, or ask what would change, use
-`--check`, which changes nothing.
+Always start here, also when the user asked for an update. Tell them the state
+in a few lines and what it means, one line per repo, from the `VERDICT` lines:
+
+| Verdict | Meaning |
+|---|---|
+| `nothing to do` | Graph, hooks and scope are in order |
+| `update: …` | It works, but is behind the code or its scope, an old CLI, or has over 100 MB of old snapshots |
+| `repair: …` | Something is broken: an unreadable graph, missing or outdated hooks, submodule code in the graph, files not ignored |
+| `build: …` | No graph yet, and the repo is large enough for one to help |
+| `not worth a graph` | Small repo; recommend not building one |
+
+The `[environment]` verdict covers the CLI and the AI tools; they are shared
+by every repo.
+
+## 2. Ask, then apply
+
+- **Nothing to do anywhere** → say so and stop. Do not ask, do not run,
+  unless the user asked for an option by name.
+- **Something to do** → say what would change and what would be deleted
+  (snapshots cannot be brought back; the CLI upgrade is global), give your
+  recommendation, and ask once.
+- **The user already said to go ahead without asking** ("直接更新", "不用问",
+  "just do it") → report, then apply without a stop. A plain "update graphify"
+  is not that.
+
+```bash
+python3 SKILL_PATH/scripts/graphify_setup.py [PATH] --apply
+```
+
+Pass the same options in both steps. A first build of a large repo can take
+minutes: use a long timeout or run it in the background. In a workspace where
+only some repos need work, apply to those paths instead of the root.
 
 | Option | Effect |
 |---|---|
-| `--check` | Report the state only |
+| `--apply` | Make the changes; every option below needs it to take effect |
 | `--exclude PATH` / `--include PATH` | Keep a path out of the graph / undo that (relative to the repo root, repeatable, remembered) |
 | `--accept-size` | Index a large repo in full (remembered) |
 | `--untrack` | Remove a committed `graphify-out/` from the index |
+| `--remove-nested PATH` | Delete a `graphify-out/` in a subdirectory, by the path the report gives |
 | `--tools NAME` | Also register an AI tool the report lists as not registered |
 | `--reminder` | Add a graphify note to a git-ignored `CLAUDE.local.md` (Claude Code) |
 | `--no-upgrade` | Keep the installed CLI version |
 
-## What a re-run repairs
+## What `--apply` repairs
 
 The same command is the repair: it checks each part and brings it back to the
 wanted state.
@@ -62,6 +91,7 @@ wanted state.
 | Graph built from a subdirectory | Asks for the scope, then rebuilds from the root |
 | Submodules or vendored code in the graph | Excludes them; their nodes go |
 | `graphify-out/` not ignored | Adds it to `.git/info/exclude` |
+| Cache-only `graphify-out/` in a subdirectory | Deletes it |
 | Piled-up snapshots | Keeps the newest, plus the one with the most semantic nodes |
 
 It does not repair a graph whose content is wrong because of a graphify bug,
@@ -69,8 +99,8 @@ and it does not regenerate the semantic part of a graph (`/graphify` does).
 
 ## Act on the result
 
-**Exit 3 — a `DECISION` line needs the user.** Ask, then re-run on that repo's
-path with the matching option. Never choose for them:
+**Exit 3 — a `DECISION` line needs the user**, in either step. Ask, then run
+`--apply` on that repo's path with the matching option. Never choose for them:
 
 - **Large repo, or an old graph built from one subdirectory.** Show the
   largest directories from the line, and recommend what to exclude: tests,
@@ -86,13 +116,20 @@ path with the matching option. Never choose for them:
 **Exit 1 — a `FAILED` line.** Report it with its message. Other repos of a
 workspace were still processed. Do not work around it by hand-editing hooks.
 
-**Exit 0.** Summarize in a few lines: CLI version, nodes, hooks, space freed,
+**Exit 0 after `--apply`.** Summarize in a few lines: CLI version, nodes, hooks, space freed,
 exclusions. Pass on every `note`, especially:
 
 - `small repo`: a graph rarely pays off here; grep is enough.
 - `hooks skipped`: the hooks directory is committed or shared, so the graph
   has to be refreshed with `graphify update .`.
-- `extra graphs`: leftovers in subdirectories. Delete them only when asked.
+
+**`nested` lines** are old `graphify-out/` directories in subdirectories.
+Graphify reads the one in the current directory, so an agent working there
+gets outdated answers without an error. A leftover with only a parse cache is
+deleted by the run. For any other, pass on its size, date and what the line says
+about LLM output. Recommend deleting it only when the line says `nothing an LLM
+produced`; otherwise say what would be lost. Ask either way.
+Delete only what they agree to, with `--apply --remove-nested`.
 
 Submodules and vendored directories are excluded automatically; `--include`
 brings one back.
@@ -102,7 +139,7 @@ brings one back.
 On a directory with `fullstack.json` the script handles each direct child
 repo that has a `graphify-out/`, and lists the others without creating a
 graph for them. To add one, run it on that repo's path. Scope options and
-`--untrack` apply to one repo at a time.
+`--untrack` and `--remove-nested` apply to one repo at a time.
 
 `--reminder` is for a standalone repo; a workspace `AGENTS.md` already
 covers graphify.
