@@ -158,7 +158,7 @@ source.
 | An active work item is done (an express item: the user has accepted it) | `fullstack-archive` |
 | An active issue is fixed or triaged | `fullstack-issue-archive` |
 | Workspace files are outdated, or a repo is missing from the table | Re-run `fullstack-init` (three-way refresh — keeps the user's edits) |
-| Repos without graphs would benefit | Run `graphify` on them |
+| A large repo without a graph would benefit | Run `graphify-setup` on it when that skill is installed, else `graphify` |
 | Nothing further | Say so and stop |
 
 Always one concrete next step, not a menu.

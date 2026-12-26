@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Check whether a `graphify-out/` directory exists at a given path.
+"""Check whether a repo has a usable graph: `graphify-out/graph.json`.
 
-This uses `pathlib.Path.is_dir()`, which is immune to `.gitignore` filtering.
+This uses `pathlib.Path.is_file()`, which is immune to `.gitignore` filtering.
 Some AI coding tools' Glob/file-search tools silently skip `.gitignore`-ignored
 paths, so a direct filesystem check is the only reliable way to detect
-`graphify-out/`.
+the graph. An output directory without `graph.json` (an interrupted build, a
+leftover cache) counts as no graph.
 
 Usage: python3 graphify_check.py <repo-path>
 Exit codes:
-  0 — graphify-out/ directory exists at the given path
-  1 — graphify-out/ does NOT exist at the given path
+  0 — graphify-out/graph.json exists at the given path
+  1 — it does NOT exist at the given path
   2 — usage error
 """
 
@@ -22,10 +23,9 @@ def main() -> None:
         print("Usage: graphify_check.py <repo-path>", file=sys.stderr)
         sys.exit(2)
 
-    repo = Path(sys.argv[1])
-    graphify_dir = repo / "graphify-out"
+    graph = Path(sys.argv[1]) / "graphify-out" / "graph.json"
 
-    if graphify_dir.is_dir():
+    if graph.is_file():
         print("EXISTS")
         sys.exit(0)
     else:
