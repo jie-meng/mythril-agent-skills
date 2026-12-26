@@ -175,9 +175,11 @@ lowercase-hyphenated English; branch names English Title-Case-With-Hyphens.
 3. **Knowledge graphs** — for each relevant repo run
    `python3 SKILL_PATH/scripts/graphify_check.py <repo>` (not Glob — it is
    immune to `.gitignore`). No `graphify-out/` is a normal state. When it
-   exists, prefer `graphify query "<question>"` before grep/read (raise
-   `--budget 8000` on `TRUNCATED`). When the claims are few enough to
-   verify by direct read, skip it — but every review round records
+   exists, use `graphify callers|affected NAME` for who uses a symbol and
+   what a change reaches (no result is not proof: grep the name then), and
+   one precise `graphify query "<question>"` for
+   an unfamiliar module. For a known name or path, grep and read — but every
+   review round records
    `graphify: used | skipped: <reason> | n/a`.
 4. **Prior context** — a referenced work item: read its documents under
    `changes/` or the archive and cite it under `**Source**`; new work on

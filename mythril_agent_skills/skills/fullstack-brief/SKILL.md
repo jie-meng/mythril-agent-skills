@@ -194,8 +194,8 @@ Follow the token-efficient chain (workspace docs → graphify → source files).
    - `README.md`, package manifests (`package.json`, `pyproject.toml`,
      `go.mod`, `build.gradle*`, `Podfile`, ...) → stack + versions
    - graphify: run `python3 SKILL_PATH/scripts/graphify_check.py <repo>`.
-     When `graphify-out/` exists, `cd <repo> && graphify query "<question>"`
-     for module/relationship structure before grepping.
+     When it prints `EXISTS`, `cd <repo> && graphify query "<question>"` for
+     how modules relate; grep for known names.
    - key entry points: main/app bootstrap files, route definitions,
      public API surfaces.
 5. **Cross-repo relationships**: who calls whom (HTTP routes, clients,

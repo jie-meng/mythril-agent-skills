@@ -40,6 +40,14 @@ your investigation. Do not change a public API or behavior contract
 unless the bug is in the contract. If no test covers the failing path,
 recommend one for Developer to add with the fix.
 
+**Tracing callers.** In a repo with `graphify-out/graph.json`, run
+`graphify callers NAME` (add `--depth 2` for their callers) or
+`graphify affected NAME` from the repo root instead of reading files to find
+who reaches the failing code. No result is not proof, even when it says
+`rg agrees`: property access, dynamic calls and other repos are missing, so
+grep the bare name too. For error text or a known name,
+grep directly.
+
 ## Temporary edits
 
 Debugging is hands-on. You MAY add debug logging, scratch repro scripts or

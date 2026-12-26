@@ -292,7 +292,9 @@ one — inside the repo:
 3. Repo-level agents in `<repo>/.agents/agents/` handle that repo's
    internals when present.
 4. `python3 SKILL_PATH/scripts/graphify_check.py <repo>` — when
-   `graphify-out/` exists, `graphify query` before reading files.
+   `EXISTS`, `graphify callers|affected|tests NAME` answers who uses a symbol
+   and what a change reaches; no result is not proof, so grep the name then.
+   For a known name or path, grep.
 5. Find the test command: documented in README/AGENTS → use it; a test
    layout but no documented command → `tests: unknown`; nothing → `tests:
    none`. Never invent or run a guessed test command.

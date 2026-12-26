@@ -131,8 +131,8 @@ Finish the protocol for one repo before the next:
    and follow it. Skip the rest.
 2. **Graph check** — `python3 SKILL_PATH/scripts/graphify_check.py <repo>`
    (a direct filesystem check — never Glob, which honours `.gitignore`).
-   - `EXISTS` → use the graph before any grep or source read (it is cheaper and covers cross-file links):
-     follow `references/graphify-queries.md`.
+   - `EXISTS` → `references/graphify-queries.md` says which questions the
+     graph answers better than grep; use it for those, grep for the rest.
    - `NOT_FOUND` → read the repo's `AGENTS.md` and `README.md`, then grep
      and read from config files, entry points, and topic keywords —
      targeted by document context when you have it.

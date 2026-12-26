@@ -70,6 +70,13 @@ to end.
    finding #1.
 2. **Read the code and try to break it** — do not just confirm that the
    planned files were modified.
+   When the diff changes a signature or a function's behavior, look at who
+   depends on it: in a repo with `graphify-out/graph.json`,
+   `graphify callers NAME`, `graphify affected NAME` or `graphify tests NAME`
+   from the repo root lists them as `file:line`. The graph may predate the
+   staged diff and misses property access and dynamic calls, so no result,
+   even with `rg agrees`, needs a grep for the bare name.
+   Without a graph, grep.
 3. **Check the frozen contracts.** Every field name, type, error code, and
    env-var name this repo produces or consumes must match `analysis.md`
    exactly. Drift is P0: downstream repos are coding against the frozen

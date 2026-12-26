@@ -529,9 +529,13 @@ This is a multi-repo fullstack workspace. Every subdirectory — including
   `expose_repo_skills` in `fullstack.json`).
 - **Knowledge Graph (graphify)**: check whether a repo has a
   `graphify-out/` graph with `{graphify_cmd}` — not Glob or other file
-  search, which can skip the gitignored directory. When it exists, run
-  `graphify query "<question>"` from the repo root before reading source,
-  and `graphify update` there after changing files.
+  search, which can skip the gitignored directory. When it exists, run from
+  the repo root: `graphify callers NAME`, `graphify affected NAME` or
+  `graphify tests NAME` for who uses a symbol and what a change reaches, and
+  `graphify query "<question>"` for an unfamiliar module. For a known name,
+  path or error text, grep is cheaper. The graph locates code; confirm in
+  source, and when it finds nothing grep the name before concluding that
+  nothing uses it. Run `graphify update` there after changing files.
 
 ## Work Tracking
 

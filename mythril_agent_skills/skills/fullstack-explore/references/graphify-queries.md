@@ -17,33 +17,46 @@ graphify query "are there any issues about API versioning?"
 It indexes all document text, so it finds matches buried in `progress.md`
 or `review.md` that directory-name scanning misses.
 
-## Code repo — protocol
+## Code repo — when the graph is worth it
 
-1. Read the repo's `AGENTS.md` (if any) for module, class, and function
-   names to put into queries.
-2. `cd` into the repo — graphify is cwd-based.
-3. **One precise question per query.** Broad keyword lists traverse
-   thousands of nodes and get truncated.
+| Question | Use |
+|---|---|
+| A known name, path, config key, or error text | grep, then read — not the graph |
+| Who calls it, what a change affects, its tests | The lookups below |
+| How an unfamiliar module hangs together | One `graphify query` |
 
-   | Instead of | Try | Why |
-   |---|---|---|
-   | `"how does auth work in the codebase"` | `"what does the auth_manager module handle"` | Narrow to a module |
-   | `"authentication, JWT validation, WebSocket auth"` | `"where is JWT token signing implemented"` | One question |
-   | `"what are all the WebSocket handlers"` | `"show me the WebSocket authentication flow"` | Ask for a flow, not a list |
+`cd` into the repo first — graphify is cwd-based.
 
-4. **`TRUNCATED` in the output** → before continuing, raise the budget
-   (`--budget 8000`), narrow to a module, or query a symbol
-   (`"show me AuthManager"`).
-5. **With document context**, verify the documents' claims directly:
+**Lookups** answer in a few lines of `file:line`, a small fraction of a
+`query`:
 
-   ```
-   graphify query "does <path-from-doc> still exist? what does it do now?"
-   graphify query "has <module-from-doc> been renamed or restructured?"
-   ```
+```
+graphify callers NAME       # call sites
+graphify affected NAME      # what depends on it, two hops
+graphify tests NAME         # test files that exercise it
+graphify outline FILE       # the file's symbols
+```
 
-6. Go depth-first by module — finish one module before the next.
-7. Only after the graph is exhausted, fall back to grep / file reads for
-   the gaps.
+- `ambiguous` → repeat with `Class.method`. For a top-level function give
+  the file: `FILE:NAME` for `callers` and `tests`, `FILE::NAME` for
+  `affected`.
+- **No result is not proof.** Property and attribute access, dynamic calls,
+  other repos, and code newer than the graph are missing. `rg agrees` with no
+  call site above it is also "no result": it only searched for `NAME(`. Grep
+  the bare name before you say nobody uses it.
+- `unknown command` → the CLI is old; use grep.
+
+**`graphify query "<question>"`** walks the graph from words in the question:
+
+1. Ask one precise question with real module or symbol names (the repo's
+   `AGENTS.md` has them): `"what does the auth_manager module handle"`, not
+   `"how does auth work"`. Broad questions reach thousands of nodes.
+2. `TRUNCATED` → switch to a lookup or ask about a narrower symbol. Do not
+   raise `--budget` to the value it suggests: once every node fits, all edges
+   are printed too, which can be 100k tokens. (`0 cut nodes`, from older
+   versions, is a complete answer.)
+3. Results are mostly tests or off-topic → stop and grep. Do not rephrase the
+   question a third time.
 
 ## After the graph — verify in source (MANDATORY)
 

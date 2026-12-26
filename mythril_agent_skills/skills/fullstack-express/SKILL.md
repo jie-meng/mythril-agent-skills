@@ -133,7 +133,9 @@ Reuse the session: a cause or an exact change the conversation already
 established goes on the card without another investigation. Otherwise the
 minimum, inline, per repo involved: its `AGENTS.md`, then
 `python3 SKILL_PATH/scripts/graphify_check.py <repo>` (`EXISTS` →
-`graphify query` before reading files), then the source.
+`graphify callers|affected NAME` for who uses a symbol and what a change
+reaches — no result is not proof, grep the name then; grep for a known name
+or path), then the source.
 
 A `fix` whose cause is still unclear after a short look → the **debugger**
 subagent when the host has one. Still unknown → stop, and recommend

@@ -896,6 +896,16 @@ class TestInstallAgents:
         assert "edit: allow" in content
         assert "Never commit" in content
 
+    @pytest.mark.parametrize("name, has_lookups", [
+        ("code-reviewer", True), ("debugger", True),
+        ("developer", False), ("planner", False)])
+    def test_only_tracing_agents_get_graph_lookups(
+        self, tmp_path: Path, name: str, has_lookups: bool
+    ):
+        self.func(tmp_path, "proj")
+        content = (tmp_path / ".agents" / "agents" / f"{name}.md").read_text()
+        assert ("graphify callers" in content) is has_lookups
+
     def test_developer_implements(self, tmp_path: Path):
         self.func(tmp_path, "proj")
         content = (tmp_path / ".agents" / "agents" / "developer.md").read_text()
