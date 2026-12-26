@@ -1,0 +1,23 @@
+mythril_agent_skills/skills/graphify-setup/SKILL.md
+  s_ec179f3ee85700::t_10c622de9f8b1d 57-58
+tests/skills/test_graphify_setup.py
+  s_ec179f3ee85700::t_10c622de9f8b1d 60-84
+mythril_agent_skills/skills/graphify-setup/scripts/graphify_setup.py
+  s_ec179f3ee85700::t_10c622de9f8b1d 122-126,327,389,391-394,400-409,489
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "766fbac5cf981c746f546ba63198125980074062",
+  "prompts": {},
+  "sessions": {
+    "s_ec179f3ee85700": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3e1308c-d5bf-46c4-a84e-100d7f5b4191",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
