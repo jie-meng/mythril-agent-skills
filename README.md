@@ -125,7 +125,7 @@ Audit a repository's engineering baseline and set up what is missing. A bundled 
 
 **[Graphify Setup](./mythril_agent_skills/skills/graphify-setup/)**
 
-Set up or refresh a personal [graphify](https://github.com/Graphify-Labs/graphify) code graph in one idempotent run: install or upgrade the CLI, refresh the graphify skill in your AI tools, build the graph locally (no API key), reinstall the git hooks, and prune old snapshots. Nothing is committed: ignore rules go to `.git/info/exclude`. Submodules and vendored code are left out, and a large repo asks which directories to skip. On a fullstack workspace root it does every repo that already has a graph.
+Set up or refresh a personal [graphify](https://github.com/Graphify-Labs/graphify) code graph in one idempotent run: install or upgrade the CLI, refresh the graphify skill in your AI tools, build the graph locally (no API key), reinstall the git hooks, and prune old snapshots. Nothing is committed: ignore rules go to `.git/info/exclude`. Submodules and vendored code are left out, and a large repo asks which directories to skip. It reports first, says which repos are worth a graph and which are not, and changes things only after you agree. On a fullstack workspace root it does every repo that already has a graph. It can also remove graphify from a repo cleanly.
 
 - **Try:** Set up graphify for this repo / 给这个项目搞好 graphify
 - **Deps:** `git`, and `uv` or `pipx`

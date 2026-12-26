@@ -125,7 +125,7 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 
 **[Graphify Setup](./mythril_agent_skills/skills/graphify-setup/)**
 
-一次执行就建好或刷新个人的 [graphify](https://github.com/Graphify-Labs/graphify) 代码图谱，可重复运行：安装或升级 CLI、更新各 AI 工具里的 graphify skill、本地建图（不需要 API key）、重装 git hooks、清理旧快照。不提交任何文件：忽略规则写进 `.git/info/exclude`。自动排除 submodule 和第三方代码，大仓库会先问你跳过哪些目录。在 fullstack 工作区根目录运行时，处理每个已有图谱的仓库。
+一次执行就建好或刷新个人的 [graphify](https://github.com/Graphify-Labs/graphify) 代码图谱，可重复运行：安装或升级 CLI、更新各 AI 工具里的 graphify skill、本地建图（不需要 API key）、重装 git hooks、清理旧快照。不提交任何文件：忽略规则写进 `.git/info/exclude`。自动排除 submodule 和第三方代码，大仓库会先问你跳过哪些目录。先报告状态，并推荐哪些仓库值得建图、哪些可以取消，你同意后才改动。在 fullstack 工作区根目录运行时，处理每个已有图谱的仓库。也可以把某个仓库里的 graphify 清理干净。
 
 - **试试：** 给这个项目搞好 graphify
 - **依赖：** `git`，以及 `uv` 或 `pipx`

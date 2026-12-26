@@ -419,6 +419,109 @@ class TestAssessment:
         assert mod.hook_problem(tmp_path, "graphify") == expected
 
 
+class TestAdvice:
+    @pytest.mark.parametrize("code, active, expected", [
+        (10, True, "skip"), (49, True, "skip"), (50, True, "optional"),
+        (299, True, "optional"), (300, True, "add"), (5000, False, "skip"),
+    ])
+    def test_new(self, mod, code, active, expected):
+        assert mod.advise_new(code, active)[0] == expected
+
+    @pytest.mark.parametrize("code, indexed, expected", [
+        (25, 44, "remove"), (9, 1451, "optional"), (50, 60, None),
+        (1400, 1600, None),
+    ])
+    def test_existing(self, mod, code, indexed, expected):
+        advice = mod.advise_existing(code, indexed)
+        assert (advice and advice[0]) == expected
+
+
+class TestTargets:
+    def _error(self, mod, capsys, *argv):
+        with pytest.raises(SystemExit) as exc:
+            mod.main([str(a) for a in argv])
+        assert exc.value.code == 2
+        return capsys.readouterr().err
+
+    def test_remove_needs_named_repos(self, mod, tmp_path, capsys):
+        assert "needs the path" in self._error(mod, capsys, "--remove")
+        (tmp_path / "fullstack.json").write_text("{}")
+        assert "whole workspace" in self._error(
+            mod, capsys, tmp_path, "--remove")
+
+    def test_remove_rejects_setup_options(self, mod, tmp_path, capsys):
+        assert "--remove goes only" in self._error(
+            mod, capsys, tmp_path, "--remove", "--reminder")
+
+    def test_workspace_does_not_mix_with_repos(self, mod, tmp_path, capsys):
+        (tmp_path / "repo").mkdir()
+        (tmp_path / "fullstack.json").write_text("{}")
+        assert "not both" in self._error(
+            mod, capsys, tmp_path, tmp_path / "repo")
+
+
+class TestRemoval:
+    BLOCK = ("# graphify-hook-start\nrun\n# graphify-hook-end\n")
+
+    @pytest.mark.parametrize("text, expected", [
+        ("#!/bin/sh\n" + BLOCK, ""),
+        ("#!/bin/sh\necho mine\n" + BLOCK, "#!/bin/sh\necho mine\n"),
+        ("#!/bin/sh\n# graphify-checkout-hook-start\nx\n"
+         "# graphify-checkout-hook-end\necho z\n", "#!/bin/sh\necho z\n"),
+    ])
+    def test_strip_hook(self, mod, text, expected):
+        assert mod.strip_hook(text) == expected
+
+    def test_block_without_end_is_left_for_the_user(self, mod):
+        text = "#!/bin/sh\n# graphify-hook-start\nrun\n"
+        assert mod.HOOK_START_RE.search(mod.strip_hook(text))
+
+    def test_exclude_lines_of_the_user_stay(self, mod):
+        users = "secret/\ngraphify-out/\n/CLAUDE.local.md\n"
+        assert mod.trim_exclude(users, set()) == users
+        ours = mod.replace_block(users, mod.BLOCK_START, mod.BLOCK_END,
+                                 "graphify-out/\n/.graphifyignore\n")
+        assert mod.trim_exclude(ours, set()) == users
+        kept = mod.trim_exclude(ours, {"/.graphifyignore"})
+        assert kept.endswith(
+            f"{mod.BLOCK_START}\n/.graphifyignore\n{mod.BLOCK_END}\n")
+
+    def test_config_edits_keep_the_users_lines(self, mod, tmp_path, monkeypatch):
+        monkeypatch.setattr(mod, "is_tracked", lambda repo, rel: False)
+        (tmp_path / ".graphifyignore").write_text(
+            f"mine/\n{mod.BLOCK_START}\n/sub\n{mod.BLOCK_END}\n")
+        (tmp_path / ".gitattributes").write_text(
+            "graphify-out/graph.json merge=graphify\n*.png binary\n")
+        (tmp_path / "CLAUDE.local.md").write_text("my own graphify notes\n")
+        assert {p.name: rest for p, rest in mod.config_edits(tmp_path)} == {
+            ".graphifyignore": "mine/\n", ".gitattributes": "*.png binary\n"}
+
+    def test_blocks_written_on_windows(self, mod, tmp_path, monkeypatch):
+        monkeypatch.setattr(mod, "is_tracked", lambda repo, rel: False)
+        block = f"{mod.BLOCK_START}\r\n/sub\r\n{mod.BLOCK_END}\r\n"
+        (tmp_path / ".graphifyignore").write_bytes(
+            f"mine/\r\n{block}".encode())
+        assert mod.config_edits(tmp_path) == [
+            (tmp_path / ".graphifyignore", "mine/\r\n")]
+        assert mod.trim_exclude(f"secret/\r\n{block}", set()) == "secret/\r\n"
+
+    def test_own_hook_comment_is_not_a_block(self, mod):
+        text = "#!/bin/sh\n# graphify-out is local\necho mine\n"
+        assert not mod.HOOK_START_RE.search(text)
+        assert mod.strip_hook(text) == text
+
+    def test_committed_config_is_not_edited(self, mod, tmp_path, monkeypatch):
+        monkeypatch.setattr(mod, "is_tracked", lambda repo, rel: True)
+        (tmp_path / ".gitattributes").write_text(
+            "graphify-out/graph.json merge=graphify\n")
+        assert mod.config_edits(tmp_path) == []
+
+    def test_indexed_count_without_manifest(self, mod, tmp_path):
+        graph = {"nodes": [{"source_file": "a"}, {"source_file": "a"},
+                           {"source_file": "b"}, {}]}
+        assert mod.indexed_count(tmp_path, graph) == 2
+
+
 class TestNestedLeftovers:
     def _out(self, tmp_path, *files):
         out = tmp_path / "sub/graphify-out"
@@ -447,17 +550,17 @@ class TestNestedLeftovers:
     def test_description_names_possible_llm_output(self, mod, tmp_path, name):
         out = self._out(tmp_path, name)
         (out / "graph.json").write_text(json.dumps({"nodes": [AST]}))
-        text = mod.describe_nested(out)
+        text = mod.describe_output(out)
         assert "possibly LLM output" in text
         assert "nothing an LLM produced" not in text
 
     def test_description_of_code_only_graph(self, mod, tmp_path):
         out = self._out(tmp_path, "cache/ast/a.json", "manifest.json")
         (out / "graph.json").write_text(json.dumps({"nodes": [AST]}))
-        assert "nothing an LLM produced" in mod.describe_nested(out)
+        assert "nothing an LLM produced" in mod.describe_output(out)
 
     def test_unnamed_communities_are_not_llm_output(self, mod, tmp_path):
-        out = self._out(tmp_path, ".graphify_labels.json",
+        out = self._out(tmp_path, ".graphify_labels.json", mod.STATE_FILE,
                         ".graphify_labels.json.sig",
                         ".graphify_labels.pending.json")
         assert mod.unknown_content(out) == []
@@ -467,14 +570,14 @@ class TestNestedLeftovers:
     def test_description_of_unreadable_graph(self, mod, tmp_path):
         out = self._out(tmp_path)
         (out / "graph.json").write_text("{")
-        text = mod.describe_nested(out)
+        text = mod.describe_output(out)
         assert "unknown" in text and "nothing an LLM" not in text
 
     def test_description_always_has_a_date(self, mod, tmp_path):
         out = self._out(tmp_path, "cache/semantic/a.json")
-        assert re.search(r"no graph, files from \d{4}-", mod.describe_nested(out))
+        assert re.search(r"no graph, files from \d{4}-", mod.describe_output(out))
         _snapshot(out, "2026-12-01", PAID)
-        text = mod.describe_nested(out)
+        text = mod.describe_output(out)
         assert re.search(r"graph from \d{4}-", text) and "no graph" not in text
         assert "1 semantic nodes" in text
 
