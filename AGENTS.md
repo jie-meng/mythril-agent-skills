@@ -213,7 +213,7 @@ Skills appear in multiple listings: the README "Available Skills" table, the `sk
 | 2 | **Code Review** | Code review workflows (local and remote) | code-review-staged, branch-diff-review, github-code-review-pr |
 | 3 | **Browser Automation** | Operating and testing web pages in a real browser | browser-operator |
 | 4 | **Git & GitHub** | Git operations and GitHub platform integration | git-repo-reader, gh-operations, github-pr-create |
-| 5 | **Repo Setup** | Auditing and setting up a repository's engineering baseline | repo-baseline |
+| 5 | **Repo Setup** | Auditing and setting up a repository's engineering baseline and local tooling | repo-baseline, graphify-setup |
 | 6 | **API Integrations** | Third-party API clients requiring credentials | jira, confluence, notion, trello, jenkins, figma, glean |
 | 7 | **Data Processing** | Python-based file processing tools | excel, pdf, word, md-to-pdf, qrcode |
 | 8 | **Media Processing** | Standalone CLI tools for media files | imagemagick, ffmpeg |

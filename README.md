@@ -123,6 +123,13 @@ Audit a repository's engineering baseline and set up what is missing. A bundled 
 - **Try:** Audit this repo's setup / 帮我给这个仓库做个体检
 - **Deps:** `git` CLI
 
+**[Graphify Setup](./mythril_agent_skills/skills/graphify-setup/)**
+
+Set up or refresh a personal [graphify](https://github.com/Graphify-Labs/graphify) code graph in one idempotent run: install or upgrade the CLI, refresh the graphify skill in your AI tools, build the graph locally (no API key), reinstall the git hooks, and prune old snapshots. Nothing is committed: ignore rules go to `.git/info/exclude`. Submodules and vendored code are left out, and a large repo asks which directories to skip. On a fullstack workspace root it does every repo that already has a graph.
+
+- **Try:** Set up graphify for this repo / 给这个项目搞好 graphify
+- **Deps:** `git`, and `uv` or `pipx`
+
 </details>
 
 <details>
@@ -528,7 +535,7 @@ You can use `/plugin discover` to interactively find and install plugins:
 
 | Plugin | Description |
 |---|---|
-| `all-skills` | All-in-one bundle (all 38 skills) |
+| `all-skills` | All-in-one bundle (all 40 skills) |
 | `skill-creator` | Create and improve skills/prompts for any AI platform |
 | `code-review-staged` | Code review for git staged changes |
 | `branch-diff-review` | Code review for local branch differences |
@@ -538,6 +545,7 @@ You can use `/plugin discover` to interactively find and install plugins:
 | `gh-operations` | GitHub CLI operations for issues and PRs |
 | `github-pr-create` | Create GitHub PRs via `gh` — template-aware, content filled from code changes |
 | `repo-baseline` | Audit a repo's engineering baseline and set up what is missing — gitignore, AGENTS.md, lint, tests, git hooks, CI |
+| `graphify-setup` | Set up or refresh a personal, uncommitted graphify code graph — one repo or a whole fullstack workspace |
 | `jira` | Jira REST API integration |
 | `confluence` | Confluence REST API integration |
 | `notion` | Notion REST API integration — pages, data sources, ticket items |
@@ -843,6 +851,7 @@ mythril-agent-skills/
 │       ├── gh-operations/       # GitHub CLI issue/PR/commit workflows
 │       ├── github-pr-create/    # Create GitHub PRs via gh CLI
 │       ├── repo-baseline/       # Audit and set up a repo's engineering baseline
+│       ├── graphify-setup/      # Set up and refresh a personal graphify graph
 │       ├── jira/                # Jira REST API issue/sprint/board workflows
 │       ├── confluence/          # Confluence REST API page workflows
 │       ├── notion/              # Notion REST API pages & data sources

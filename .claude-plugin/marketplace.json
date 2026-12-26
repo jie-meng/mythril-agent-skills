@@ -23,6 +23,7 @@
         "git",
         "github",
         "repo-baseline",
+        "graphify-setup",
         "jira",
         "confluence",
         "notion",
@@ -206,6 +207,25 @@
         "git-hooks",
         "lint",
         "agents-md"
+      ],
+      "strict": false
+    },
+    {
+      "name": "graphify-setup",
+      "source": "./plugins/graphify-setup",
+      "description": "Set up or refresh a personal, uncommitted graphify code graph for a repo or every configured repo of a fullstack workspace: CLI upgrade, tool registration, git hooks, scope, snapshot cleanup",
+      "version": "0.3.6",
+      "author": {
+        "name": "Jie Meng"
+      },
+      "license": "Apache-2.0",
+      "category": "development",
+      "tags": [
+        "graphify",
+        "knowledge-graph",
+        "git-hooks",
+        "code-search",
+        "setup"
       ],
       "strict": false
     },

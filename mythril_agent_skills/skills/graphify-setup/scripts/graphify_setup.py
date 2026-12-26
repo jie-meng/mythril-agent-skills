@@ -1,0 +1,1093 @@
+#!/usr/bin/env python3
+"""Set up or refresh a personal, uncommitted graphify graph for a repository.
+
+One idempotent run installs or upgrades the graphify CLI, refreshes the
+graphify skill in the AI tools that have it, keeps every graphify file out of
+git, builds or updates the code graph, reinstalls the git hooks, and prunes
+old graph snapshots. On a fullstack workspace root (`fullstack.json`) it does
+the repository part for every repo that already has a `graphify-out/`.
+
+Usage:
+    python3 graphify_setup.py [PATH]            # set up / refresh
+    python3 graphify_setup.py [PATH] --check    # report only, change nothing
+
+Exit codes:
+    0 - done
+    1 - a step failed
+    2 - usage error
+    3 - a decision is needed from the user (nothing else failed)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+
+PACKAGE = "graphifyy"
+OUT_DIR = "graphify-out"
+IGNORE_FILE = ".graphifyignore"
+REMINDER_FILE = "CLAUDE.local.md"
+WORKSPACE_FILE = "fullstack.json"
+
+BLOCK_START = "# >>> graphify-setup >>>"
+BLOCK_END = "# <<< graphify-setup <<<"
+REMINDER_START = "<!-- graphify-setup:start -->"
+REMINDER_END = "<!-- graphify-setup:end -->"
+
+LARGE_REPO_FILES = 3000  # first build above this asks for a scope decision
+SMALL_REPO_FILES = 50  # below this grep is usually enough
+TEST_SHARE_NOTE = 0.4  # mention tests when they exceed this share
+BUILD_TIMEOUT = 3600
+
+HOOK_NAMES = ("post-commit", "post-checkout", "post-merge", "post-rewrite")
+SNAPSHOT_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+# Unambiguous vendored-code directory names. A plain `vendor` can be a
+# business domain, so it needs a package manifest beside it.
+VENDOR_DIRS = {
+    "third_party", "third-party", "thirdparty", "3rdparty", "Pods",
+    "Carthage", "managed_components", "bower_components",
+}
+VENDOR_MANIFESTS = ("go.mod", "composer.json", "Gemfile")
+TEST_DIRS = {"test", "tests", "__tests__", "spec", "specs", "testing"}
+CODE_SUFFIXES = {
+    ".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".vue", ".svelte",
+    ".go", ".rs", ".java", ".kt", ".kts", ".scala", ".groovy", ".c", ".h",
+    ".cc", ".cpp", ".cxx", ".hpp", ".hh", ".m", ".mm", ".swift", ".cs",
+    ".rb", ".php", ".lua", ".dart", ".ex", ".exs", ".sh", ".sql", ".zig",
+    ".jl", ".r", ".ps1",
+}
+
+
+@dataclass(frozen=True)
+class Tool:
+    """An AI tool's user-level skill directory and its graphify platform."""
+
+    name: str
+    config_dir: str
+    platform: str
+    skills_dir: str = "skills"
+
+
+TOOLS = (
+    Tool("claude", ".claude", "claude"),
+    Tool("agents", ".agents", "agents"),
+    Tool("codebuddy", ".codebuddy", "codebuddy"),
+    # WorkBuddy AI runs the CodeBuddy engine on its own config directory.
+    Tool("workbuddy", ".workbuddy-ai", "codebuddy"),
+    Tool("opencode", ".config/opencode", "opencode"),
+    Tool("copilot", ".copilot", "copilot"),
+    Tool("codex", ".codex", "codex"),
+    Tool("gemini", ".gemini", "gemini"),
+    Tool("cursor", ".cursor", "agents"),
+    Tool("cline", ".cline", "agents"),
+    Tool("openclaw", ".openclaw", "claw"),
+    Tool("hermes", ".hermes", "hermes"),
+    Tool("pi", ".pi", "pi", "agent/skills"),
+)
+
+
+@dataclass
+class Report:
+    """Lines collected for one target, printed together."""
+
+    title: str
+    lines: list[str] = field(default_factory=list)
+    decisions: list[str] = field(default_factory=list)
+    failed: bool = False
+
+    def add(self, label: str, text: str) -> None:
+        self.lines.append(f"  {label:<10} {text}")
+
+    def fail(self, label: str, text: str) -> None:
+        self.failed = True
+        self.add(label, f"FAILED: {text}")
+
+    def show(self) -> None:
+        print(f"\n[{self.title}]")
+        for line in self.lines:
+            print(line)
+        for decision in self.decisions:
+            print(f"  DECISION   {decision}")
+
+
+@dataclass
+class Scope:
+    """The user's scope choices stored in the managed ignore block."""
+
+    excludes: set[str] = field(default_factory=set)
+    includes: set[str] = field(default_factory=set)
+    reviewed: bool = False
+
+
+# -- processes -------------------------------------------------------------
+
+
+def run(
+    cmd: list[str],
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+    timeout: int = 600,
+) -> subprocess.CompletedProcess[str]:
+    """Run a command, turning a missing binary or timeout into a failure."""
+    try:
+        return subprocess.run(
+            cmd, cwd=cwd, env=env, timeout=timeout, capture_output=True,
+            text=True, encoding="utf-8", errors="replace",
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return subprocess.CompletedProcess(cmd, 127, "", str(exc))
+
+
+def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return run(["git", "-C", str(repo), *args])
+
+
+def tail(result: subprocess.CompletedProcess[str], lines: int = 3) -> str:
+    """The last non-empty output lines, for a failure message."""
+    text = (result.stderr.strip() or result.stdout.strip()).splitlines()
+    return " | ".join(line.strip() for line in text[-lines:]) or (
+        f"exit {result.returncode}"
+    )
+
+
+def graphify_env(home: Path | None = None) -> dict[str, str]:
+    """Environment for graphify: default output dir, optional staged home."""
+    env = {k: v for k, v in os.environ.items() if k != "GRAPHIFY_OUT"}
+    if home is not None:
+        for name in ("CLAUDE_CONFIG_DIR", "CODEBUDDY_CONFIG_DIR", "CODEX_HOME",
+                     "XDG_CONFIG_HOME"):
+            env.pop(name, None)
+        env["HOME"] = env["USERPROFILE"] = str(home)
+    return env
+
+
+def cache_dir() -> Path:
+    """This skill's directory in the shared skills cache."""
+    if platform.system() == "Darwin":
+        root = Path.home() / "Library" / "Caches"
+    elif os.name == "nt":
+        root = Path(os.environ.get("LOCALAPPDATA")
+                    or Path.home() / "AppData" / "Local")
+    else:
+        root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    path = root / "mythril-skills-cache" / "graphify-setup"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+# -- CLI -------------------------------------------------------------------
+
+
+def parse_version(output: str) -> str | None:
+    """Version from `graphify --version`, which may print warnings first."""
+    found = re.findall(r"^graphify (\d\S*)\s*$", output, re.MULTILINE)
+    return found[-1] if found else None
+
+
+def find_cli() -> str | None:
+    """Path of the graphify launcher, on PATH or in uv's bin directory."""
+    found = shutil.which("graphify")
+    if found:
+        return found
+    if shutil.which("uv"):
+        bin_dir = run(["uv", "tool", "dir", "--bin"]).stdout.strip()
+        if bin_dir:
+            return shutil.which("graphify", path=bin_dir)
+    return None
+
+
+def cli_version(cli: str) -> str | None:
+    result = run([cli, "--version"])
+    return parse_version(result.stdout + "\n" + result.stderr)
+
+
+def cli_manager() -> str | None:
+    """Which tool manager owns the installed CLI."""
+    if shutil.which("uv") and re.search(
+        rf"^{PACKAGE} v", run(["uv", "tool", "list"]).stdout, re.MULTILINE
+    ):
+        return "uv"
+    if shutil.which("pipx") and re.search(
+        rf"^{PACKAGE} ", run(["pipx", "list", "--short"]).stdout, re.MULTILINE
+    ):
+        return "pipx"
+    return None
+
+
+def ensure_cli(report: Report, upgrade: bool) -> str | None:
+    """Install or upgrade the CLI; None when it is unavailable."""
+    cli = find_cli()
+    before = cli_version(cli) if cli else None
+    if cli is None:
+        # `uv tool install` never upgrades an existing install, so it is
+        # only used for the first one.
+        if shutil.which("uv"):
+            command = ["uv", "tool", "install", PACKAGE]
+        elif shutil.which("pipx"):
+            command = ["pipx", "install", PACKAGE]
+        else:
+            report.fail("cli", "graphify is not installed and neither uv nor "
+                        "pipx is available. Install uv: "
+                        "https://docs.astral.sh/uv/")
+            return None
+    elif not upgrade:
+        report.add("cli", f"graphify {before} (upgrade skipped)")
+        return cli
+    else:
+        manager = cli_manager()
+        if manager is None:
+            report.add("cli", f"graphify {before} at {cli} is not managed by "
+                       "uv or pipx; not upgraded")
+            return cli
+        verb = ["tool", "upgrade"] if manager == "uv" else ["upgrade"]
+        command = [manager, *verb, PACKAGE]
+
+    result = run(command, timeout=900)
+    cli = find_cli()
+    if cli is None:
+        report.fail("cli", f"`{' '.join(command)}`: {tail(result)}")
+        return None
+    after = cli_version(cli)
+    if result.returncode != 0:
+        report.add("cli", f"graphify {after}; upgrade failed, continuing "
+                   f"with it: {tail(result)}")
+    elif before is None:
+        report.add("cli", f"installed graphify {after}")
+    elif before == after:
+        report.add("cli", f"graphify {after} ({command[0]} offered no upgrade)")
+    else:
+        report.add("cli", f"upgraded graphify {before} -> {after}")
+    return cli
+
+
+# -- AI tool registration --------------------------------------------------
+
+
+def skill_dir(tool: Tool, home: Path) -> Path:
+    return home / tool.config_dir / tool.skills_dir / "graphify"
+
+
+def select_tools(home: Path, wanted: list[str]) -> tuple[list[Tool], list[Tool]]:
+    """(tools to register, detected tools left alone).
+
+    Refreshes what the user already registered. Only when nothing is
+    registered does it pick every detected tool.
+    """
+    detected = [t for t in TOOLS if (home / t.config_dir).is_dir()]
+    registered = [t for t in detected if skill_dir(t, home).is_dir()]
+    chosen = registered or detected
+    chosen += [t for t in detected if t.name in wanted and t not in chosen]
+    return chosen, [t for t in detected if t not in chosen]
+
+
+def read_skill_version(path: Path) -> str | None:
+    try:
+        return (path / ".graphify_version").read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+
+
+def split_shared(
+    tools: list[Tool], home: Path
+) -> tuple[list[Tool], dict[str, str]]:
+    """(tools to write, {tool: owner}) when skill directories are links.
+
+    Tools linked to one directory would overwrite each other with their own
+    platform's variant, so only one owner writes it: the tool whose path is
+    the real directory, else the first.
+    """
+    root = home.resolve()
+    owners: dict[Path, Tool] = {}
+    for tool in tools:
+        target = skill_dir(tool, home).resolve()
+        if target not in owners or target == skill_dir(tool, root):
+            owners[target] = tool
+    shared = {t.name: owners[skill_dir(t, home).resolve()].name for t in tools}
+    return (list(owners.values()),
+            {name: owner for name, owner in shared.items() if name != owner})
+
+
+def copy_skill(source: Path, target: Path) -> None:
+    """Replace the graphify-owned files in `target` with `source`'s."""
+    target.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(target / "references", ignore_errors=True)
+    shutil.copytree(source, target, dirs_exist_ok=True)
+
+
+def register_tools(
+    report: Report, cli: str, home: Path, wanted: list[str]
+) -> None:
+    """Refresh the graphify skill of each selected tool.
+
+    `graphify install` also edits CLAUDE.md, GEMINI.md and settings files, so
+    it runs in a staged home and only the skill directory is copied out.
+    """
+    chosen, others = select_tools(home, wanted)
+    chosen, shared = split_shared(chosen, home)
+    version = cli_version(cli)
+    stale = [t for t in chosen
+             if read_skill_version(skill_dir(t, home)) != version]
+    current = [t.name for t in chosen if t not in stale]
+    done: list[str] = []
+    if stale:
+        with tempfile.TemporaryDirectory(dir=cache_dir()) as tmp:
+            stage = Path(tmp)
+            for name in sorted({t.platform for t in stale}):
+                run([cli, "install", "--platform", name], cwd=stage,
+                    env=graphify_env(stage))
+            sources = {t.platform: skill_dir(t, stage) for t in TOOLS
+                       if (skill_dir(t, stage) / "SKILL.md").is_file()}
+            for tool in stale:
+                source = sources.get(tool.platform)
+                if source is None:
+                    report.fail("tools", f"graphify produced no skill for "
+                                f"{tool.name}")
+                    continue
+                try:
+                    copy_skill(source, skill_dir(tool, home))
+                    done.append(tool.name)
+                except OSError as exc:
+                    report.fail("tools", f"{tool.name}: {exc}")
+    if done:
+        report.add("tools", f"skill updated to {version}: {', '.join(done)}")
+    if current:
+        report.add("tools", f"up to date: {', '.join(current)}")
+    for name, owner in shared.items():
+        report.add("tools", f"{name} shares {owner}'s skill directory")
+    if not chosen:
+        report.add("tools", "no supported AI tool found")
+    if others:
+        report.add("tools", "detected but not registered: "
+                   f"{', '.join(t.name for t in others)} (add with --tools)")
+
+
+# -- git ignore ------------------------------------------------------------
+
+
+def git_path(repo: Path, name: str) -> Path:
+    """Resolve a path inside the git directory (worktrees, submodules)."""
+    raw = Path(git(repo, "rev-parse", "--git-path", name).stdout.strip())
+    return raw if raw.is_absolute() else repo / raw
+
+
+def is_ignored(repo: Path, rel: str) -> bool:
+    """Whether the ignore rules match, even for a tracked path."""
+    return git(repo, "check-ignore", "-q", "--no-index", rel).returncode == 0
+
+
+def is_tracked(repo: Path, rel: str) -> bool:
+    return bool(git(repo, "ls-files", "--", rel).stdout.strip())
+
+
+def missing_lines(text: str, wanted: list[str]) -> list[str]:
+    have = {line.strip() for line in text.splitlines()}
+    return [line for line in wanted if line not in have]
+
+
+def ensure_excluded(repo: Path, entries: dict[str, str]) -> list[str]:
+    """Add each pattern whose probe path is not ignored to info/exclude."""
+    needed = [pattern for pattern, probe in entries.items()
+              if not is_ignored(repo, probe)]
+    path = git_path(repo, "info/exclude")
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    added = missing_lines(text, needed)
+    if added:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        prefix = text if not text or text.endswith("\n") else text + "\n"
+        path.write_text(prefix + "\n".join(added) + "\n", encoding="utf-8")
+    return added
+
+
+# -- scope -----------------------------------------------------------------
+
+
+def normalize_rel(value: str) -> str:
+    """Repo-relative POSIX path without leading or trailing slashes."""
+    parts = [p for p in value.replace("\\", "/").split("/") if p not in ("", ".")]
+    if not parts or ".." in parts:
+        raise ValueError(f"not a path inside the repository: {value!r}")
+    return "/".join(parts)
+
+
+def exists_exactly(repo: Path, rel: str) -> bool:
+    """Whether `rel` exists with this exact case.
+
+    macOS and Windows disks accept any case; graphify's patterns do not.
+    """
+    current = repo
+    for part in rel.split("/"):
+        try:
+            if part not in os.listdir(current):
+                return False
+        except OSError:
+            return False
+        current = current / part
+    return True
+
+
+def resolve_scope_path(repo: Path, value: str, tracked: list[str]) -> str:
+    """Validate a scope option and return it relative to the repo root.
+
+    A typo must not count as a scope decision: it would exclude nothing and
+    still stop the script from asking again.
+    """
+    path = Path(value).expanduser()
+    if path.is_absolute():
+        try:
+            value = path.resolve().relative_to(repo).as_posix()
+        except ValueError:
+            raise ValueError(f"{value} is outside {repo}") from None
+    rel = normalize_rel(value)
+    if not any(is_under(f, [rel]) for f in tracked) and not exists_exactly(
+        repo, rel
+    ):
+        raise ValueError(f"no such path in {repo.name}: {rel} "
+                         "(relative to the repo root, exact case)")
+    return rel
+
+
+def unlisted_patterns(text: str, paths: list[str]) -> list[str]:
+    """Patterns for `paths` that a hand-maintained ignore file lacks."""
+    have = {line.strip().strip("/") for line in text.splitlines()}
+    return [escape_pattern(p) for p in paths
+            if escape_pattern(p).strip("/") not in have]
+
+
+def escape_pattern(rel: str) -> str:
+    """Anchored gitignore pattern matching exactly one directory or file."""
+    return "/" + re.sub(r"([\\*?\[\]])", r"\\\1", rel)
+
+
+def split_block(text: str, start: str, end: str) -> tuple[str, str, str]:
+    """(before, block body, after) of a managed block."""
+    match = re.search(rf"{re.escape(start)}\n(.*?){re.escape(end)}\n?", text,
+                      re.DOTALL)
+    if match is None:
+        return text, "", ""
+    return text[: match.start()], match.group(1), text[match.end():]
+
+
+def replace_block(text: str, start: str, end: str, body: str) -> str:
+    """`text` with the managed block set to `body` (removed when empty)."""
+    before, _, after = split_block(text, start, end)
+    if before and not before.endswith("\n"):
+        before += "\n"
+    block = f"{start}\n{body}{end}\n" if body else ""
+    return before + block + after
+
+
+def parse_scope(text: str) -> Scope:
+    """Read the recorded choices back out of an ignore file."""
+    scope = Scope()
+    for line in split_block(text, BLOCK_START, BLOCK_END)[1].splitlines():
+        if line.startswith("# exclude: "):
+            scope.excludes.add(line.removeprefix("# exclude: "))
+        elif line.startswith("# include: "):
+            scope.includes.add(line.removeprefix("# include: "))
+        elif line == "# size-reviewed":
+            scope.reviewed = True
+    return scope
+
+
+def render_scope(scope: Scope, auto: list[str]) -> str:
+    """Managed block body: automatic exclusions, then the user's choices."""
+    lines = [escape_pattern(p) for p in auto]
+    for path in sorted(scope.excludes):
+        lines += [f"# exclude: {path}", escape_pattern(path)]
+    lines += [f"# include: {path}" for path in sorted(scope.includes)]
+    if scope.reviewed:
+        lines.append("# size-reviewed")
+    return "".join(f"{line}\n" for line in lines)
+
+
+def is_under(path: str, roots: set[str] | list[str]) -> bool:
+    return any(path == r or path.startswith(r + "/") for r in roots)
+
+
+def find_vendor_dirs(files: list[str]) -> list[str]:
+    """Topmost vendored-code directories among tracked files."""
+    known = set(files)
+    found: set[str] = set()
+    for file in files:
+        parts = file.split("/")[:-1]
+        for i, part in enumerate(parts):
+            parent = "/".join(parts[:i])
+            manifest = part == "vendor" and any(
+                f"{parent}/{name}".lstrip("/") in known
+                for name in VENDOR_MANIFESTS
+            )
+            if part in VENDOR_DIRS or manifest:
+                found.add("/".join(parts[: i + 1]))
+                break
+    return sorted(found)
+
+
+def parse_index(output: str) -> tuple[list[str], list[str]]:
+    """(tracked files, submodule paths) from `git ls-files -s -z`."""
+    files: list[str] = []
+    submodules: list[str] = []
+    for entry in output.split("\0"):
+        meta, _, path = entry.partition("\t")
+        if path:
+            (submodules if meta.startswith("160000") else files).append(path)
+    return files, sorted(submodules)
+
+
+def code_files(files: list[str], excluded: list[str]) -> list[str]:
+    return [f for f in files
+            if Path(f).suffix.lower() in CODE_SUFFIXES
+            and not is_under(f, excluded)]
+
+
+def top_dirs(files: list[str], limit: int = 8) -> list[tuple[str, int]]:
+    """Largest directories, two levels deep, by file count."""
+    counts = Counter("/".join(f.split("/")[:-1][:2]) or "(root)" for f in files)
+    return counts.most_common(limit)
+
+
+def test_share(files: list[str]) -> float:
+    if not files:
+        return 0.0
+    tests = sum(1 for f in files if TEST_DIRS & set(f.split("/")[:-1]))
+    return tests / len(files)
+
+
+# -- graph -----------------------------------------------------------------
+
+
+def load_graph(out: Path) -> dict | None:
+    """The graph in an output or snapshot dir, or None when unusable."""
+    try:
+        data = json.loads((out / "graph.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and data.get("nodes") else None
+
+
+def scoped_root(repo: Path) -> str | None:
+    """Subdirectory an existing graph was built from, if not the repo root.
+
+    The hooks rebuild such a graph into `<subdir>/graphify-out`, leaving the
+    root graph stale, so it has to be rebuilt from the root.
+    """
+    try:
+        raw = (repo / OUT_DIR / ".graphify_root").read_text(
+            encoding="utf-8").strip()
+    except OSError:
+        return None
+    if not raw:
+        return None
+    root = (repo / raw).resolve()
+    if root == repo or repo not in root.parents or not root.is_dir():
+        return None
+    return root.relative_to(repo).as_posix()
+
+
+def list_snapshots(out: Path) -> list[Path]:
+    """Dated snapshot directories, oldest first."""
+    if not out.is_dir():
+        return []
+    return sorted(p for p in out.iterdir()
+                  if SNAPSHOT_RE.fullmatch(p.name) and p.is_dir()
+                  and not p.is_symlink())
+
+
+def count_semantic(graph: dict) -> int:
+    """How many nodes an LLM pass paid for.
+
+    Imported packages and unresolved names are neither parsed nor paid for,
+    but older graphify versions stamped some of them `semantic`, so they are
+    skipped before the stamp is read. Graphs without stamps fall back to
+    shape: parsed code has an `L<line>` location.
+    """
+    count = 0
+    for node in graph["nodes"]:
+        if (node.get("external") or node.get("type") == "external"
+                or not node.get("source_file")):
+            continue
+        origin = node.get("_origin")
+        if origin == "semantic" or (origin is None and not re.match(
+                r"L\d", str(node.get("source_location") or ""))):
+            count += 1
+    return count
+
+
+def snapshot_semantic(snapshot: Path) -> int:
+    """Semantic node count of a snapshot, 0 when it is unusable.
+
+    Always parses the file: a text search for the stamp misses graphs whose
+    parsed nodes are stamped and whose LLM nodes are not.
+    """
+    graph = load_graph(snapshot)
+    return count_semantic(graph) if graph else 0
+
+
+def restore_snapshot(out: Path) -> str | None:
+    """Copy the best snapshot back; returns its name.
+
+    That is the newest one with semantic nodes, else the newest readable one:
+    rebuilding from code alone would drop what an LLM pass paid for.
+    """
+    best: Path | None = None
+    for snapshot in reversed(list_snapshots(out)):
+        graph = load_graph(snapshot)
+        if graph is None:
+            continue
+        if count_semantic(graph):
+            best = snapshot
+            break
+        best = best or snapshot
+    if best is None:
+        return None
+    for file in best.iterdir():
+        if file.is_file() and not file.is_symlink():
+            shutil.copy2(file, out / file.name)
+    return best.name
+
+
+def split_snapshots(snapshots: list[Path]) -> tuple[list[Path], Path | None]:
+    """(snapshots to delete, one kept for its semantic nodes).
+
+    The newest always stays, and so does the one with the most semantic nodes.
+    That does not depend on the current graph: misjudging it must never cost
+    the only copy of nodes that were paid for.
+    """
+    if len(snapshots) < 2:
+        return [], None
+    counts = {path: snapshot_semantic(path) for path in snapshots}
+    richest = max(snapshots, key=lambda path: (counts[path], path.name))
+    keep = richest if counts[richest] and richest != snapshots[-1] else None
+    return [p for p in snapshots[:-1] if p != keep], keep
+
+
+def prune(snapshots: list[Path]) -> tuple[int, int, list[str]]:
+    """Delete snapshots; (deleted, bytes freed, names that remain)."""
+    freed, left = 0, []
+    for path in snapshots:
+        size = dir_size(path)
+        shutil.rmtree(path, ignore_errors=True)
+        if path.exists():
+            left.append(path.name)
+        else:
+            freed += size
+    return len(snapshots) - len(left), freed, left
+
+
+def dir_size(path: Path) -> int:
+    return sum(f.lstat().st_size for f in path.rglob("*") if f.is_file())
+
+
+def human_size(size: float) -> str:
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            return f"{size:.0f} {unit}" if unit != "GB" else f"{size:.1f} GB"
+        size /= 1024
+    return ""
+
+
+def nested_outputs(repo: Path, skip: list[str], depth: int = 5) -> list[str]:
+    """`graphify-out/` directories below the root one."""
+    found: list[str] = []
+    for current, dirs, _ in os.walk(repo):
+        rel = Path(current).relative_to(repo)
+        if OUT_DIR in dirs and rel != Path("."):
+            found.append((rel / OUT_DIR).as_posix())
+        dirs[:] = [
+            d for d in dirs
+            if len(rel.parts) < depth and not d.startswith(".")
+            and d not in (OUT_DIR, "node_modules")
+            and (rel / d).as_posix() not in skip
+        ]
+    return sorted(found)
+
+
+# -- hooks -----------------------------------------------------------------
+
+
+def unsafe_hook_target(repo: Path) -> str | None:
+    """Why graphify hooks must not be installed here, or None.
+
+    Hooks are personal: they may only be written inside this repository's git
+    directory or to an ignored path, never to a committed hooks directory or
+    one shared by several repositories.
+    """
+    hooks = git_path(repo, "hooks")
+    if hooks.name == "_":  # Husky: graphify writes to the parent directory
+        hooks = hooks.parent
+    common = Path(git(repo, "rev-parse", "--git-common-dir").stdout.strip())
+    git_dir = (common if common.is_absolute() else repo / common).resolve()
+    for name in HOOK_NAMES:
+        target = (hooks / name).resolve()
+        if git_dir in target.parents:
+            continue
+        if repo not in target.parents:
+            return f"{target} is outside this repository"
+        rel = target.relative_to(repo).as_posix()
+        if is_tracked(repo, rel) or not is_ignored(repo, rel):
+            return f"{rel} would be a committed file"
+    return None
+
+
+def install_hooks(repo: Path, cli: str) -> str | None:
+    """Reinstall the hooks; returns an error message or None.
+
+    An existing block is never updated by `hook install`, hence the uninstall
+    first. Both commands edit `.gitattributes` for a merge driver that an
+    uncommitted graph does not need, so the file is restored.
+    """
+    attributes = repo / ".gitattributes"
+    original = attributes.read_bytes() if attributes.is_file() else None
+    try:
+        run([cli, "hook", "uninstall"], cwd=repo, env=graphify_env())
+        result = run([cli, "hook", "install"], cwd=repo, env=graphify_env())
+    finally:
+        if original is None:
+            attributes.unlink(missing_ok=True)
+        elif not attributes.is_file() or attributes.read_bytes() != original:
+            attributes.write_bytes(original)
+    if result.returncode != 0:
+        return tail(result)
+    hook = git_path(repo, "hooks")
+    hook = (hook.parent if hook.name == "_" else hook) / "post-commit"
+    if not hook.is_file() or "graphify" not in hook.read_text(
+        encoding="utf-8", errors="replace"
+    ):
+        return f"{hook} has no graphify block after install"
+    return None
+
+
+# -- per repository --------------------------------------------------------
+
+
+REMINDER = """\
+## graphify
+
+This repo has a local knowledge graph in `graphify-out/`. For questions about
+architecture, callers, or the impact of a change, run
+`graphify query "<question>"` or `graphify affected "<symbol>"` first. For an
+exact name or error text, grep is cheaper. The graph says where to look; read
+the source before relying on it.
+"""
+
+
+def write_reminder(repo: Path, report: Report) -> None:
+    if is_tracked(repo, REMINDER_FILE):
+        report.add("reminder", f"{REMINDER_FILE} is committed; left alone")
+        return
+    ensure_excluded(repo, {f"/{REMINDER_FILE}": REMINDER_FILE})
+    path = repo / REMINDER_FILE
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    updated = replace_block(text, REMINDER_START, REMINDER_END, REMINDER)
+    if updated != text:
+        path.write_text(updated, encoding="utf-8")
+    report.add("reminder", f"{REMINDER_FILE} (Claude Code only, ignored)")
+
+
+def git_status(repo: Path) -> set[str]:
+    return set(git(repo, "status", "--porcelain",
+                   "--ignore-submodules=all").stdout.splitlines())
+
+
+def setup_repo(
+    repo: Path, cli: str | None, args: argparse.Namespace, report: Report
+) -> None:
+    """Bring one repository to the wanted state, or describe it (--check)."""
+    check = args.check
+    git_dir = git(repo, "rev-parse", "--absolute-git-dir").stdout.strip()
+    common = git(repo, "rev-parse", "--git-common-dir").stdout.strip()
+    if Path(git_dir).resolve() != (repo / common).resolve():
+        report.fail("repo", "linked git worktree; graphify keeps its graph in "
+                    "the primary checkout, so run this there: "
+                    f"{(repo / common).resolve().parent}")
+        return
+
+    before = git_status(repo)
+    out = repo / OUT_DIR
+    files, submodules = parse_index(git(repo, "ls-files", "-s", "-z").stdout)
+
+    # Collect every decision before changing anything.
+    tracked_output = is_tracked(repo, OUT_DIR)
+    if tracked_output and (check or not args.untrack):
+        report.decisions.append(
+            f"{OUT_DIR}/ is committed in this repo. --untrack removes it from "
+            "the index (files stay on disk, deletions are staged).")
+
+    ignore_path = repo / IGNORE_FILE
+    text = ignore_path.read_text(encoding="utf-8") if ignore_path.is_file() else ""
+    scope = parse_scope(text)
+    includes = {resolve_scope_path(repo, p, files) for p in args.include}
+    excludes = {resolve_scope_path(repo, p, files) for p in args.exclude}
+    scope.includes = (scope.includes | includes) - excludes
+    scope.excludes = (scope.excludes | excludes) - includes
+    scope.reviewed = scope.reviewed or args.accept_size or bool(excludes)
+    auto = [p for p in sorted({*submodules, *find_vendor_dirs(files)})
+            if p not in scope.includes and p not in scope.excludes]
+    excluded = [*auto, *sorted(scope.excludes)]
+    code = code_files(files, excluded)
+    graph = load_graph(out)
+    subdir = scoped_root(repo) if graph else None
+
+    report.add("scope", f"{len(code)} code files"
+               + (f"; excluded: {', '.join(excluded)}" if excluded else ""))
+    if len(code) < SMALL_REPO_FILES:
+        report.add("note", "small repo: grep alone is usually enough here")
+    share = test_share(code)
+    if share >= TEST_SHARE_NOTE:
+        report.add("note", f"tests are {share:.0%} of the code files; "
+                   "excluding them gives cleaner queries but loses "
+                   "which-tests-cover-this lookups")
+    listing = ", ".join(f"{d} {n}" for d, n in top_dirs(code))
+    needs_scope = not scope.reviewed and (
+        subdir is not None or (graph is None and len(code) > LARGE_REPO_FILES))
+    if needs_scope:
+        reason = (
+            f"the graph was built from {subdir}/ only, which the hooks cannot "
+            "keep current; it has to be rebuilt from the repo root"
+            if subdir else f"{len(code)} code files make a large graph")
+        report.decisions.append(
+            f"{reason}. Exclude directories with --exclude PATH, or index "
+            f"everything with --accept-size. Largest: {listing}")
+    elif len(code) > LARGE_REPO_FILES:
+        report.add("note", f"large graph; --exclude can narrow it: {listing}")
+
+    ignore_tracked = is_tracked(repo, IGNORE_FILE)
+    unlisted = unlisted_patterns(text, excluded) if ignore_tracked else []
+    if unlisted:
+        report.decisions.append(
+            f"{IGNORE_FILE} is committed, so it is not edited here. Add these "
+            f"lines to it yourself, then re-run: {' '.join(unlisted)}")
+
+    unsafe = unsafe_hook_target(repo)
+    snapshots = list_snapshots(out)
+    nested = nested_outputs(repo, submodules)
+    if nested:
+        report.add("note", "extra graphs, not used from the repo root "
+                   f"(left in place): {', '.join(nested)}")
+
+    if check:
+        report.add("ignore", "ignored" if is_ignored(repo, f"{OUT_DIR}/x")
+                   else f"{OUT_DIR}/ is NOT ignored")
+        report.add("graph", f"{len(graph['nodes'])} nodes" if graph
+                   else "none")
+        post_commit = git_path(repo, "hooks") / "post-commit"
+        installed = post_commit.is_file() and "graphify" in (
+            post_commit.read_text(encoding="utf-8", errors="replace"))
+        report.add("hooks", f"not installable: {unsafe}" if unsafe
+                   else "installed" if installed else "not installed")
+        old, kept = split_snapshots(snapshots)
+        if kept:
+            report.add("snapshots", f"{kept.name} would stay: it has the most "
+                       "semantic nodes")
+        if old:
+            report.add("snapshots", f"{len(old)} old ones to prune, "
+                       f"{human_size(sum(map(dir_size, old)))}")
+        return
+    if report.decisions or cli is None:
+        return
+    if out.is_symlink():
+        report.fail("graph", f"{OUT_DIR} is a symbolic link; replace it with a "
+                    "real directory first")
+        return
+
+    # 1. Keep everything out of git without touching .gitignore.
+    if tracked_output:
+        result = git(repo, "rm", "-r", "-q", "--cached", "--", OUT_DIR)
+        if result.returncode != 0:
+            report.fail("ignore", tail(result))
+            return
+        report.add("ignore", f"untracked {OUT_DIR}/ (deletions staged, "
+                   "not committed)")
+        before = git_status(repo)
+    entries = {f"{OUT_DIR}/": f"{OUT_DIR}/graph.json"}
+    if not ignore_tracked:
+        entries[f"/{IGNORE_FILE}"] = IGNORE_FILE
+    added = ensure_excluded(repo, entries)
+    if not is_ignored(repo, f"{OUT_DIR}/graph.json"):
+        report.fail("ignore", f"a .gitignore rule re-includes {OUT_DIR}/")
+        return
+    report.add("ignore", f"added to .git/info/exclude: {', '.join(added)}"
+               if added else "already ignored")
+
+    # 2. Scope.
+    updated = replace_block(text, BLOCK_START, BLOCK_END,
+                            render_scope(scope, auto))
+    if updated != text and not ignore_tracked:
+        ignore_path.write_text(updated, encoding="utf-8")
+
+    # 3. Build. `update` parses code locally and keeps semantic nodes.
+    graph_file = out / "graph.json"
+    if graph is None and graph_file.is_file():
+        # `update` refuses to merge into an unreadable graph.
+        graph_file.replace(out / "graph.json.broken")
+        report.add("graph", "unreadable graph.json moved to graph.json.broken")
+    if graph is None:
+        restored = restore_snapshot(out)
+        if restored:
+            report.add("graph", f"restored snapshot {restored}, then updated it")
+    command = [cli, "update", "."]
+    result = run(command, cwd=repo, env=graphify_env(), timeout=BUILD_TIMEOUT)
+    graph = load_graph(out)
+    if result.returncode == 0 and graph is None:
+        # The manifest can say "nothing changed" without a graph.json.
+        result = run([*command, "--force"], cwd=repo, env=graphify_env(),
+                     timeout=BUILD_TIMEOUT)
+        graph = load_graph(out)
+    if result.returncode != 0 or graph is None:
+        report.fail("graph", tail(result))
+        return
+    report.add("graph", f"{len(graph['nodes'])} nodes, "
+               f"{human_size(graph_file.stat().st_size)}")
+
+    # 4. Hooks.
+    if unsafe:
+        report.add("hooks", f"skipped: {unsafe}. Run `graphify update .` "
+                   "yourself after changes")
+    else:
+        error = install_hooks(repo, cli)
+        if error:
+            report.fail("hooks", error)
+        else:
+            report.add("hooks", "installed; the graph follows commits and "
+                       "branch switches")
+
+    if args.reminder:
+        write_reminder(repo, report)
+
+    # 5. Verify before deleting anything.
+    # By node id: a label can be ambiguous, which newer versions reject.
+    probe = str(graph["nodes"][0].get("id"))
+    result = run([cli, "explain", probe], cwd=repo, env=graphify_env())
+    if result.returncode != 0:
+        report.fail("verify", f"graphify explain: {tail(result)}")
+        return
+    old, kept = split_snapshots(list_snapshots(out))
+    if kept:
+        report.add("snapshots", f"kept {kept.name}: it has the most semantic "
+                   "nodes")
+    if old:
+        count, freed, left = prune(old)
+        report.add("snapshots", f"pruned {count}, freed {human_size(freed)}; "
+                   "newest kept")
+        if left:
+            report.fail("snapshots", f"could not delete {', '.join(left)}")
+    # Entries may disappear (graphify-out/ is ignored now), never appear.
+    new = sorted(git_status(repo) - before)
+    if new:
+        report.fail("verify", f"setup left new git changes: {', '.join(new)}")
+    else:
+        report.add("verify", "graph answers, no new git changes")
+
+
+# -- targets ---------------------------------------------------------------
+
+
+def workspace_repos(root: Path) -> tuple[list[Path], list[Path]]:
+    """(repos with a graphify-out/, repos without) directly under `root`."""
+    repos = [p for p in sorted(root.iterdir())
+             if p.is_dir() and not p.name.startswith(".")
+             and (p / ".git").exists()]
+    configured = [p for p in repos if (p / OUT_DIR).is_dir()]
+    return configured, [p for p in repos if p not in configured]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Set up or refresh a personal graphify graph.")
+    parser.add_argument("path", nargs="?", default=".",
+                        help="repo or fullstack workspace (default: cwd)")
+    parser.add_argument("--check", action="store_true",
+                        help="report the state, change nothing")
+    parser.add_argument("--exclude", action="append", default=[],
+                        metavar="PATH", 
+                        help="keep PATH (relative to the repo root) out")
+    parser.add_argument("--include", action="append", default=[],
+                        metavar="PATH", help="undo an exclusion")
+    parser.add_argument("--accept-size", action="store_true",
+                        help="index a large repo in full")
+    parser.add_argument("--untrack", action="store_true",
+                        help="untrack a committed graphify-out/")
+    parser.add_argument("--reminder", action="store_true",
+                        help=f"add a graphify note to an ignored {REMINDER_FILE}")
+    parser.add_argument("--tools", action="append", default=[],
+                        choices=[t.name for t in TOOLS],
+                        help="also register this AI tool")
+    parser.add_argument("--no-upgrade", action="store_true",
+                        help="use the installed CLI version")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    path = Path(args.path).expanduser().resolve()
+    if not path.is_dir():
+        parser.error(f"not a directory: {path}")
+    others: list[Path] = []
+    workspace = (path / WORKSPACE_FILE).is_file()
+    if workspace:
+        if args.exclude or args.include or args.accept_size or args.untrack:
+            parser.error("--exclude, --include, --accept-size and --untrack "
+                         "apply to one repo; pass its path")
+        repos, others = workspace_repos(path)
+    else:
+        root = git(path, "rev-parse", "--show-toplevel").stdout.strip()
+        if not root:
+            parser.error(f"not a git repository or fullstack workspace: {path}")
+        repos = [Path(root).resolve()]
+        try:
+            files = parse_index(git(repos[0], "ls-files", "-s", "-z").stdout)[0]
+            for value in (*args.exclude, *args.include):
+                resolve_scope_path(repos[0], value, files)
+        except ValueError as exc:
+            parser.error(str(exc))
+
+    environment = Report("environment")
+    if args.check:
+        cli = find_cli()
+        environment.add("cli", f"graphify {cli_version(cli)}" if cli
+                        else "graphify is not installed")
+    else:
+        cli = ensure_cli(environment, upgrade=not args.no_upgrade)
+        if cli:
+            register_tools(environment, cli, Path.home(), args.tools)
+    environment.show()
+    if cli is None and not args.check:
+        return 1
+
+    reports = [environment]
+    for repo in repos:
+        report = Report(repo.name)
+        try:
+            setup_repo(repo, cli, args, report)
+        except (OSError, UnicodeDecodeError) as exc:
+            report.fail("error", str(exc))
+        report.show()
+        sys.stdout.flush()
+        reports.append(report)
+
+    if workspace:
+        failed = [r.title for r in reports[1:] if r.failed]
+        pending = [r.title for r in reports[1:] if r.decisions]
+        print(f"\nWorkspace: {len(repos)} repos with a graph, "
+              f"{len(failed)} failed, {len(pending)} need a decision")
+        if others:
+            print("Without a graph (pass a repo's path to add one): "
+                  + ", ".join(p.name for p in others))
+    if any(r.failed for r in reports):
+        return 1
+    return 3 if any(r.decisions for r in reports) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

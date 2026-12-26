@@ -95,6 +95,7 @@ extraPaths = [
     "mythril_agent_skills/skills/ios-screen-reader/scripts",
     "mythril_agent_skills/skills/mobile-operator/scripts",
     "mythril_agent_skills/skills/repo-baseline/scripts",
+    "mythril_agent_skills/skills/graphify-setup/scripts",
 ]
 
 [tool.setuptools.packages.find]

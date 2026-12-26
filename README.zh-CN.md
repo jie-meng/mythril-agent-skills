@@ -123,6 +123,13 @@ Skill（技能）是一个提示词/指令包，用于教 AI 助手如何处理�
 - **试试：** 帮我给这个仓库做个体检
 - **依赖：** `git` CLI
 
+**[Graphify Setup](./mythril_agent_skills/skills/graphify-setup/)**
+
+一次执行就建好或刷新个人的 [graphify](https://github.com/Graphify-Labs/graphify) 代码图谱，可重复运行：安装或升级 CLI、更新各 AI 工具里的 graphify skill、本地建图（不需要 API key）、重装 git hooks、清理旧快照。不提交任何文件：忽略规则写进 `.git/info/exclude`。自动排除 submodule 和第三方代码，大仓库会先问你跳过哪些目录。在 fullstack 工作区根目录运行时，处理每个已有图谱的仓库。
+
+- **试试：** 给这个项目搞好 graphify
+- **依赖：** `git`，以及 `uv` 或 `pipx`
+
 </details>
 
 <details>
@@ -519,7 +526,7 @@ skills-secrets --prune       # 删除所有没有工作区引用的存储（先�
 
 | 插件 | 描述 |
 |---|---|
-| `all-skills` | 全部技能包（共 38 个） |
+| `all-skills` | 全部技能包（共 40 个） |
 | `skill-creator` | 为任意 AI 平台创建/改进技能和提示词 |
 | `code-review-staged` | 暂存区代码审查 |
 | `branch-diff-review` | 本地分支差异代码审查 |
@@ -529,6 +536,7 @@ skills-secrets --prune       # 删除所有没有工作区引用的存储（先�
 | `gh-operations` | GitHub CLI 操作（issue 和 PR） |
 | `github-pr-create` | 通过 `gh` 创建 GitHub PR——识别 PR 模板，根据代码变更填写内容 |
 | `repo-baseline` | 检查代码库工程化基建并补齐——gitignore、AGENTS.md、lint、单测、git hooks、CI |
+| `graphify-setup` | 建好或刷新个人的 graphify 代码图谱（不提交）——单个仓库或整个 fullstack 工作区 |
 | `jira` | Jira REST API 集成 |
 | `confluence` | Confluence REST API 集成 |
 | `notion` | Notion REST API 集成 — 页面、data source、ticket 条目 |
@@ -800,6 +808,7 @@ mythril-agent-skills/
 │       ├── gh-operations/       # GitHub CLI issue/PR/commit 工作流
 │       ├── github-pr-create/    # 通过 gh CLI 创建 GitHub PR
 │       ├── repo-baseline/       # 检查并补齐代码库工程化基建
+│       ├── graphify-setup/      # 建好并刷新个人的 graphify 图谱
 │       ├── jira/                # Jira REST API issue/sprint/board 工作流
 │       ├── confluence/          # Confluence REST API 页面工作流
 │       ├── notion/              # Notion REST API 页面与 data source
