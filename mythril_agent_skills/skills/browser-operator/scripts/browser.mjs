@@ -4,7 +4,7 @@
 //
 //   node browser.mjs setup [chromium] [firefox] [webkit]
 //   node browser.mjs doctor
-//   node browser.mjs start --attach [--browser chrome] [--tab TEXT]
+//   node browser.mjs start --attach --user-confirmed [--browser chrome] [--tab TEXT]
 //   node browser.mjs start --launch [--browser chrome|edge|brave|chromium|firefox|webkit]
 //                          [--url URL] [--device iphone-14] [--headless] [--fresh]
 //   node browser.mjs ui | click --text "Save" | type "hi" --into "Search" | …
@@ -34,6 +34,7 @@ import {
   parseCdpTarget,
   parseDevToolsActivePort,
   playwrightSearchDirs,
+  requireAttachConsent,
   resolveBrowser,
   runtimeDir,
   skillCacheDir,
@@ -78,8 +79,8 @@ function readSession() {
 function noSession() {
   return new CliError(
     "No browser session. Start one first:\n" +
-      "  start --attach   (the user's open Chrome)\n" +
-      "  start --launch   (a browser this skill opens)",
+      "  start --launch   (a browser this skill opens)\n" +
+      "  start --attach   (the user's own Chrome — ask them first)",
     EXIT.NO_SESSION,
   );
 }
@@ -282,8 +283,9 @@ async function start(args) {
         throw new CliError(`--${flag} only applies to --launch (attach uses the user's browser as is).`, EXIT.USAGE);
       }
     }
-  } else if (f.cdp !== undefined || f.tab !== undefined) {
-    throw new CliError("--cdp and --tab only apply to --attach.", EXIT.USAGE);
+    requireAttachConsent(f, BROWSERS[browserKey].label);
+  } else if (f.cdp !== undefined || f.tab !== undefined || f["user-confirmed"]) {
+    throw new CliError("--cdp, --tab and --user-confirmed only apply to --attach.", EXIT.USAGE);
   }
 
   const existing = readSession();

@@ -40,6 +40,7 @@ import {
   playwrightSearchDirs,
   profileDir,
   renderListing,
+  requireAttachConsent,
   resolveBrowser,
   runtimeDir,
   sanitizeShotName,
@@ -160,6 +161,16 @@ test("resolveBrowser defaults to chrome and accepts aliases", () => {
   assert.equal(resolveBrowser("MSEdge"), "edge");
   assert.equal(resolveBrowser("safari"), "webkit");
   assert.throws(() => resolveBrowser("netscape"), /Valid: chrome/);
+});
+
+test("attaching needs the user's confirmation", () => {
+  const refused = parseArgs("start", ["--attach"]).flags;
+  assert.throws(
+    () => requireAttachConsent(refused, "Chrome"),
+    (err) => err.code === EXIT.CONSENT && /Ask the user first/.test(err.message),
+  );
+  const confirmed = parseArgs("start", ["--attach", "--user-confirmed"]).flags;
+  assert.doesNotThrow(() => requireAttachConsent(confirmed, "Chrome"));
 });
 
 test("only Chromium-family browsers can attach", () => {

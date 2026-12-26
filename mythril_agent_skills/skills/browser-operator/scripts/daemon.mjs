@@ -157,9 +157,9 @@ function remoteDebuggingOff(key, detail) {
     `SETUP NEEDED (remote-debugging): ${b.label} is not accepting remote debugging connections` +
       `${detail ? ` (${detail})` : ""}.\n` +
       `Ask the user to open ${b.label}, go to ${url} , turn on remote debugging ` +
-      "(needs version 144 or later), then run `start --attach` again.\n" +
+      "(needs version 144 or later), then run the same start command again.\n" +
       "Older browsers: start a separate instance with --remote-debugging-port=9222 " +
-      "--user-data-dir=<a non-default dir>, then `start --attach --cdp 9222`.",
+      "--user-data-dir=<a non-default dir>, then add `--cdp 9222` to the start command.",
     EXIT.SETUP,
   );
 }
@@ -235,7 +235,7 @@ async function attach() {
         `Timed out after ${timeout / 1000}s waiting for ${BROWSERS[key].label} to accept the ` +
           'connection. The user must click "Allow" in the browser\'s remote debugging ' +
           "dialog (if several are queued from earlier attempts, deny the old ones and allow " +
-          "the newest); then run `start --attach` again.",
+          "the newest); then run the same start command again.",
         EXIT.SETUP,
       );
     }

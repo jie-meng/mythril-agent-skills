@@ -21,9 +21,9 @@ node $B start --launch --fresh --headless --url http://localhost:5173 \
 - Drop `--headless` when the user wants to watch.
 - Add `--device iphone-14` (or `iphone-se`, `pixel-7`, `ipad`) for the mobile
   profile, and `--video` to record the run.
-- Test in the user's own browser (`start --attach`) only when they ask, for
-  example to reproduce a bug that needs their account. Then rules 4–5 of
-  SKILL.md apply to every step.
+- Test in the user's own browser (`start --attach`) only when the test
+  needs it, for example to reproduce a bug that needs their account, and only
+  after they confirm (rule 5 of SKILL.md). Rules 4–6 then apply to every step.
 
 Suggest gitignoring `browser-evidence/`. Never commit it.
 

@@ -23,6 +23,7 @@ export const EXIT = {
   AMBIGUOUS: 3,
   SETUP: 4,
   NO_SESSION: 5,
+  CONSENT: 6,
 };
 
 /** An error that carries the exit code the CLI should end with. */
@@ -259,6 +260,20 @@ export function resolveBrowser(name) {
   return resolved;
 }
 
+/** Refuse to touch the user's own browser unless the caller states that the
+ * user agreed to it. */
+export function requireAttachConsent(flags, label) {
+  if (flags["user-confirmed"]) return;
+  throw new CliError(
+    `CONFIRMATION NEEDED: --attach takes control of the user's own ${label}, with their open ` +
+      "tabs and logged-in accounts.\n" +
+      "Ask the user first and wait for their answer. Only after an explicit yes, add " +
+      "--user-confirmed. If they decline or do not answer, do not attach; `start --launch` " +
+      "opens a separate browser instead.",
+    EXIT.CONSENT,
+  );
+}
+
 /** True when the browser can be attached to over CDP (Chromium family with a
  * remote-debugging page). */
 export function canAttach(browserKey) {
@@ -342,8 +357,8 @@ export const COMMANDS = {
   setup: { args: "[chromium] [firefox] [webkit]", bool: [], string: [], number: [] },
   doctor: { args: "", bool: [], string: ["browser"], number: [] },
   start: {
-    args: "--attach | --launch",
-    bool: ["attach", "launch", "headless", "fresh", "landscape", "video"],
+    args: "--attach --user-confirmed | --launch",
+    bool: ["attach", "user-confirmed", "launch", "headless", "fresh", "landscape", "video"],
     string: ["browser", "cdp", "url", "tab", "device", "evidence-dir", "executable"],
     number: ["idle-minutes", "timeout"],
   },
